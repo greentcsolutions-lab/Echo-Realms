@@ -43,7 +43,7 @@ function addTiledFloor(
   width:number,
   depth:number,
   mats:StoneKitMaterials,
-  variantFor:(column:number,row:number)=>'plain'|'inset'|'cross'='plain'
+  variantFor:(column:number,row:number)=>'plain'|'inset'|'cross' = () => 'plain'
 ) {
   const tileSize=4;
   const columns=Math.max(1,Math.ceil(width/tileSize));
