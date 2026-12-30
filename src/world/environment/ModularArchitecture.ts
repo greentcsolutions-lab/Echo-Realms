@@ -70,7 +70,8 @@ function subtlePaverTexture(size = 512) {
   ctx.fillStyle = mortar;
   ctx.fillRect(0, 0, size, size);
 
-  // Keep joints wide enough to survive minification without sub-pixel flicker.\n  const gap = 8;
+  // Keep joints wide enough to survive minification without sub-pixel flicker.
+  const gap = 8;
   const half = size / 2;
   const tones = ['#7a817e', '#7c8380', '#777e7b', '#7b827f'];
   for (let row = 0; row < 2; row++) {
@@ -113,6 +114,7 @@ function subtlePaverTexture(size = 512) {
 }
 
 export function createStoneKitMaterials(): StoneKitMaterials {
+  const floorTexture = subtlePaverTexture();
   const make = (color: string, roughness = 0.9, seed = 1) =>
     new THREE.MeshStandardMaterial({ color, map: painterlyStoneTexture(seed), roughness, metalness: 0.015 });
   return {
