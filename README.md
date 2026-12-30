@@ -28,7 +28,8 @@ npm run preview
 - Fixed player-facing camera direction; zoom is the only camera control (no orbit, pan, or unlock).
 - Responsive renderer and resize handling.
 - Phase 2.2 modular stone architecture kit, previewed in-engine.
-- Phase 2.3 stylized environmental prop kit, previewed in-engine.
+- Phase 2.3 stylized environmental prop kit.
+- Phase 2.4 seeded procedural world assembly with connected rooms, corridors, themed spaces, and contextual props.
 - React HUD shell and realm label.
 
 ## Visual direction
@@ -45,13 +46,13 @@ See `docs/PHASE_2_2_MODULAR_ARCHITECTURE.md` for module details.
 
 Reusable constructors are in `src/world/environment/EnvironmentalProps.ts`: dead trees, boulders, shrubs, crates, barrels, braziers, and fallen logs. The current lineup is an inspection preview, not final level placement. See `docs/PHASE_2_3_ENVIRONMENTAL_PROPS.md`.
 
-## Architecture direction
+## Phase 2.4 procedural world assembly\n\n`src/world/WorldGenerator.ts` generates a new seeded 3×3 room layout at scene startup. A guaranteed connected backbone links every room, optional links create loops, and room themes control contextual prop placement. Door openings align with 6 m corridors; corridors occupy only the gap between room edges. The current generator is single-level by design: it does not create stairs until paired landing and elevation constraints are implemented. See `docs/PHASE_2_4_PROCEDURAL_WORLD_ASSEMBLY.md`.\n\n## Architecture direction
 
 All gameplay runs in the browser. Keep game state and simulation client-side; use Vercel for static hosting and optional serverless services only if later systems require them. World architecture should support word-defined realm/zone identifiers. Future realm content should be data-driven rather than hard-coded into the renderer.
 
 ## Current limitations
 
-The current scene is a modular asset preview, not a complete playable environment. Environmental props are decorative and do not yet have collision. World assembly, collision boundaries, player character, enemies, combat, inventory, save systems, and the Echo Gate word-combination system remain unimplemented.
+The current scene renders a procedurally assembled single-level environment, not a complete playable environment. Environmental props are decorative and do not yet have collision. Collision boundaries, player character, enemies, combat, inventory, save systems, and the Echo Gate word-combination system remain unimplemented.
 
 ## Next Phase 2 work
 
