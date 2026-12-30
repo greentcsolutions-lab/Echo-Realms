@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { generateWorld } from './WorldGenerator';
 import { CollisionWorld } from './CollisionWorld';
-import { AssetManager } from '../assets/AssetManager';
+import { createStylizedAsset, type StylizedAssetKey } from './environment/StylizedAssets';
 
 export class GameScene {
   private renderer: THREE.WebGLRenderer;
@@ -17,15 +17,6 @@ export class GameScene {
   private readonly host: HTMLElement;
   private worldGroup: THREE.Group | null = null;
   private collisionWorld: CollisionWorld | null = null;
-  private readonly assets = new AssetManager({
-    treeOak: '/assets/nature/tree-oak.glb',
-    treePine: '/assets/nature/tree-pine.glb',
-    rockLarge: '/assets/nature/rock-large.glb',
-    rockSmall: '/assets/nature/rock-small.glb',
-    bush: '/assets/nature/bush.glb',
-    stump: '/assets/nature/stump.glb',
-    cliffRock: '/assets/nature/cliff-rock.glb'
-  });
   private realmIndex = 0;
   private readonly realmSeeds = [1101, 2202] as const;
 
@@ -112,84 +103,57 @@ export class GameScene {
   }
 
   /**
-   * Mount the generated environment asset placements. AssetManager caches source
-   * GLBs while each placement receives its own normalized scene clone.
+   * Build generated environment placements from the lightweight native asset library.
+   * Geometry and small painterly CanvasTextures are created locally; no large downloads
+   * or per-instance network requests are required.
    */
-  private async mountRealmAssets(
+  private mountRealmAssets(
     target: THREE.Group,
-    placements: Array<{ key: string; x: number; z: number; height: number; rotation: number }>,
+    placements: Array<{ key: StylizedAssetKey; x: number; z: number; height: number; rotation: number }>,
     collision: CollisionWorld
   ) {
-    const total = placements.length;
-    if (!total) {
-      this.onAssetStatus('Environment models: no placements generated');
-      return;
-    }
-
-    this.onAssetStatus(`Loading environment models: 0/${total}`);
-    let loaded = 0;
-    const failures: string[] = [];
-    await Promise.all(placements.map(async (placement, index) => {
+    const total=placements.length;
+    let mounted=0;
+    for(let index=0;index<total;index++) {
+      const placement=placements[index];
       try {
-        const model = await this.assets.instantiate(placement.key);
-        if (this.worldGroup !== target) return;
-
+        const model=createStylizedAsset(placement.key);
         model.scale.setScalar(1);
-        model.position.set(0, 0, 0);
         model.updateMatrixWorld(true);
-        const sourceBounds = new THREE.Box3().setFromObject(model);
-        const sourceSize = sourceBounds.getSize(new THREE.Vector3());
-        if (sourceBounds.isEmpty() || !Number.isFinite(sourceSize.y) || sourceSize.y < 0.0001) {
-          throw new Error('Model has empty or invalid geometry bounds.');
-        }
-        const scale = placement.height / sourceSize.y;
-        const center = sourceBounds.getCenter(new THREE.Vector3());
+        const sourceBounds=new THREE.Box3().setFromObject(model);
+        const sourceSize=sourceBounds.getSize(new THREE.Vector3());
+        if(sourceBounds.isEmpty() || sourceSize.y<0.0001) throw new Error('Generated asset has invalid geometry bounds.');
+        const scale=placement.height/sourceSize.y;
+        const center=sourceBounds.getCenter(new THREE.Vector3());
         model.scale.setScalar(scale);
         model.position.set(
-          placement.x - center.x * scale,
-          -sourceBounds.min.y * scale,
-          placement.z - center.z * scale
+          placement.x-center.x*scale,
+          -sourceBounds.min.y*scale,
+          placement.z-center.z*scale
         );
-        model.rotation.y = placement.rotation;
-
-        model.traverse(object => {
-          object.visible = true;
-          object.frustumCulled = false;
-          object.userData.assetManaged = true;
-          if (object instanceof THREE.Mesh) {
-            object.castShadow = true;
-            object.receiveShadow = true;
-            const materials = Array.isArray(object.material) ? object.material : [object.material];
-            materials.forEach(material => { material.needsUpdate = true; });
+        model.rotation.y=placement.rotation;
+        model.traverse(object=>{
+          if(object instanceof THREE.Mesh) {
+            object.castShadow=true;
+            object.receiveShadow=true;
           }
         });
         model.updateMatrixWorld(true);
-        const bounds = new THREE.Box3().setFromObject(model);
-        const size = bounds.getSize(new THREE.Vector3());
-        if (size.lengthSq() < 0.0001) throw new Error('Model geometry has no visible size.');
-
-        collision.addSolidRect(
-          placement.x,
-          placement.z,
-          Math.max(size.x, 0.65),
-          Math.max(size.z, 0.65),
-          `asset-${placement.key}-${index}`
-        );
+        const bounds=new THREE.Box3().setFromObject(model);
+        const size=bounds.getSize(new THREE.Vector3());
         target.add(model);
-        loaded++;
-        this.onAssetStatus(`Environment models: ${loaded}/${total} mounted${failures.length ? ` · ${failures.length} failed` : ''}`);
-      } catch (error) {
-        failures.push(placement.key);
-        console.error(`[Echo Realms] GLB asset "${placement.key}" failed to mount.`, error);
-        this.onAssetStatus(`Environment models: ${loaded}/${total} mounted · failed: ${failures.length}`);
+        collision.addSolidRect(
+          placement.x,placement.z,
+          Math.max(size.x,0.8),Math.max(size.z,0.8),
+          `stylized-${placement.key}-${index}`
+        );
+        mounted++;
+      } catch(error) {
+        console.error(`[Echo Realms] Failed to build stylized asset "${placement.key}".`,error);
       }
-    }));
-    this.onAssetStatus(
-      failures.length
-        ? `Environment models: ${loaded}/${total} mounted · failed: ${failures.length}`
-        : `Environment models: ${loaded}/${total} mounted`
-    );
-    console.info('[Echo Realms] Environment asset placement complete', { total, loaded, failures });
+    }
+    this.onAssetStatus(`Environment assets: ${mounted}/${total} built · local geometry`);
+    console.info('[Echo Realms] Stylized environment asset build complete',{total,mounted});
   }
   /** True when a player-sized footprint fits on generated walkable ground and avoids solids. */
   canPlayerOccupy(x: number, z: number, radius = 0.35) {
@@ -300,7 +264,6 @@ export class GameScene {
     window.removeEventListener('blur', this.clearKeys);
     this.heldKeys.clear();
     this.virtualStick.set(0, 0);
-    this.assets.dispose();
     this.scene.traverse(object => {
       if (object instanceof THREE.Mesh) {
         if (object.userData.assetManaged) return;
