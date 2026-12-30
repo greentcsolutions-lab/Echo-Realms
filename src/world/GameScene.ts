@@ -1,2 +1,127 @@
 import * as THREE from 'three';
-export class GameScene{private renderer:THREE.WebGLRenderer;private scene:THREE.Scene;private camera:THREE.OrthographicCamera;private frame=0;private resizeObserver:ResizeObserver;private zoom=1;private readonly host:HTMLElement;constructor(host:HTMLElement){this.host=host;this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#0b121b');this.scene.fog=new THREE.Fog('#0b121b',24,82);const aspect=Math.max(host.clientWidth,1)/Math.max(host.clientHeight,1);this.camera=new THREE.OrthographicCamera(-13*aspect,13*aspect,13,-13,.1,160);this.camera.position.set(22,25,22);this.camera.lookAt(0,0,0);this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));this.renderer.setSize(host.clientWidth,host.clientHeight);this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;host.appendChild(this.renderer.domElement);this.buildWorld();this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.bindControls();this.animate()}private mat(color:string){return new THREE.MeshStandardMaterial({color,roughness:.92,metalness:.02})}private buildWorld(){const ground=new THREE.Mesh(new THREE.PlaneGeometry(120,120),this.mat('#202b31'));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;this.scene.add(ground);const grid=new THREE.GridHelper(100,50,'#58636a','#38464c');grid.position.y=.025;const ms=Array.isArray(grid.material)?grid.material:[grid.material];ms.forEach(m=>{m.transparent=true;m.opacity=.18});this.scene.add(grid);this.scene.add(new THREE.HemisphereLight('#c9d8df','#25302e',2.05));const sun=new THREE.DirectionalLight('#ffe3bb',3.2);sun.position.set(-12,24,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-32;sun.shadow.camera.right=32;sun.shadow.camera.top=32;sun.shadow.camera.bottom=-32;this.scene.add(sun);const stone=this.mat('#59636a'),dark=this.mat('#333e43'),moss=this.mat('#35463c'),warm=this.mat('#98724b');this.box(0,.65,0,4.2,1.3,4.2,dark);this.box(0,1.5,0,3.4,.55,3.4,stone);this.box(0,2.05,0,2.35,.28,2.35,warm);this.box(-8,.8,-5,3.8,1.6,3.8,moss);this.box(-8,1.75,-5,3,.35,3,stone);this.box(8,.55,-7,2.8,1.1,2.8,dark);this.box(8,1.25,-7,2.2,.3,2.2,stone);[[-15,-12],[-12,-16],[13,-13],[16,-8],[-16,9],[15,12],[7,16],[-7,15]].forEach(([x,z],i)=>{const h=1.4+(i%3)*.65;this.box(x,h/2,z,.9,h,.9,i%2?stone:dark);this.box(x,h+.12,z,1.15,.24,1.15,warm)});const geo=new THREE.DodecahedronGeometry(1,0);for(let i=0;i<24;i++){const a=i*2.399,r=7+(i%5)*1.65,o=new THREE.Mesh(geo,i%3===0?moss:dark);o.position.set(Math.cos(a)*r,.55+(i%4)*.12,Math.sin(a)*r);o.scale.set(.7+(i%3)*.2,.55+(i%4)*.14,.8+(i%2)*.28);o.rotation.set(i*.3,i*.71,i*.21);o.castShadow=true;o.receiveShadow=true;this.scene.add(o)}const light=new THREE.PointLight('#e39c59',26,16,2);light.position.set(0,3.5,0);this.scene.add(light);const orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.22,1),new THREE.MeshBasicMaterial({color:'#ffc477'}));orb.position.set(0,2.65,0);this.scene.add(orb)}private box(x:number,y:number,z:number,sx:number,sy:number,sz:number,material:THREE.Material){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;this.scene.add(m)}private bindControls(){this.renderer.domElement.addEventListener('wheel',this.wheel,{passive:false})}private wheel=(e:WheelEvent)=>{e.preventDefault();this.zoom=THREE.MathUtils.clamp(this.zoom*(1+Math.sign(e.deltaY)*.1),.55,2.4);this.frustum()};private frustum(){const a=Math.max(this.host.clientWidth,1)/Math.max(this.host.clientHeight,1),f=13/this.zoom;this.camera.left=-f*a;this.camera.right=f*a;this.camera.top=f;this.camera.bottom=-f;this.camera.updateProjectionMatrix()}private resize(){const w=this.host.clientWidth,h=this.host.clientHeight;if(!w||!h)return;this.renderer.setSize(w,h);this.frustum()}private animate=()=>{this.frame=requestAnimationFrame(this.animate);this.renderer.render(this.scene,this.camera)};dispose(){cancelAnimationFrame(this.frame);this.resizeObserver.disconnect();const c=this.renderer.domElement;c.removeEventListener('wheel',this.wheel);this.scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}});this.renderer.dispose();c.remove()}}
+import { createArchitectureKitPreview } from './environment/ModularArchitecture';
+
+export class GameScene {
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.OrthographicCamera;
+  private frame = 0;
+  private resizeObserver: ResizeObserver;
+  private zoom = 1;
+  private readonly host: HTMLElement;
+
+  constructor(host: HTMLElement) {
+    this.host = host;
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#111a22');
+    this.scene.fog = new THREE.Fog('#111a22', 42, 100);
+    const aspect = Math.max(host.clientWidth, 1) / Math.max(host.clientHeight, 1);
+    this.camera = new THREE.OrthographicCamera(-15 * aspect, 15 * aspect, 15, -15, 0.1, 180);
+    this.camera.position.set(22, 25, 22);
+    this.camera.lookAt(0, 1.2, 0);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(host.clientWidth, host.clientHeight);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    host.appendChild(this.renderer.domElement);
+
+    this.buildWorld();
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(host);
+    this.bindControls();
+    this.animate();
+  }
+
+  private buildWorld() {
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(100, 100),
+      new THREE.MeshStandardMaterial({ color: '#303d42', roughness: 1 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.02;
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+
+    const grid = new THREE.GridHelper(80, 40, '#8b9a98', '#526267');
+    grid.position.y = 0.005;
+    const gridMaterials = Array.isArray(grid.material) ? grid.material : [grid.material];
+    gridMaterials.forEach(material => {
+      material.transparent = true;
+      material.opacity = 0.11;
+    });
+    this.scene.add(grid);
+
+    this.scene.add(new THREE.HemisphereLight('#e1edf0', '#263238', 2.0));
+    const key = new THREE.DirectionalLight('#fff0d8', 3.0);
+    key.position.set(-15, 26, 13);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.left = -30;
+    key.shadow.camera.right = 30;
+    key.shadow.camera.top = 30;
+    key.shadow.camera.bottom = -30;
+    key.shadow.bias = -0.0002;
+    this.scene.add(key);
+
+    const fill = new THREE.DirectionalLight('#91b9c5', 0.85);
+    fill.position.set(14, 12, -18);
+    this.scene.add(fill);
+
+    const kit = createArchitectureKitPreview();
+    this.scene.add(kit);
+  }
+
+  private bindControls() {
+    this.renderer.domElement.addEventListener('wheel', this.wheel, { passive: false });
+  }
+
+  private wheel = (event: WheelEvent) => {
+    event.preventDefault();
+    this.zoom = THREE.MathUtils.clamp(this.zoom * (1 + Math.sign(event.deltaY) * 0.1), 0.55, 2.4);
+    this.updateFrustum();
+  };
+
+  private updateFrustum() {
+    const aspect = Math.max(this.host.clientWidth, 1) / Math.max(this.host.clientHeight, 1);
+    const halfHeight = 15 / this.zoom;
+    this.camera.left = -halfHeight * aspect;
+    this.camera.right = halfHeight * aspect;
+    this.camera.top = halfHeight;
+    this.camera.bottom = -halfHeight;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private resize() {
+    const width = this.host.clientWidth;
+    const height = this.host.clientHeight;
+    if (!width || !height) return;
+    this.renderer.setSize(width, height);
+    this.updateFrustum();
+  }
+
+  private animate = () => {
+    this.frame = requestAnimationFrame(this.animate);
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  dispose() {
+    cancelAnimationFrame(this.frame);
+    this.resizeObserver.disconnect();
+    const canvas = this.renderer.domElement;
+    canvas.removeEventListener('wheel', this.wheel);
+    this.scene.traverse(object => {
+      if (object instanceof THREE.Mesh) {
+        object.geometry.dispose();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach(material => material.dispose());
+      }
+    });
+    this.renderer.dispose();
+    canvas.remove();
+  }
+}
