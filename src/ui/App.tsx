@@ -46,11 +46,12 @@ export default function App(){
   const hostRef=useRef<HTMLDivElement>(null);
   const sceneRef=useRef<GameScene|null>(null);
   const[ready,setReady]=useState(false);
+  const[assetStatus,setAssetStatus]=useState('Loading environment models…');
   const[realm,setRealm]=useState('The Shattered Reach');
   useEffect(()=>{
     const host=hostRef.current;
     if(!host)return;
-    const scene=new GameScene(host);
+    const scene=new GameScene(host,setAssetStatus);
     sceneRef.current=scene;
     setReady(true);
     return()=>{sceneRef.current=null;scene.dispose();setReady(false)};
@@ -65,7 +66,7 @@ export default function App(){
       <div className="scene-host" ref={hostRef}/>
       <div className="vignette"/>
       <div className="location-card"><span className="eyebrow">CURRENT REALM</span><h1>{realm}</h1><p>A quiet place before the worlds awaken.</p></div>
-      <div className="scene-status">{ready?'WORLD ONLINE':'INITIALIZING WORLD'}</div>
+      <div className="scene-status"><span>{ready?'WORLD ONLINE':'INITIALIZING WORLD'}</span><small className="asset-status">{assetStatus}</small></div>
       <div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>
       <VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
     </section>
