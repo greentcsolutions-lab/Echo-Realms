@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CollisionWorld } from './CollisionWorld';
 import { validateLevelDefinition, type LevelDefinition } from './level/LevelDefinition';
-import { createFloorTile, createPillar, createDoorway } from './environment/ModularArchitecture';
+import { createFloorTile, createPillar, createDoorway, createStoneKitMaterials, type StoneKitMaterials } from './environment/ModularArchitecture';
 import { createBoulder, createCrate, createBarrel, createBrazier, createFallenLog } from './environment/EnvironmentalProps';
 import { createStoneWallRun } from './environment/StylizedAssets';
 
@@ -34,14 +34,42 @@ function choose<T>(items:T[],rand:()=>number):T { return items[Math.floor(rand()
 function box(g:THREE.Group,mat:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number) {
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; g.add(m); return m;
 }
-function addPath(g:THREE.Group,a:Node,b:Node,width:number,collision:CollisionWorld) {
+
+/** Fill a rectangular ground footprint with flush 4 m modules on the shared Y=0 plane. */
+function addTiledFloor(
+  group:THREE.Group,
+  centerX:number,
+  centerZ:number,
+  width:number,
+  depth:number,
+  mats:StoneKitMaterials,
+  variantFor:(column:number,row:number)=>'plain'|'inset'|'cross'='plain'
+) {
+  const tileSize=4;
+  const columns=Math.max(1,Math.ceil(width/tileSize));
+  const rows=Math.max(1,Math.ceil(depth/tileSize));
+  const cellWidth=width/columns;
+  const cellDepth=depth/rows;
+  for(let row=0;row<rows;row++) {
+    for(let column=0;column<columns;column++) {
+      const tile=createFloorTile(variantFor(column,row),mats);
+      tile.scale.set(cellWidth/tileSize,1,cellDepth/tileSize);
+      tile.position.set(
+        centerX-width/2+(column+0.5)*cellWidth,
+        0,
+        centerZ-depth/2+(row+0.5)*cellDepth
+      );
+      group.add(tile);
+    }
+  }
+}
+function addPath(g:THREE.Group,a:Node,b:Node,width:number,collision:CollisionWorld,mats:StoneKitMaterials) {
   const dx=b.x-a.x,dz=b.z-a.z;
   const horizontal=Math.abs(dx)>0.001;
   const length=Math.abs(dx+dz);
   const midX=(a.x+b.x)/2,midZ=(a.z+b.z)/2;
-  const floor=new THREE.Mesh(new THREE.BoxGeometry(horizontal?length:width,0.28,horizontal?width:length),
-    new THREE.MeshStandardMaterial({color:'#596d70',roughness:0.96}));
-  floor.position.set(midX,0.02,midZ); floor.receiveShadow=true; g.add(floor);
+  addTiledFloor(g,midX,midZ,horizontal?length:width,horizontal?width:length,mats,
+    (column,row)=>((column+row)%7===3?'inset':'plain'));
   collision.addWalkableRect(midX,midZ,horizontal?length:width,horizontal?width:length,'corridor');
   // Raised ruin walls frame the route. Short gaps at both ends preserve junctions.
   const wallLength=Math.max(0,length-14);
@@ -62,46 +90,44 @@ function addPath(g:THREE.Group,a:Node,b:Node,width:number,collision:CollisionWor
     }
   }
 }
-function addClearing(g:THREE.Group,node:Node,rand:()=>number,collision:CollisionWorld) {
-  const size= node.kind==='sanctum'?26:node.kind==='entry'?22:20;
-  const pad=new THREE.Mesh(new THREE.BoxGeometry(size,0.24,size),new THREE.MeshStandardMaterial({color:'#68797a',roughness:0.98}));
-  pad.position.set(node.x,0,node.z); pad.receiveShadow=true; g.add(pad);
+function addClearing(g:THREE.Group,node:Node,rand:()=>number,collision:CollisionWorld,mats:StoneKitMaterials) {
+  const size=node.kind==='sanctum'?26:node.kind==='entry'?22:20;
   collision.addWalkableRect(node.x,node.z,size,size,'landmark-clearing');
-  // A few inset floor modules give each landmark a distinct center.
-  const tile=createFloorTile(node.kind==='sanctum'?'cross':node.kind==='shrine'?'inset':'plain');
-  tile.position.set(node.x,0.13,node.z); tile.scale.setScalar(size/4); g.add(tile);
+  // A complete flush tile field replaces the old floating center slab.
+  addTiledFloor(g,node.x,node.z,size,size,mats,(column,row)=>{
+    if(node.kind==='sanctum' && column===Math.floor(size/8) && row===Math.floor(size/8)) return 'cross';
+    if(node.kind==='shrine' && column===Math.floor(size/8) && row===Math.floor(size/8)) return 'inset';
+    return (column+row)%5===0?'inset':'plain';
+  });
   const p=(dx:number,dz:number)=>new THREE.Vector3(node.x+dx,0,node.z+dz);
   switch(node.kind) {
     case 'entry': {
-      const arch=createDoorway(); arch.position.set(node.x,0,node.z); g.add(arch);
+      const arch=createDoorway(); arch.position.set(node.x,0.27,node.z); g.add(arch);
       collision.addSolidRect(node.x-1.5,node.z,1,0.8,'doorway-post');
       collision.addSolidRect(node.x+1.5,node.z,1,0.8,'doorway-post');
-      const brazier=createBrazier(); brazier.position.copy(p(-7,5)); g.add(brazier);
+      const brazier=createBrazier(); brazier.position.copy(p(-7,5)); brazier.position.y=0.27; g.add(brazier);
       collision.addSolidRect(node.x-7,node.z+5,1.2,1.2,'brazier');
       break;
     }
-    case 'grove': {
-      // Grove vegetation is mounted from the shared GLB asset library after generation.
-      break;
-    }
+    case 'grove': break;
     case 'shrine':
     case 'sanctum': {
-      for(const dx of [-7,7]) { const brazier=createBrazier(); brazier.position.copy(p(dx,-1)); g.add(brazier); collision.addSolidRect(node.x+dx,node.z-1,1.2,1.2,'brazier'); }
+      for(const dx of [-7,7]) { const brazier=createBrazier(); brazier.position.copy(p(dx,-1)); brazier.position.y=0.27; g.add(brazier); collision.addSolidRect(node.x+dx,node.z-1,1.2,1.2,'brazier'); }
       const altarMat=new THREE.MeshStandardMaterial({color:node.kind==='sanctum'?'#c78b4e':'#91a7a3',roughness:0.72});
-      box(g,altarMat,node.x,0.9,node.z,2.4,1.8,2.4);
+      box(g,altarMat,node.x,1.17,node.z,2.4,1.8,2.4);
       collision.addSolidRect(node.x,node.z,2.4,2.4,'altar');
-      box(g,new THREE.MeshStandardMaterial({color:'#e0d7b9'}),node.x,1.85,node.z,3,0.22,3);
+      box(g,new THREE.MeshStandardMaterial({color:'#e0d7b9'}),node.x,2.12,node.z,3,0.22,3);
       if(node.kind==='sanctum') addExitPortal(g,node.x,node.z);
       break;
     }
     case 'storehouse': {
-      for(const [dx,dz] of [[-7,-5],[0,-5],[7,-5],[-7,5],[0,5]]) { const crate=createCrate(); crate.position.copy(p(dx,dz)); g.add(crate); collision.addSolidRect(node.x+dx,node.z+dz,1.2,1.2,'crate'); }
-      const barrel=createBarrel(); barrel.position.copy(p(7,7)); g.add(barrel); collision.addSolidRect(node.x+7,node.z+7,1.2,1.2,'barrel'); break;
+      for(const [dx,dz] of [[-7,-5],[0,-5],[7,-5],[-7,5],[0,5]]) { const crate=createCrate(); crate.position.copy(p(dx,dz)); crate.position.y=0.27; g.add(crate); collision.addSolidRect(node.x+dx,node.z+dz,1.2,1.2,'crate'); }
+      const barrel=createBarrel(); barrel.position.copy(p(7,7)); barrel.position.y=0.27; g.add(barrel); collision.addSolidRect(node.x+7,node.z+7,1.2,1.2,'barrel'); break;
     }
     case 'ruin': {
-      const rock=createBoulder('large'); rock.position.copy(p(-5,3)); g.add(rock); collision.addSolidRect(node.x-5,node.z+3,2.2,2.2,'boulder');
-      const log=createFallenLog(); log.position.copy(p(5,-5)); log.rotation.y=rand()*Math.PI; g.add(log); collision.addSolidRect(node.x+5,node.z-5,3.4,1.1,'fallen-log');
-      const pillar=createPillar('fluted'); pillar.position.copy(p(6,5)); g.add(pillar);
+      const rock=createBoulder('large'); rock.position.copy(p(-5,3)); rock.position.y=0.27; g.add(rock); collision.addSolidRect(node.x-5,node.z+3,2.2,2.2,'boulder');
+      const log=createFallenLog(); log.position.copy(p(5,-5)); log.position.y=0.27; log.rotation.y=rand()*Math.PI; g.add(log); collision.addSolidRect(node.x+5,node.z-5,3.4,1.1,'fallen-log');
+      const pillar=createPillar('fluted'); pillar.position.copy(p(6,5)); pillar.position.y=0.27; g.add(pillar);
       break;
     }
   }
@@ -296,8 +322,9 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   // Exit remains at the far end of the primary spine, guaranteed connected to the entrance.
   const root=new THREE.Group(); root.name=`echo-realm-seed-${seed}`;
   const collision=new CollisionWorld();
-  for(const edge of edges) addPath(root,nodes[edge.a],nodes[edge.b],width,collision);
-  for(const node of nodes) if(node.kind) addClearing(root,node,rand,collision);
+  const floorMaterials=createStoneKitMaterials();
+  for(const edge of edges) addPath(root,nodes[edge.a],nodes[edge.b],width,collision,floorMaterials);
+  for(const node of nodes) if(node.kind) addClearing(root,node,rand,collision,floorMaterials);
   // Every branch leaf is a deliberate destination, not an unfinished strip of floor.
   const degree=nodes.map(()=>0);
   for(const edge of edges) { degree[edge.a]++; degree[edge.b]++; }
