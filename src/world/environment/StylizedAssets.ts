@@ -165,39 +165,42 @@ function createRock(scale: number, name: string) {
   return g;
 }
 function createBush() {
-  const g=new THREE.Group(); g.name='echo-rounded-shrub';
-  const deep=mat('bush-dark','#365b40');
-  const mid=mat('bush-mid','#4c7548');
-  const sun=mat('bush-sun','#68894e');
+  const g=new THREE.Group(); g.name='echo-green-rock-bush';
+  const stem=mat('bush-stem','#765039','bark');
 
-  // A single broad, low canopy establishes the silhouette; overlapping side lobes
-  // break the outline without reading as a stack of spherical blobs.
-  const canopy=mesh(g,new THREE.SphereGeometry(1,16,10),mid,0,0.78,0);
-  canopy.scale.set(1.42,0.78,1.08);
+  // The bush is intentionally one simple, chunky mass: a mossy green rock
+  // balanced on a short woody stem. Avoid separate leaf balls or twig detail.
+  const stemMesh=mesh(g,new THREE.CylinderGeometry(0.19,0.27,0.72,7,1),stem,0,0.38,0);
+  stemMesh.rotation.z=-0.08;
 
-  const lobes:Array<[number,number,number,number,number,number,THREE.Material]>=[
-    [-0.82,0.68,0.02,0.72,0.62,0.72,deep],
-    [0.78,0.72,-0.04,0.76,0.64,0.74,mid],
-    [-0.28,0.96,-0.58,0.76,0.62,0.62,sun],
-    [0.48,0.93,0.52,0.74,0.58,0.64,deep],
-    [0.02,1.13,0.04,0.88,0.58,0.82,mid]
-  ];
-  for(const [x,y,z,sx,sy,sz,material] of lobes) {
-    const leaf=mesh(g,new THREE.SphereGeometry(1,14,9),material,x,y,z);
-    leaf.scale.set(sx,sy,sz);
+  const geometry=new THREE.IcosahedronGeometry(1,2);
+  const position=geometry.getAttribute('position') as THREE.BufferAttribute;
+  const colors:number[]=[];
+  const dark=new THREE.Color('#315b3d');
+  const mid=new THREE.Color('#4d7948');
+  const light=new THREE.Color('#719451');
+  for(let i=0;i<position.count;i++) {
+    const x=position.getX(i), y=position.getY(i), z=position.getZ(i);
+    const wave=1+0.075*Math.sin(x*5.1+1.4)*Math.cos(z*4.7-0.6)
+      +0.035*Math.sin(y*8.2+x*2.8);
+    // Broad, slightly flattened underside with a lumpy, rock-like crown.
+    const nx=x*wave*(1+0.08*z);
+    const ny=y*wave*0.82+0.07*Math.sin(x*3.1+z*2.4);
+    const nz=z*wave*(1-0.06*x);
+    position.setXYZ(i,nx,ny,nz);
+    const shade=THREE.MathUtils.clamp(0.42+(y*0.22)+(0.12*Math.sin(x*3.2+z*2.1)),0.18,0.88);
+    const color=dark.clone().lerp(mid,shade);
+    if(y>0.05) color.lerp(light,THREE.MathUtils.smoothstep(y,0.15,0.9)*0.28);
+    colors.push(color.r,color.g,color.b);
   }
-
-  // A few restrained leaf tips soften the lower perimeter and ground the plant.
-  for(let i=0;i<5;i++) {
-    const a=(i/5)*Math.PI*2+0.25;
-    const tip=mesh(g,new THREE.SphereGeometry(1,10,7),i%2?mid:deep,
-      Math.cos(a)*1.12,0.48,Math.sin(a)*0.82);
-    tip.scale.set(0.38,0.28,0.34);
-    tip.rotation.y=-a;
-  }
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  const foliage=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,flatShading:true});
+  const body=mesh(g,geometry,foliage,0,1.23,0);
+  body.scale.set(1.22,0.82,1.02);
+  body.rotation.set(0.04,0.24,-0.035);
   return g;
 }
-
 function createStump() {
   const g=new THREE.Group(); g.name='echo-cut-stump';
   const bark=mat('stump-bark','#765039','bark'),top=mat('stump-top','#c49a65');
