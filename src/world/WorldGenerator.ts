@@ -97,17 +97,79 @@ function addExitPortal(g:THREE.Group,x:number,z:number) {
   core.position.set(x,3.0,z-0.04); g.add(core);
   const light=new THREE.PointLight('#e5a95b',3,12); light.position.set(x,3,z+1); g.add(light);
 }
-function addTrailScatter(g:THREE.Group,nodes:Node[],rand:()=>number,width:number) {
-  // Scatter only into the shoulder beyond the raised boundary walls, never onto the floor.
-  for(const n of nodes) {
-    if(n.kind || rand()>0.28) continue;
-    const prop=rand()<0.55?createBoulder('small'):createDeadTree();
-    const horizontal=rand()<0.5;
-    const side=rand()<0.5?-1:1;
-    const offset=width/2+4.2+rand()*4;
-    prop.position.set(n.x+(horizontal?0:side*offset),0,n.z+(horizontal?side*offset:0));
-    g.add(prop);
+function pointSegmentDistance(px:number,pz:number,a:Node,b:Node) {
+  const dx=b.x-a.x,dz=b.z-a.z;
+  const lengthSq=dx*dx+dz*dz;
+  const t=lengthSq===0?0:THREE.MathUtils.clamp(((px-a.x)*dx+(pz-a.z)*dz)/lengthSq,0,1);
+  return Math.hypot(px-(a.x+t*dx),pz-(a.z+t*dz));
+}
+function isDecorSpotClear(x:number,z:number,radius:number,nodes:Node[],edges:Edge[],placed:THREE.Vector3[],width:number) {
+  // Reject path corridors, landmark pads, and other decorations with a generous visual buffer.
+  for(const edge of edges) {
+    if(pointSegmentDistance(x,z,nodes[edge.a],nodes[edge.b]) < width/2+radius+2.2) return false;
   }
+  for(const node of nodes) {
+    if(!node.kind) continue;
+    const half=(node.kind==='sanctum'?13:node.kind==='entry'?11:10)+radius+1.5;
+    if(Math.abs(x-node.x)<half && Math.abs(z-node.z)<half) return false;
+  }
+  for(const point of placed) if(Math.hypot(x-point.x,z-point.z)<radius+point.y+3.0) return false;
+  return true;
+}
+function addTrailScatter(g:THREE.Group,nodes:Node[],edges:Edge[],rand:()=>number,width:number) {
+  const placed:THREE.Vector3[]=[];
+  for(const node of nodes) {
+    // Several attempts per node; candidates are accepted only after checking the full route graph.
+    const desired=rand()<0.72?2:1;
+    let added=0;
+    for(let attempt=0;attempt<24 && added<desired;attempt++) {
+      const angle=rand()*Math.PI*2;
+      const distance=width/2+5+rand()*13;
+      const x=node.x+Math.cos(angle)*distance;
+      const z=node.z+Math.sin(angle)*distance;
+      const roll=rand();
+      const radius=roll<0.38?1.8:roll<0.72?1.25:1.0;
+      if(!isDecorSpotClear(x,z,radius,nodes,edges,placed,width)) continue;
+      const prop=roll<0.38?createDeadTree():roll<0.72?createBoulder('small'):createShrub();
+      prop.position.set(x,0,z);
+      prop.rotation.y=rand()*Math.PI*2;
+      g.add(prop);
+      // Store footprint radius in y for the spacing check; visual objects remain on the ground.
+      placed.push(new THREE.Vector3(x,radius,z));
+      added++;
+    }
+  }
+}
+function addCliffRim(g:THREE.Group,minX:number,maxX:number,minZ:number,maxZ:number,rand:()=>number) {
+  const stone=new THREE.MeshStandardMaterial({color:'#536266',roughness:1});
+  const cap=new THREE.MeshStandardMaterial({color:'#82908b',roughness:0.98});
+  const depth=9, height=7;
+  const addRun=(horizontal:boolean,fixed:number,start:number,end:number,sign:number)=>{
+    const length=end-start;
+    const count=Math.max(2,Math.ceil(length/22));
+    for(let i=0;i<count;i++) {
+      const segment=length/count;
+      const along=start+(i+0.5)*segment;
+      const h=height+rand()*5;
+      const x=horizontal?along:fixed;
+      const z=horizontal?fixed:along;
+      const wall=box(g,stone,x,h/2-1.5,z,horizontal?segment+1:depth,h,horizontal?depth:segment+1);
+      wall.position.y=h/2-1.5;
+      const shelf=box(g,cap,x,h-1.35,z,horizontal?segment+1.8:depth+1.5,0.7,horizontal?depth+1.5:segment+1.8);
+      shelf.position.y=h-1.35;
+      // Broken upper rock faces make the rim read as a cliff rather than a clean perimeter wall.
+      if(rand()<0.7) {
+        const boulder=createBoulder('large');
+        boulder.position.set(x+(horizontal?0:sign*(depth/2+1)),h-0.6,z+(horizontal?sign*(depth/2+1):0));
+        boulder.scale.setScalar(1.4+rand()*1.4);
+        g.add(boulder);
+      }
+    }
+  };
+  addRun(true,minZ-25,minX-25,maxX+25,-1);
+  addRun(true,maxZ+25,minX-25,maxX+25,1);
+  addRun(false,minX-25,minZ-25,maxZ+25,-1);
+  addRun(false,maxX+25,minZ-25,maxZ+25,1);
 }
 function addDeadEnd(g:THREE.Group,from:Node,to:Node,width:number) {
   const dx=to.x-from.x,dz=to.z-from.z;
@@ -196,13 +258,15 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
       if(edge) addDeadEnd(root,nodes[edge.a===i?edge.b:edge.a],nodes[i],width);
     }
   }
-  addTrailScatter(root,nodes,rand,width);
+  addTrailScatter(root,nodes,edges,rand,width);
   // Sparse rocks and trees sit beyond the playable trail to establish a natural boundary.
   const minX=Math.min(...nodes.map(n=>n.x)),maxX=Math.max(...nodes.map(n=>n.x));
   const minZ=Math.min(...nodes.map(n=>n.z)),maxZ=Math.max(...nodes.map(n=>n.z));
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(maxX-minX+48,maxZ-minZ+48),
     new THREE.MeshStandardMaterial({color:'#303d42',roughness:1}));
   ground.rotation.x=-Math.PI/2; ground.position.set((minX+maxX)/2,-0.18,(minZ+maxZ)/2); ground.receiveShadow=true; root.add(ground);
+  // Raised, broken cliff bands add vertical scale and establish a strong natural boundary.
+  addCliffRim(root,minX,maxX,minZ,maxZ,rand);
   return {
     group:root,seed,pathCount:edges.length,branchCount:edges.filter(e=>e.branch).length,
     landmarkCount:nodes.filter(n=>n.kind).length,
