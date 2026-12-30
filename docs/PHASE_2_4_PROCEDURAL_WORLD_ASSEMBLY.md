@@ -1,71 +1,79 @@
-# Echo Realms — Phase 2.4 Procedural World Assembly
+# Echo Realms — Phase 2.4 Procedural Exploration Maps
 
-**Status:** Initial seeded world generator implemented in Three.js  
+**Status:** Winding, seeded trail-network generator implemented; browser review pending  
 **Units:** 1 world unit = 1 meter  
-**Layout:** Connected grid of modular rooms and corridors  
-**Generation:** Seeded deterministic random generation
+**Layout model:** Continuous navigable trail spine with optional branches, dead ends, landmark clearings, and a portal exit
 
-## Design goals
+## Design intent
 
-Every map should vary between playthroughs while remaining spatially coherent and traversable. Randomness selects and decorates a valid structure; it does not place independent objects without regard for the level graph.
+Phase 2.4 generates an explorable outdoor/ruined-realm footprint rather than a grid of similarly sized connected rooms. A map should feel like a place to explore: the player follows a winding route, discovers side trails, encounters dead ends, and eventually locates the exit.
 
-## Generator
+Every generated level has:
+- A recognizable entrance.
+- A guaranteed continuous primary route.
+- A guaranteed reachable exit landmark with a portal returning to town.
+- Branching side paths, including intentional dead ends.
+- Seed-controlled route shape, branches, landmark placement, and environmental scatter.
+
+## Generation pipeline
 
 Source: `src/world/WorldGenerator.ts`
 
-- Generates a configurable 2–4 room grid per side (default 3 × 3).
-- Uses a seeded PRNG. A generated seed reproduces the same layout and prop choices.
-- Builds a guaranteed connected backbone: every room has a route to the entry room.
-- Adds optional extra links to create loops and alternate routes.
-- Chooses room identities from entry, grove, shrine, storehouse, ruin, and sanctum.
-- Ensures the final room is a sanctum landmark.
-- Assembles room floors, wall runs, door openings, corridors, pillars, and contextual props.
-- Returns the generated group, seed, room count, connection count, and room kinds.
+1. Create a deterministic random stream from the supplied seed.
+2. Build a winding, forward-progressing primary route from the entrance.
+3. Use orthogonal elbows so trails turn cleanly instead of cutting diagonal corners.
+4. Place optional landmark clearings along the main route.
+5. Grow side branches from multiple spine locations; branches terminate naturally as dead ends.
+6. Assemble trail surfaces, broken low stone edging, clearings, and themed props.
+7. Place a distinct exit portal at the final sanctum clearing.
+8. Return topology metadata and the entrance/exit world positions.
 
-## Spatial constraints
+## Layout and traversal rules
 
-- Room sizes are snapped to the 4 m architectural module (16, 20, or 24 m).
-- Room spacing is clamped to leave at least a 10 m gap between room boundaries.
-- Corridors are 6 m wide and span only the gap between room edges, not through room interiors.
-- A connected room edge gets a doorway opening aligned to the corridor centerline.
-- Closed edges remain walled.
-- Props are positioned away from room entrances and the central traversal space.
-- The generator currently uses one elevation plane. It intentionally generates no staircases or vertical transitions yet, so it cannot create a staircase that terminates against a wall. Multi-level generation will require paired, validated landing endpoints before stairs are introduced.
+- The primary spine is a connected sequence; its last node is always the exit sanctum.
+- Side branches attach to existing primary-route nodes and cannot become disconnected.
+- Branches use multiple segments and terminate as dead ends unless they happen to meet an existing route boundary (duplicate positions are rejected).
+- Paths are 5–8 m wide (default 6 m), keeping room for later player navigation and combat.
+- Segment lengths are 10–18 m (default 14 m).
+- Landmark clearings widen the trail to 10–14 m.
+- No stairs or elevation changes are generated in this phase. Vertical traversal remains deferred until paired landing and collision validation exist.
+- The entrance and exit are distinct; the exit is always at the far end of the primary spine.
 
-## Variation and identity
+## Environment identity
 
-Room themes include:
-- **Entry:** recognizable starting space with a brazier and supply crate.
-- **Grove:** dead trees and foliage.
-- **Shrine:** paired braziers and a central altar.
-- **Storehouse:** grouped crates and barrels.
-- **Ruin:** boulders, fallen timber, and vegetation.
-- **Sanctum:** guaranteed destination landmark with a distinct altar.
+The generator uses the Phase 2.2/2.3 reusable architecture and prop constructors:
+- Entry: recognizable stone threshold and brazier.
+- Grove: dead trees and undergrowth.
+- Shrine: paired braziers and altar.
+- Storehouse: crates and barrels.
+- Ruin: broken masonry, boulders, and fallen timber.
+- Sanctum: focal altar and emissive portal ring.
 
-The layout graph, optional loops, room themes, and prop scale/rotation vary by seed.
+The terrain remains a continuous dark slate/earth base with lighter stone trail surfaces and broken edging. Decoration is deliberately kept to the trail perimeter so the route and future combatants remain readable.
 
-## Visual direction
+## Determinism and debugging
 
-- Preserve the stylized, low-poly, broad-plane look established in Phases 2.2 and 2.3.
-- Maintain high contrast between walkable slate floor, pale masonry, organic props, and focal warm accents.
-- Keep room centers and doorway approaches readable.
-- Decorative clutter must not overwhelm the path network or obscure future enemies and interactables.
-- Keep the fixed isometric camera and zoom-only control.
+- The same seed and options reproduce the same topology and prop choices.
+- Omitting the seed creates a new layout at scene initialization.
+- The generated group is named with its seed.
+- Returned metadata includes path count, branch count, landmark count, entrance, exit, and primary-route length.
 
 ## Runtime integration
 
-`src/world/GameScene.ts` now generates a new world when the scene initializes and logs the seed and topology summary. The previous isolated architecture and prop preview lineups are replaced by the assembled generated map.
+`src/world/GameScene.ts` creates the generated map at scene startup and logs its seed and topology summary. The camera remains fixed at its isometric angle; zoom is the only camera control.
 
-## Phase boundary and remaining validation
+## Acceptance checklist
 
-This is the first coherent single-level generator, not the final procedural dungeon system. It does not yet implement multi-level terrain, stairs, collision-aware placement, enemy/loot spawn logic, biome transitions, or the .hack-inspired word/realm modifier system.
-
-- [x] Seeded procedural layout.
-- [x] Guaranteed connected room graph.
-- [x] Optional route loops.
-- [x] Doorway and corridor assembly.
-- [x] Themed rooms and contextual prop placement.
-- [x] Runtime scene integration.
+- [x] Replace the uniform 3×3 room grid with a winding trail network.
+- [x] Every level has an entrance and a distinct portal exit.
+- [x] Main route is connected from entrance to exit.
+- [x] Branching trails and dead ends are generated.
+- [x] Landmarks and themed environmental props break up the route.
+- [x] Generation is deterministic from a seed.
 - [ ] Browser visual review across multiple seeds and zoom levels.
-- [ ] Automated graph/path and geometry validation tests.
-- [ ] Multi-level transition constraints before stairs are introduced.
+- [ ] Add automated topology and geometry validation tests.
+- [ ] Later connect generated paths to collision/navigation data and encounter placement.
+
+## Explicit phase boundary
+
+This phase creates the environment layout and visual assembly only. It does not yet implement player collision, navigation agents, combat encounter placement, reward placement in dead ends, multi-level terrain, or word-driven biome/condition modifiers. Those systems can consume the route graph in later phases.
