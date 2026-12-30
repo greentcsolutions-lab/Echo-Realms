@@ -29,7 +29,7 @@ npm run preview
 - Responsive renderer and resize handling.
 - Phase 2.2 modular stone architecture kit, previewed in-engine.
 - Phase 2.3 stylized environmental prop kit.
-- Phase 2.4 seeded procedural world assembly with connected rooms, corridors, themed spaces, and contextual props.
+- Phase 2.4 seeded procedural exploration maps with winding trails, branching dead ends, landmark clearings, and a portal exit.
 - React HUD shell and realm label.
 
 ## Visual direction
