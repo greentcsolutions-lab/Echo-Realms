@@ -129,14 +129,16 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
     }
     x=nextX; z=nextZ;
   }
-  nodes[nodes.length-1].kind='sanctum';
+  const exitId=nodes.length-1;
+  nodes[exitId].kind='sanctum';
   // Add landmark clearings to the main route, never to an arbitrary disconnected location.
   const landmarkKinds:LandmarkKind[]=['grove','shrine','storehouse','ruin'];
   const mainNodeIds=nodes.map((n,i)=>n.main&&i>1&&i<nodes.length-1?i:-1).filter(i=>i>=0);
   for(const id of mainNodeIds) if(rand()<0.34&&!nodes[id].kind) nodes[id].kind=choose(landmarkKinds,rand);
 
   // Branches grow from different spine points, wander through elbows, then terminate as intentional dead ends.
-  const branchStarts=mainNodeIds.filter(id=>id<nodes.length-3);
+  for(const node of nodes) occupied.add(key(node.x,node.z));
+  const branchStarts=mainNodeIds.filter(id=>id<exitId-1);
   for(let branch=0;branch<requestedBranches;branch++) {
     if(!branchStarts.length) break;
     const startId=choose(branchStarts,rand);
@@ -172,7 +174,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
     group:root,seed,pathCount:edges.length,branchCount:edges.filter(e=>e.branch).length,
     landmarkCount:nodes.filter(n=>n.kind).length,
     entrance:new THREE.Vector3(nodes[0].x,0,nodes[0].z),
-    exit:new THREE.Vector3(nodes[nodes.length-1].x,0,nodes[nodes.length-1].z),
+    exit:new THREE.Vector3(nodes[exitId].x,0,nodes[exitId].z),
     mainRouteLength:edges.filter(e=>!e.branch).reduce((sum,e)=>sum+Math.abs(nodes[e.a].x-nodes[e.b].x)+Math.abs(nodes[e.a].z-nodes[e.b].z),0)
   };
 }
