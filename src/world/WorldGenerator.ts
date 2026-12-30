@@ -26,6 +26,77 @@ type Node = { x:number; z:number; main:boolean; kind?:LandmarkKind };
 type Edge = { a:number; b:number; branch:boolean };
 const key=(x:number,z:number)=>`${Math.round(x)},${Math.round(z)}`;
 
+/** Create a calm, seamless Shattered Reach earth surface. Stones are painted into the texture only. */
+function createShatteredReachGroundTexture(seed:number) {
+  const size=512;
+  const canvas=document.createElement('canvas');
+  canvas.width=size; canvas.height=size;
+  const ctx=canvas.getContext('2d');
+  if(!ctx) return null;
+  const rand=seededRandom(seed ^ 0x5a17c3);
+  ctx.fillStyle='#b39a78';
+  ctx.fillRect(0,0,size,size);
+
+  // Broad, soft earth-color variation; deliberately low contrast and low frequency.
+  for(let i=0;i<72;i++) {
+    const x=rand()*size, y=rand()*size;
+    const rx=22+rand()*58, ry=16+rand()*42;
+    const tone=rand()<0.52?'#d0b58d':'#88785f';
+    const alpha=0.035+rand()*0.045;
+    const offsets=[[-size,0],[0,0],[size,0],[-size,-size],[0,-size],[size,-size],[-size,size],[0,size],[size,size]];
+    for(const [ox,oy] of offsets) {
+      if(x+ox+rx < 0 || x+ox-rx > size || y+oy+ry < 0 || y+oy-ry > size) continue;
+      ctx.fillStyle=tone;
+      ctx.globalAlpha=alpha;
+      ctx.beginPath();
+      ctx.ellipse(x+ox,y+oy,rx,ry,rand()*Math.PI,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha=1;
+
+  // Sparse, shallow stones are painted flush with the soil: no geometry or collision.
+  for(let i=0;i<34;i++) {
+    const x=rand()*size, y=rand()*size;
+    const radius=2.5+rand()*7.5;
+    const sides=5+Math.floor(rand()*3);
+    const rotation=rand()*Math.PI*2;
+    const offsets=[[-size,0],[0,0],[size,0],[-size,-size],[0,-size],[size,-size],[-size,size],[0,size],[size,size]];
+    for(const [ox,oy] of offsets) {
+      if(x+ox+radius < 0 || x+ox-radius > size || y+oy+radius < 0 || y+oy-radius > size) continue;
+      ctx.save();
+      ctx.translate(x+ox,y+oy);
+      ctx.rotate(rotation);
+      ctx.beginPath();
+      for(let point=0;point<sides;point++) {
+        const angle=point/sides*Math.PI*2;
+        const r=radius*(0.78+rand()*0.38);
+        const px=Math.cos(angle)*r*1.35, py=Math.sin(angle)*r*0.72;
+        if(point===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+      }
+      ctx.closePath();
+      ctx.fillStyle=rand()<0.55?'#8f887c':'#9d927f';
+      ctx.fill();
+      ctx.strokeStyle='rgba(74,68,59,0.16)';
+      ctx.lineWidth=1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-radius*0.55,-radius*0.08);
+      ctx.lineTo(radius*0.28,-radius*0.28);
+      ctx.strokeStyle='rgba(226,211,185,0.22)';
+      ctx.lineWidth=1;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.repeat.set(1,1);
+  texture.anisotropy=4;
+  return texture;
+}
+
 function seededRandom(seed:number) {
   let state=seed>>>0;
   return () => { state=(state+0x6D2B79F5)>>>0; let t=state; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; };
@@ -349,9 +420,24 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   // Sparse rocks and trees sit beyond the playable trail to establish a natural boundary.
   const minX=Math.min(...nodes.map(n=>n.x)),maxX=Math.max(...nodes.map(n=>n.x));
   const minZ=Math.min(...nodes.map(n=>n.z)),maxZ=Math.max(...nodes.map(n=>n.z));
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(maxX-minX+48,maxZ-minZ+48),
-    new THREE.MeshStandardMaterial({color:'#303d42',roughness:1}));
-  ground.rotation.x=-Math.PI/2; ground.position.set((minX+maxX)/2,-0.18,(minZ+maxZ)/2); ground.receiveShadow=true; root.add(ground);
+  const groundWidth=maxX-minX+48, groundDepth=maxZ-minZ+48;
+  const groundTexture=createShatteredReachGroundTexture(seed);
+  if(groundTexture) {
+    // Repeat the same edge-wrapped tile at a restrained world scale to avoid visible seams.
+    const repeatX=Math.max(1,Math.ceil(groundWidth/16));
+    const repeatZ=Math.max(1,Math.ceil(groundDepth/16));
+    groundTexture.repeat.set(repeatX,repeatZ);
+  }
+  const ground=new THREE.Mesh(
+    new THREE.PlaneGeometry(groundWidth,groundDepth),
+    new THREE.MeshStandardMaterial({map:groundTexture,color:'#ffffff',roughness:1,metalness:0})
+  );
+  ground.name='shattered-reach-ground-underlay';
+  ground.rotation.x=-Math.PI/2;
+  ground.position.set((minX+maxX)/2,-0.18,(minZ+maxZ)/2);
+  ground.receiveShadow=true;
+  ground.castShadow=false;
+  root.add(ground);
   // Raised, broken cliff bands add vertical scale and establish a strong natural boundary.
   addCliffRim(root,minX,maxX,minZ,maxZ,rand);
   return {

@@ -49,15 +49,6 @@ export class GameScene {
   }
 
   private buildWorld() {
-    const grid = new THREE.GridHelper(240, 120, '#8b9a98', '#526267');
-    grid.position.y = -0.16;
-    const gridMaterials = Array.isArray(grid.material) ? grid.material : [grid.material];
-    gridMaterials.forEach(material => {
-      material.transparent = true;
-      material.opacity = 0.07;
-    });
-    this.scene.add(grid);
-
     this.scene.add(new THREE.HemisphereLight('#e1edf0', '#263238', 2.0));
     const key = new THREE.DirectionalLight('#fff0d8', 3.0);
     key.position.set(-15, 26, 13);
