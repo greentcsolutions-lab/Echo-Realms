@@ -3,6 +3,7 @@ import * as THREE from 'three';
 export type StylizedAssetKey = 'treeOak' | 'treePine' | 'rockLarge' | 'rockSmall' | 'bush' | 'stump' | 'cliffRock';
 
 const materialCache = new Map<string, THREE.MeshStandardMaterial>();
+const assetGeometryCache = new Map<StylizedAssetKey, THREE.Group>();
 const vertexPaintedStone = new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,flatShading:true});
 
 function seeded(seed: number) {
@@ -225,16 +226,26 @@ function createStump() {
   return g;
 }
 
+/**
+ * Return a transform-independent instance backed by cached immutable geometry and materials.
+ */
 export function createStylizedAsset(key: StylizedAssetKey): THREE.Group {
-  switch(key) {
-    case 'treeOak': return createOak();
-    case 'treePine': return createPine();
-    case 'rockLarge': return createRock(1.25,'echo-mossy-boulder-large');
-    case 'rockSmall': return createRock(0.72,'echo-mossy-boulder-small');
-    case 'bush': return createBush();
-    case 'stump': return createStump();
-    case 'cliffRock': return createRock(1.55,'echo-cliff-rock');
+  let template=assetGeometryCache.get(key);
+  if(!template) {
+    switch(key) {
+      case 'treeOak': template=createOak(); break;
+      case 'treePine': template=createPine(); break;
+      case 'rockLarge': template=createRock(1.25,'echo-mossy-boulder-large'); break;
+      case 'rockSmall': template=createRock(0.72,'echo-mossy-boulder-small'); break;
+      case 'bush': template=createBush(); break;
+      case 'stump': template=createStump(); break;
+      case 'cliffRock': template=createRock(1.55,'echo-cliff-rock'); break;
+    }
+    if(!template) throw new Error(`Unknown stylized asset key: ${key}`);
+    template.traverse(object=>{ if(object instanceof THREE.Mesh) object.userData.sharedAssetGeometry=true; });
+    assetGeometryCache.set(key,template);
   }
+  return template.clone(true);
 }
 
 /** A masonry wall run built from reusable, irregular blocks and a broken cap course. */

@@ -374,10 +374,10 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
       to: `node-${edge.b}`,
       route: edge.branch ? 'branch' : 'main',
       width
-    }))
+    })),
+    assets: [],
+    collision: { walkable: [], solids: [] }
   };
-  const validationErrors = validateLevelDefinition(definition);
-  if (validationErrors.length) throw new Error(`Invalid generated level: ${validationErrors.join('; ')}`);
 
   // Exit remains at the far end of the primary spine, guaranteed connected to the entrance.
   const root=new THREE.Group(); root.name=`echo-realm-seed-${seed}`;
@@ -406,6 +406,20 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
       );
     }
   }
+  // Persist all environment placements and their collision footprints with the level.
+  for (let index=0; index<assetPlacements.length; index++) {
+    const placement=assetPlacements[index];
+    const footprint = placement.key==='treeOak' ? 0.62 : placement.key==='treePine' ? 0.52
+      : placement.key==='rockSmall' ? 1.0 : placement.key==='bush' ? 0.96
+      : placement.key==='stump' ? 0.72 : 1.22;
+    const diameter=Math.max(0.8,placement.height*footprint);
+    collision.addSolidRect(placement.x,placement.z,diameter,diameter,`stylized-${placement.key}-${index}`);
+  }
+  definition.assets=assetPlacements.map(placement=>({...placement}));
+  definition.collision=collision.toLevelCollisionData();
+  const validationErrors=validateLevelDefinition(definition);
+  if(validationErrors.length) throw new Error(`Invalid generated level: ${validationErrors.join('; ')}`);
+
   // Sparse rocks and trees sit beyond the playable trail to establish a natural boundary.
   const minX=Math.min(...nodes.map(n=>n.x)),maxX=Math.max(...nodes.map(n=>n.x));
   const minZ=Math.min(...nodes.map(n=>n.z)),maxZ=Math.max(...nodes.map(n=>n.z));
