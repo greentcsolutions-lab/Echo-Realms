@@ -87,9 +87,9 @@ function addRoom(g:THREE.Group,room:Room,size:number,rand:()=>number) {
     const shrub=createShrub(); shrub.position.copy(p(4,3)); g.add(shrub);
   }
 }
-function addCorridor(g:THREE.Group,a:Room,b:Room,width:number) {
+function addCorridor(g:THREE.Group,a:Room,b:Room,width:number,roomSize:number) {
   const dx=b.x-a.x,dz=b.z-a.z;
-  const length=Math.sqrt(dx*dx+dz*dz);
+  const length=Math.max(0,Math.sqrt(dx*dx+dz*dz)-roomSize);
   const midX=(a.x+b.x)/2,midZ=(a.z+b.z)/2;
   const floor=new THREE.Mesh(new THREE.BoxGeometry(width,0.24,length),new THREE.MeshStandardMaterial({color:'#65777a',roughness:0.95}));
   floor.position.set(midX,0.12,midZ); floor.castShadow=false; floor.receiveShadow=true;
@@ -135,6 +135,6 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   rooms[rooms.length-1].kind='sanctum';
   const root=new THREE.Group(); root.name=`echo-realm-seed-${seed}`;
   for(const room of rooms) addRoom(root,room,roomSize,rand);
-  for(const [a,b] of edges) if(selected.has(edgeKey(a.id,b.id))) addCorridor(root,a,b,6);
+  for(const [a,b] of edges) if(selected.has(edgeKey(a.id,b.id))) addCorridor(root,a,b,6,roomSize);
   return {group:root,seed,roomCount:rooms.length,connectionCount:selected.size,roomKinds:rooms.map(r=>r.kind)};
 }
