@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CollisionWorld } from './CollisionWorld';
-import { LevelDefinition, validateLevelDefinition } from './level/LevelDefinition';
+import { validateLevelDefinition, type LevelDefinition } from './level/LevelDefinition';
 import { createFloorTile, createPillar, createDoorway } from './environment/ModularArchitecture';
 import { createBoulder, createDeadTree, createShrub, createCrate, createBarrel, createBrazier, createFallenLog } from './environment/EnvironmentalProps';
 
