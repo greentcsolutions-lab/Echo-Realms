@@ -112,8 +112,11 @@ export class GameScene {
   }
 
   /**
-   * Load a small CC0 prop set into the entrance and exit clearings.
-   * AssetMan  private async mountRealmAssets(
+   * Load and mount the small CC0 prop set into the entrance and exit clearings.
+   * Normalize each model from its measured bounds so source units and pivots
+   * cannot leave an otherwise valid model too small, underground, or off-center.
+   */
+  private async mountRealmAssets(
     target: THREE.Group,
     nodes: Array<{ id: string; x: number; z: number; landmark?: string }>,
     collision: CollisionWorld
