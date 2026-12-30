@@ -53,7 +53,11 @@ function createShatteredReachGroundTexture(seed:number) {
     }
   }
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=4;return texture;
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  // The broad ground underlay is viewed at a shallow angle; avoid high-frequency shimmer while panning.
+  texture.anisotropy=16;texture.generateMipmaps=true;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+  return texture;
 }
 
 function seededRandom(seed:number) {
