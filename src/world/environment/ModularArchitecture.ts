@@ -119,8 +119,9 @@ export function createStoneKitMaterials(): StoneKitMaterials {
     new THREE.MeshStandardMaterial({ color, map: painterlyStoneTexture(seed), roughness, metalness: 0.015 });
   return {
     // One restrained stone material for all walkable architecture floor surfaces.
-    floor: new THREE.MeshStandardMaterial({ color: '#ffffff', map: subtlePaverTexture(), roughness: 0.99, metalness: 0 }),
-    floorInset: new THREE.MeshStandardMaterial({ color: '#ffffff', map: subtlePaverTexture(), roughness: 0.99, metalness: 0 }),
+    floor: new THREE.MeshStandardMaterial({ color: '#ffffff', map: floorTexture, roughness: 0.99, metalness: 0 }),
+    // Legacy alias shares the same texture so all floor surfaces sample identically.
+    floorInset: new THREE.MeshStandardMaterial({ color: '#ffffff', map: floorTexture, roughness: 0.99, metalness: 0 }),
     wall: make('#b9b7a9', 0.97, 303),
     wallLight: make('#cbc5b3', 0.96, 404),
     trim: make('#777d73', 0.99, 505),
