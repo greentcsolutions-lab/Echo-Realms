@@ -35,18 +35,37 @@ export class CollisionWorld {
     }) && !this.overlapsSolid(x, z, radius);
   }
 
-  /** Moves toward a requested point, sliding along an obstacle or walkable boundary when blocked. */
+  /** Moves toward a requested point in short swept steps, sliding along boundaries when blocked. */
   move(fromX: number, fromZ: number, toX: number, toZ: number, radius = 0.35) {
-    if (this.canOccupy(toX, toZ, radius)) return { x: toX, z: toZ };
-    const xOnly = this.canOccupy(toX, fromZ, radius);
-    const zOnly = this.canOccupy(fromX, toZ, radius);
-    if (xOnly && zOnly) {
-      const dx = toX - fromX;
-      const dz = toZ - fromZ;
-      return Math.abs(dx) >= Math.abs(dz) ? { x: toX, z: fromZ } : { x: fromX, z: toZ };
+    const dx = toX - fromX;
+    const dz = toZ - fromZ;
+    const distance = Math.hypot(dx, dz);
+    const stepCount = Math.max(1, Math.ceil(distance / Math.max(radius * 0.45, 0.12)));
+    const stepX = dx / stepCount;
+    const stepZ = dz / stepCount;
+    let x = fromX;
+    let z = fromZ;
+    for (let i = 0; i < stepCount; i++) {
+      const nextX = x + stepX;
+      const nextZ = z + stepZ;
+      if (this.canOccupy(nextX, nextZ, radius)) {
+        x = nextX;
+        z = nextZ;
+        continue;
+      }
+      const xOnly = this.canOccupy(nextX, z, radius);
+      const zOnly = this.canOccupy(x, nextZ, radius);
+      if (xOnly && zOnly) {
+        if (Math.abs(stepX) >= Math.abs(stepZ)) x = nextX;
+        else z = nextZ;
+      } else if (xOnly) {
+        x = nextX;
+      } else if (zOnly) {
+        z = nextZ;
+      } else {
+        break;
+      }
     }
-    if (xOnly) return { x: toX, z: fromZ };
-    if (zOnly) return { x: fromX, z: toZ };
-    return { x: fromX, z: fromZ };
+    return { x, z };
   }
 }
