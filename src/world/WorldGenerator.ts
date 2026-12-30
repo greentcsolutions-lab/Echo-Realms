@@ -36,7 +36,7 @@ function addPath(g:THREE.Group,a:Node,b:Node,width:number,rand:()=>number) {
   floor.position.set(midX,0.02,midZ); floor.receiveShadow=true; g.add(floor);
   // Raised ruin walls frame the route. Short gaps at both ends preserve junctions.
   const wallMat=new THREE.MeshStandardMaterial({color:'#a9b6b0',roughness:0.9});
-  const wallLength=Math.max(0,length-5);
+  const wallLength=Math.max(0,length-14);
   if(horizontal) {
     for(const side of [-1,1]) {
       const wall=box(g,wallMat,midX,1.25,midZ+side*(width/2+0.55),wallLength,2.5,0.9);
