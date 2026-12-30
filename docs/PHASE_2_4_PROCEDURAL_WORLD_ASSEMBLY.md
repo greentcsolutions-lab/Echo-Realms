@@ -33,8 +33,8 @@ Source: `src/world/WorldGenerator.ts`
 - The primary spine is a connected sequence; its last node is always the exit sanctum.
 - Side branches attach to existing primary-route nodes and cannot become disconnected.
 - Branches use multiple segments and terminate as dead ends unless they happen to meet an existing route boundary (duplicate positions are rejected).
-- Paths are 5–8 m wide (default 6 m), keeping room for later player navigation and combat.
-- Segment lengths are 10–18 m (default 14 m).
+- Paths are 10–16 m wide (default 12 m), with wider clearings (20–26 m) to give the environment a more substantial exploration scale.
+- Segment lengths are 20–34 m (default 26 m).
 - Landmark clearings widen the trail to 10–14 m.
 - No stairs or elevation changes are generated in this phase. Vertical traversal remains deferred until paired landing and collision validation exist.
 - The entrance and exit are distinct; the exit is always at the far end of the primary spine.
@@ -49,7 +49,7 @@ The generator uses the Phase 2.2/2.3 reusable architecture and prop constructors
 - Ruin: broken masonry, boulders, and fallen timber.
 - Sanctum: focal altar and emissive portal ring.
 
-The terrain remains a continuous dark slate/earth base with lighter stone trail surfaces and broken edging. Decoration is deliberately kept to the trail perimeter so the route and future combatants remain readable.
+The terrain uses a dark slate/earth base with broad stone trail surfaces, raised ruin walls along corridor edges, and visibly closed branch termini backed by dark chasm-like drops. Scatter is kept beyond the wall line so props do not intrude into walkable space.
 
 ## Determinism and debugging
 
