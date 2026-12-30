@@ -60,6 +60,18 @@ function createShatteredReachGroundTexture(seed:number) {
   return texture;
 }
 
+/** Load the authored Hollow March grass tile as a reusable, tileable ground material. */
+function createHollowMarchGroundTexture() {
+  const texture=new THREE.TextureLoader().load('/assets/terrain/hollow-march-ground.webp');
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.wrapS=THREE.RepeatWrapping;
+  texture.wrapT=THREE.RepeatWrapping;
+  texture.anisotropy=8;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;
+  texture.magFilter=THREE.LinearFilter;
+  return texture;
+}
+
 function seededRandom(seed:number) {
   let state=seed>>>0;
   return () => { state=(state+0x6D2B79F5)>>>0; let t=state; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; };
@@ -385,8 +397,10 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   const minZ=Math.min(...nodes.map(n=>n.z)),maxZ=Math.max(...nodes.map(n=>n.z));
   const groundWidth=maxX-minX+48,groundDepth=maxZ-minZ+48;
   const biome=options.biome??'shattered-reach';
-  const groundTexture=biome==='shattered-reach'?createShatteredReachGroundTexture(seed):null;
-  if(groundTexture)groundTexture.repeat.set(Math.max(1,Math.ceil(groundWidth/16)),Math.max(1,Math.ceil(groundDepth/16)));
+  const groundTexture=biome==='shattered-reach'
+    ?createShatteredReachGroundTexture(seed)
+    :createHollowMarchGroundTexture();
+  if(groundTexture)groundTexture.repeat.set(Math.max(1,groundWidth/16),Math.max(1,groundDepth/16));
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(groundWidth,groundDepth),
     new THREE.MeshStandardMaterial({map:groundTexture,color:groundTexture?'#ffffff':'#303d42',roughness:1,metalness:0}));
   ground.name=biome==='shattered-reach'?'shattered-reach-ground-underlay':'hollow-march-ground-underlay';
