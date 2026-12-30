@@ -78,6 +78,59 @@ function painterlyStoneTexture(seed: number, scale = 256) {
   return texture;
 }
 
+/** Quiet stone pavers: low-contrast joints and restrained surface variation. */
+function subtlePaverTexture(size = 512) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const mortar = '#626967';
+  ctx.fillStyle = mortar;
+  ctx.fillRect(0, 0, size, size);
+
+  const gap = 5;
+  const half = size / 2;
+  const tones = ['#777e7b', '#7b827f', '#747b78', '#79807d'];
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 2; col++) {
+      const x = col * half + gap;
+      const y = row * half + gap;
+      const w = half - gap * 2;
+      const h = half - gap * 2;
+      ctx.fillStyle = tones[(row * 2 + col) % tones.length];
+      ctx.fillRect(x, y, w, h);
+
+      // Very soft edge definition; avoid bright bevels or hard contrast.
+      ctx.strokeStyle = 'rgba(35,42,40,0.16)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+
+      // Sparse, broad mineral mottling at only a few percent opacity.
+      for (let i = 0; i < 18; i++) {
+        const px = x + 12 + Math.random() * (w - 24);
+        const py = y + 12 + Math.random() * (h - 24);
+        ctx.fillStyle = i % 2 === 0
+          ? 'rgba(220,224,216,0.035)'
+          : 'rgba(28,35,33,0.035)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, 12 + Math.random() * 34, 7 + Math.random() * 20,
+          Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.anisotropy = 8;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  return texture;
+}
+
 export function createStoneKitMaterials(): StoneKitMaterials {
   const make = (color: string, roughness = 0.9, seed = 1) =>
     new THREE.MeshStandardMaterial({ color, map: painterlyStoneTexture(seed), roughness, metalness: 0.015 });
@@ -106,22 +159,11 @@ function block(group: THREE.Group, material: THREE.Material, x:number, y:number,
   group.add(mesh(new THREE.BoxGeometry(w,h,d), material, x,y,z));
 }
 
-/** 4 x 4 m flush floor module. Plain tiles use one mesh to keep generated levels mobile-friendly. */
-export function createFloorTile(variant: 'plain'|'inset'|'cross' = 'plain', mats=createStoneKitMaterials()) {
+/** 4 x 4 m floor module. All tile variants intentionally use one plain floor surface. */
+export function createFloorTile(_variant: 'plain'|'inset'|'cross' = 'plain', mats=createStoneKitMaterials()) {
   const g = new THREE.Group();
-  g.name = `floor-tile-${variant}`;
+  g.name = 'floor-tile';
   block(g,mats.floor,0,0.125,0,4,0.25,4);
-  if (variant !== 'plain') {
-    block(g,mats.trim,0,0.252,-1.91,3.82,0.035,0.12);
-    block(g,mats.trim,0,0.252,1.91,3.82,0.035,0.12);
-    block(g,mats.trim,-1.91,0.252,0,0.12,0.035,3.82);
-    block(g,mats.trim,1.91,0.252,0,0.12,0.035,3.82);
-    block(g,mats.floorInset,0,0.258,0,2.35,0.025,2.35);
-    if (variant === 'cross') {
-      block(g,mats.accent,0,0.278,0,0.16,0.035,2.0);
-      block(g,mats.accent,0,0.279,0,2.0,0.035,0.16);
-    }
-  }
   return g;
 }
 
