@@ -15,18 +15,50 @@ export type StoneKitMaterials = {
   accent: THREE.MeshStandardMaterial;
 };
 
+function painterlyStoneTexture(seed: number, scale = 256) {
+  const canvas = document.createElement('canvas');
+  canvas.width = scale; canvas.height = scale;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  let state = seed >>> 0;
+  const random = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
+  ctx.fillStyle = '#b9b9b2';
+  ctx.fillRect(0, 0, scale, scale);
+  // Broad, low-contrast mineral washes establish a hand-finished stone surface.
+  for (let i = 0; i < 420; i++) {
+    const light = random() > 0.52;
+    const alpha = 0.025 + random() * 0.075;
+    ctx.fillStyle = light ? `rgba(246,239,218,${alpha})` : `rgba(37,48,45,${alpha})`;
+    const w = 3 + random() * 25, h = 2 + random() * 17;
+    ctx.beginPath();
+    ctx.ellipse(random() * scale, random() * scale, w, h, random() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Sparse fine grain prevents the surface reading as a flat vector fill at close range.
+  for (let i = 0; i < 1500; i++) {
+    const alpha = 0.025 + random() * 0.055;
+    ctx.fillStyle = random() > 0.5 ? `rgba(255,247,224,${alpha})` : `rgba(25,35,34,${alpha})`;
+    ctx.fillRect(random() * scale, random() * scale, 1 + random() * 2, 1 + random() * 2);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
+}
+
 export function createStoneKitMaterials(): StoneKitMaterials {
-  const make = (color: string, roughness = 0.9) =>
-    new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.015 });
+  const make = (color: string, roughness = 0.9, seed = 1) =>
+    new THREE.MeshStandardMaterial({ color, map: painterlyStoneTexture(seed), roughness, metalness: 0.015 });
   return {
     // Floor is intentionally mid-value and cooler than the architecture.
-    floor: make('#65777a'),
-    floorInset: make('#46585c'),
-    wall: make('#aeb9b5'),
-    wallLight: make('#d0d1c4'),
-    trim: make('#38474a'),
-    shadow: make('#202c31'),
-    accent: make('#c78b4e', 0.72),
+    floor: make('#8b9997', 0.96, 101),
+    floorInset: make('#687a79', 0.98, 202),
+    wall: make('#d0d0c4', 0.94, 303),
+    wallLight: make('#e3ddca', 0.92, 404),
+    trim: make('#65716d', 0.98, 505),
+    shadow: make('#202c31', 1, 606),
+    accent: make('#c78b4e', 0.72, 707),
   };
 }
 
