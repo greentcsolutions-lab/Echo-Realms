@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { generateWorld } from './WorldGenerator';
 import { CollisionWorld } from './CollisionWorld';
-import { createStylizedAsset, createStoneWallRun, type StylizedAssetKey } from './environment/StylizedAssets';
+import { createStylizedAsset, type StylizedAssetKey } from './environment/StylizedAssets';
 import { createAssetLibraryWorld } from './environment/AssetLibrary';
 
 export class GameScene {
