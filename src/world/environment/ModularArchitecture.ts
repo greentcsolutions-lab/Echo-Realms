@@ -85,6 +85,8 @@ function subtlePaverTexture(size = 512) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
+  let state = 731;
+  const random = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
   const mortar = '#626967';
   ctx.fillStyle = mortar;
   ctx.fillRect(0, 0, size, size);
@@ -108,14 +110,14 @@ function subtlePaverTexture(size = 512) {
 
       // Sparse, broad mineral mottling at only a few percent opacity.
       for (let i = 0; i < 18; i++) {
-        const px = x + 12 + Math.random() * (w - 24);
-        const py = y + 12 + Math.random() * (h - 24);
+        const px = x + 12 + random() * (w - 24);
+        const py = y + 12 + random() * (h - 24);
         ctx.fillStyle = i % 2 === 0
           ? 'rgba(220,224,216,0.035)'
           : 'rgba(28,35,33,0.035)';
         ctx.beginPath();
-        ctx.ellipse(px, py, 12 + Math.random() * 34, 7 + Math.random() * 20,
-          Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.ellipse(px, py, 12 + random() * 34, 7 + random() * 20,
+          random() * Math.PI, 0, Math.PI * 2);
         ctx.fill();
       }
     }
