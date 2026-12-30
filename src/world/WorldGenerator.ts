@@ -42,7 +42,7 @@ function addPath(g:THREE.Group,a:Node,b:Node,width:number,rand:()=>number) {
     for(const side of [-1,1]) if(rand()<0.72) box(g,edgeMat,midX+side*(width/2+0.28),0.34,midZ,0.48,0.68,length*0.72);
   }
 }
-function addClearing(g:THREE.Group,node:Node,width:number,rand:()=>number) {
+function addClearing(g:THREE.Group,node:Node,rand:()=>number) {
   const size= node.kind==='sanctum'?14:node.kind==='entry'?12:10;
   const pad=new THREE.Mesh(new THREE.BoxGeometry(size,0.24,size),new THREE.MeshStandardMaterial({color:'#68797a',roughness:0.98}));
   pad.position.set(node.x,0,node.z); pad.receiveShadow=true; g.add(pad);
@@ -162,7 +162,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   // Exit remains at the far end of the primary spine, guaranteed connected to the entrance.
   const root=new THREE.Group(); root.name=`echo-realm-seed-${seed}`;
   for(const edge of edges) addPath(root,nodes[edge.a],nodes[edge.b],width,rand);
-  for(const node of nodes) if(node.kind) addClearing(root,node,width,rand);
+  for(const node of nodes) if(node.kind) addClearing(root,node,rand);
   addTrailScatter(root,nodes,rand,width);
   // Sparse rocks and trees sit beyond the playable trail to establish a natural boundary.
   const minX=Math.min(...nodes.map(n=>n.x)),maxX=Math.max(...nodes.map(n=>n.x));
