@@ -9,6 +9,9 @@ export class GameScene {
   private resizeObserver: ResizeObserver;
   private zoom = 1;
   private readonly host: HTMLElement;
+  private worldGroup: THREE.Group | null = null;
+  private realmIndex = 0;
+  private readonly realmSeeds = [1101, 2202] as const;
 
   constructor(host: HTMLElement) {
     this.host = host;
@@ -63,14 +66,35 @@ export class GameScene {
     fill.position.set(14, 12, -18);
     this.scene.add(fill);
 
-    const world = generateWorld();
+    this.buildRealm(0);
+  }
+
+  private buildRealm(index: number) {
+    if (this.worldGroup) {
+      this.scene.remove(this.worldGroup);
+      this.worldGroup.traverse(object => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach(material => material.dispose());
+        }
+      });
+    }
+    this.realmIndex = index;
+    const world = generateWorld({ seed: this.realmSeeds[index] });
+    this.worldGroup = world.group;
     this.scene.add(world.group);
-    // Keep topology metadata visible for reproducible layout debugging.
     console.info('[Echo Realms] Generated exploration map', {
-      seed: world.seed, paths: world.pathCount, branches: world.branchCount,
-      landmarks: world.landmarkCount, mainRouteLength: world.mainRouteLength,
+      realm: index + 1, seed: world.seed, paths: world.pathCount,
+      branches: world.branchCount, landmarks: world.landmarkCount,
+      mainRouteLength: world.mainRouteLength,
       entrance: world.entrance.toArray(), exit: world.exit.toArray()
     });
+  }
+
+  /** Switch between the two authored realm-generation seeds. */
+  changeRealm() {
+    this.buildRealm((this.realmIndex + 1) % this.realmSeeds.length);
   }
 
   private bindControls() {
