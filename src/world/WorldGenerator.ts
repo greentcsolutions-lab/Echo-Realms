@@ -161,7 +161,7 @@ function addClearing(g:THREE.Group,node:Node,rand:()=>number,collision:Collision
       for(const dx of [-7,7]) { const brazier=createBrazier(); brazier.position.copy(p(dx,-1)); brazier.position.y=0.27; g.add(brazier); collision.addSolidRect(node.x+dx,node.z-1,1.2,1.2,'brazier'); }
       const altarMat=new THREE.MeshStandardMaterial({color:node.kind==='sanctum'?'#c78b4e':'#91a7a3',roughness:0.72});
       box(g,altarMat,node.x,1.17,node.z,2.4,1.8,2.4);
-      collision.addSolidRect(node.x,node.z,2.4,2.4,'altar');
+      collision.addSolidRect(node.x,node.z,3,3,'altar');
       box(g,new THREE.MeshStandardMaterial({color:'#e0d7b9'}),node.x,2.12,node.z,3,0.22,3);
       if(node.kind==='sanctum') addExitPortal(g,node.x,node.z);
       break;
@@ -174,6 +174,7 @@ function addClearing(g:THREE.Group,node:Node,rand:()=>number,collision:Collision
       const rock=createBoulder('large'); rock.position.copy(p(-5,3)); rock.position.y=0.27; g.add(rock); collision.addSolidRect(node.x-5,node.z+3,2.2,2.2,'boulder');
       const log=createFallenLog(); log.position.copy(p(5,-5)); log.position.y=0.27; log.rotation.y=rand()*Math.PI; g.add(log); collision.addSolidRect(node.x+5,node.z-5,3.4,1.1,'fallen-log');
       const pillar=createPillar('fluted'); pillar.position.copy(p(6,5)); pillar.position.y=0.27; g.add(pillar);
+      collision.addSolidRect(node.x+6,node.z+5,1.25,1.25,'ruin-pillar');
       break;
     }
   }
@@ -313,7 +314,20 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   // Add landmark clearings to the main route, never to an arbitrary disconnected location.
   const landmarkKinds:LandmarkKind[]=['grove','shrine','storehouse','ruin'];
   const mainNodeIds=nodes.map((n,i)=>n.main&&i>1&&i<nodes.length-1?i:-1).filter(i=>i>=0);
-  for(const id of mainNodeIds) if(rand()<0.34&&!nodes[id].kind) nodes[id].kind=choose(landmarkKinds,rand);
+
+  // Hollow March always gets a readable sequence of distinct spaces: a grove,
+  // a shrine, and a broken ruin. Other landmarks remain seed-randomized.
+  if(options.biome==='hollow-march' && mainNodeIds.length>=3) {
+    const showcaseLandmarks: Array<[number,LandmarkKind]> = [
+      [mainNodeIds[Math.floor((mainNodeIds.length-1)*0.18)],'grove'],
+      [mainNodeIds[Math.floor((mainNodeIds.length-1)*0.52)],'shrine'],
+      [mainNodeIds[Math.floor((mainNodeIds.length-1)*0.82)],'ruin']
+    ];
+    for(const [id,kind] of showcaseLandmarks) nodes[id].kind=kind;
+  }
+  for(const id of mainNodeIds) {
+    if(!nodes[id].kind && rand()<0.34) nodes[id].kind=choose(landmarkKinds,rand);
+  }
 
   // Branches grow from different spine points, wander through elbows, then terminate as intentional dead ends.
   for(const node of nodes) occupied.add(key(node.x,node.z));
