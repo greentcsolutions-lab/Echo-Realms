@@ -26,24 +26,31 @@ function paintedTexture(kind: 'bark' | 'stone' | 'moss') {
   const random = seeded(kind === 'bark' ? 811 : kind === 'stone' ? 1927 : 3031);
   const base = kind === 'bark' ? '#79523a' : kind === 'stone' ? '#858b7e' : '#54744b';
   ctx.fillStyle = base; ctx.fillRect(0, 0, 256, 256);
-  // Fine painterly grain, kept low contrast so lighting and silhouettes remain dominant.
-  for (let i = 0; i < 1700; i++) {
+  // Keep stone variation broad: the old 1,700 tiny flecks and narrow strata
+  // fell below a screen pixel at gameplay distance and shimmered during camera pans.
+  const markCount = kind === 'stone' ? 110 : 1700;
+  for (let i = 0; i < markCount; i++) {
     const x = random() * 256, y = random() * 256;
-    const alpha = 0.035 + random() * 0.09;
+    const alpha = kind === 'stone' ? 0.018 + random() * 0.035 : 0.035 + random() * 0.09;
     ctx.fillStyle = random() > 0.5 ? `rgba(238,220,174,${alpha})` : `rgba(24,34,29,${alpha})`;
     if (kind === 'bark') ctx.fillRect(x, y, 1.5 + random() * 3, 8 + random() * 28);
+    else if (kind === 'stone') ctx.fillRect(x, y, 6 + random() * 12, 5 + random() * 10);
     else ctx.fillRect(x, y, 2 + random() * 8, 2 + random() * 6);
   }
   if (kind === 'stone') {
-    ctx.strokeStyle = 'rgba(38,47,43,0.18)'; ctx.lineWidth = 2;
-    for (let y = 32; y < 256; y += 64) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y + (random() - 0.5) * 5); ctx.stroke();
+    // Two broad, very faint sediment bands replace the old thin repeating lines.
+    ctx.strokeStyle = 'rgba(38,47,43,0.045)'; ctx.lineWidth = 5;
+    for (let y = 80; y <= 200; y += 120) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y + (random() - 0.5) * 8); ctx.stroke();
     }
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = 4;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = 8;
   paintedTextureCache.set(kind, texture);
   return texture;
 }
