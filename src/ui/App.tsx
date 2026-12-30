@@ -48,6 +48,7 @@ export default function App(){
   const[ready,setReady]=useState(false);
   const[assetStatus,setAssetStatus]=useState('Loading environment models…');
   const[realm,setRealm]=useState('The Shattered Reach');
+  const realmNames=['The Shattered Reach','The Hollow March','The Archive of Forms'];
   useEffect(()=>{
     const host=hostRef.current;
     if(!host)return;
@@ -73,7 +74,7 @@ export default function App(){
     <footer className="bottombar">
       <div className="footer-mark"><span className="status-dot"/> CLIENT RUNTIME ACTIVE</div>
       <div className="footer-center">THE REALMS ARE NOT YET MAPPED</div>
-      <button className="realm-button" onClick={()=>{sceneRef.current?.changeRealm();setRealm(v=>v==='The Shattered Reach'?'The Hollow March':'The Shattered Reach')}}>CHANGE REALM <span>↗</span></button>
+      <button className="realm-button" onClick={()=>{sceneRef.current?.changeRealm();setRealm(v=>realmNames[(realmNames.indexOf(v)+1)%realmNames.length])}}>CHANGE REALM <span>↗</span></button>
     </footer>
   </main>;
 }

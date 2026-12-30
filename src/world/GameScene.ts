@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { generateWorld } from './WorldGenerator';
 import { CollisionWorld } from './CollisionWorld';
-import { createStylizedAsset, type StylizedAssetKey } from './environment/StylizedAssets';
+import { createStylizedAsset, createStoneWallRun, type StylizedAssetKey } from './environment/StylizedAssets';
+import { createAssetLibraryWorld } from './environment/AssetLibrary';
 
 export class GameScene {
   private renderer: THREE.WebGLRenderer;
@@ -87,10 +88,32 @@ export class GameScene {
             const materials = Array.isArray(object.material) ? object.material : [object.material];
             materials.forEach(material => material.dispose());
           }
+        } else if (object instanceof THREE.Sprite) {
+          object.material.map?.dispose();
+          object.material.dispose();
         }
       });
     }
     this.realmIndex = index;
+    if (index === 2) {
+      this.worldGroup = createAssetLibraryWorld();
+      this.collisionWorld = null;
+      this.scene.add(this.worldGroup);
+      this.cameraTarget.set(0, 1.2, 0);
+      this.zoom = 0.56;
+      this.camera.position.set(22, 25, 22);
+      this.camera.position.sub(new THREE.Vector3(0, 1.2, 0));
+      this.camera.position.add(this.cameraTarget);
+      this.camera.lookAt(this.cameraTarget);
+      this.updateFrustum();
+      this.onAssetStatus('Asset library: live runtime models · browse with WASD / touch stick');
+      return;
+    }
+    this.zoom = 1;
+    this.updateFrustum();
+    this.cameraTarget.set(0, 1.2, 0);
+    this.camera.position.set(22, 25, 22);
+    this.camera.lookAt(this.cameraTarget);
     const world = generateWorld({ seed: this.realmSeeds[index] });
     this.worldGroup = world.group;
     this.collisionWorld = world.collision;
@@ -169,9 +192,9 @@ export class GameScene {
     return this.collisionWorld?.move(fromX, fromZ, toX, toZ, radius) ?? { x: fromX, z: fromZ };
   }
 
-  /** Switch between the two authored realm-generation seeds. */
+  /** Cycle through the two exploration realms and the asset inspection library. */
   changeRealm() {
-    this.buildRealm((this.realmIndex + 1) % this.realmSeeds.length);
+    this.buildRealm((this.realmIndex + 1) % 3);
   }
 
   private bindControls() {
