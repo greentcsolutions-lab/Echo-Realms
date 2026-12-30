@@ -8,6 +8,9 @@ export class GameScene {
   private frame = 0;
   private resizeObserver: ResizeObserver;
   private zoom = 1;
+  private readonly cameraTarget = new THREE.Vector3(0, 1.2, 0);
+  private readonly heldKeys = new Set<string>();
+  private lastFrameTime = 0;
   private readonly host: HTMLElement;
   private worldGroup: THREE.Group | null = null;
   private realmIndex = 0;
@@ -21,7 +24,7 @@ export class GameScene {
     const aspect = Math.max(host.clientWidth, 1) / Math.max(host.clientHeight, 1);
     this.camera = new THREE.OrthographicCamera(-15 * aspect, 15 * aspect, 15, -15, 0.1, 180);
     this.camera.position.set(22, 25, 22);
-    this.camera.lookAt(0, 1.2, 0);
+    this.camera.lookAt(this.cameraTarget);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -99,6 +102,37 @@ export class GameScene {
 
   private bindControls() {
     this.renderer.domElement.addEventListener('wheel', this.wheel, { passive: false });
+    window.addEventListener('keydown', this.keyDown);
+    window.addEventListener('keyup', this.keyUp);
+    window.addEventListener('blur', this.clearKeys);
+  }
+
+  private keyDown = (event: KeyboardEvent) => {
+    const key = event.key.toLowerCase();
+    if (['w', 'a', 's', 'd'].includes(key)) {
+      event.preventDefault();
+      this.heldKeys.add(key);
+    }
+  };
+
+  private keyUp = (event: KeyboardEvent) => {
+    this.heldKeys.delete(event.key.toLowerCase());
+  };
+
+  private clearKeys = () => this.heldKeys.clear();
+
+  private updatePan(deltaSeconds: number) {
+    if (!this.heldKeys.size) return;
+    const direction = new THREE.Vector3(
+      (this.heldKeys.has('d') ? 1 : 0) - (this.heldKeys.has('a') ? 1 : 0),
+      0,
+      (this.heldKeys.has('s') ? 1 : 0) - (this.heldKeys.has('w') ? 1 : 0)
+    );
+    if (direction.lengthSq() === 0) return;
+    direction.normalize().multiplyScalar(24 * deltaSeconds / this.zoom);
+    this.cameraTarget.add(direction);
+    this.camera.position.add(direction);
+    this.camera.lookAt(this.cameraTarget);
   }
 
   private wheel = (event: WheelEvent) => {
@@ -125,8 +159,11 @@ export class GameScene {
     this.updateFrustum();
   }
 
-  private animate = () => {
+  private animate = (time: number) => {
     this.frame = requestAnimationFrame(this.animate);
+    const deltaSeconds = this.lastFrameTime ? Math.min((time - this.lastFrameTime) / 1000, 0.05) : 0;
+    this.lastFrameTime = time;
+    this.updatePan(deltaSeconds);
     this.renderer.render(this.scene, this.camera);
   };
 
@@ -135,6 +172,10 @@ export class GameScene {
     this.resizeObserver.disconnect();
     const canvas = this.renderer.domElement;
     canvas.removeEventListener('wheel', this.wheel);
+    window.removeEventListener('keydown', this.keyDown);
+    window.removeEventListener('keyup', this.keyUp);
+    window.removeEventListener('blur', this.clearKeys);
+    this.heldKeys.clear();
     this.scene.traverse(object => {
       if (object instanceof THREE.Mesh) {
         object.geometry.dispose();
