@@ -55,6 +55,7 @@ function mesh(group: THREE.Group, geometry: THREE.BufferGeometry, material: THRE
   const object = new THREE.Mesh(geometry, material);
   object.position.set(x, y, z);
   object.castShadow = true; object.receiveShadow = true;
+  object.userData.sharedAssetMaterial = true;
   group.add(object);
   return object;
 }
@@ -64,7 +65,7 @@ function trunkBetween(group: THREE.Group, a: THREE.Vector3, b: THREE.Vector3, r0
   const cylinder = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, delta.length(), sides, 1), material);
   cylinder.position.copy(a).add(b).multiplyScalar(0.5);
   cylinder.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
-  cylinder.castShadow = true; cylinder.receiveShadow = true; group.add(cylinder);
+  cylinder.castShadow = true; cylinder.receiveShadow = true; cylinder.userData.sharedAssetMaterial = true; group.add(cylinder);
   return cylinder;
 }
 
@@ -182,7 +183,7 @@ export function createStoneWallRun(length: number, height: number, depth: number
       const block=new THREE.Mesh(new THREE.BoxGeometry(width,blockHeight,blockDepth),stoneMats[Math.floor(random()*stoneMats.length)]);
       block.position.set(x+width/2,y+(random()-0.5)*0.05,(random()-0.5)*0.06);
       block.rotation.y=(random()-0.5)*0.025;
-      block.castShadow=true; block.receiveShadow=true; g.add(block);
+      block.castShadow=true; block.receiveShadow=true; block.userData.sharedAssetMaterial=true; g.add(block);
       x+=width+0.055;
     }
   }
@@ -193,7 +194,7 @@ export function createStoneWallRun(length: number, height: number, depth: number
     const cap=new THREE.Mesh(new THREE.BoxGeometry(capWidth+0.04,0.22,depth+0.16),capMat);
     cap.position.set(-length/2+(i+0.5)*capWidth,height+0.02,(random()-0.5)*0.04);
     cap.rotation.z=(random()-0.5)*0.035;
-    cap.castShadow=true; cap.receiveShadow=true; g.add(cap);
+    cap.castShadow=true; cap.receiveShadow=true; cap.userData.sharedAssetMaterial=true; g.add(cap);
   }
   return g;
 }
