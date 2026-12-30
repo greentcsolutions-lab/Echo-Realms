@@ -165,40 +165,31 @@ function createRock(scale: number, name: string) {
   return g;
 }
 function createBush() {
-  const g=new THREE.Group(); g.name='echo-green-rock-bush';
-  const stem=mat('bush-stem','#765039','bark');
-
-  // The bush is intentionally one simple, chunky mass: a mossy green rock
-  // balanced on a short woody stem. Avoid separate leaf balls or twig detail.
-  const stemMesh=mesh(g,new THREE.CylinderGeometry(0.19,0.27,0.72,7,1),stem,0,0.38,0);
-  stemMesh.rotation.z=-0.08;
-
-  const geometry=new THREE.IcosahedronGeometry(1,2);
+  const g=new THREE.Group(); g.name='echo-large-rounded-shrub';
+  // One broad, ground-hugging canopy. The silhouette is a single mass,
+  // with only shallow contour variation—no trunk, leaf clusters, or spikes.
+  const geometry=new THREE.IcosahedronGeometry(1,3);
   const position=geometry.getAttribute('position') as THREE.BufferAttribute;
   const colors:number[]=[];
-  const dark=new THREE.Color('#315b3d');
-  const mid=new THREE.Color('#4d7948');
-  const light=new THREE.Color('#719451');
+  const dark=new THREE.Color('#34583a');
+  const mid=new THREE.Color('#527b45');
+  const light=new THREE.Color('#789653');
   for(let i=0;i<position.count;i++) {
     const x=position.getX(i), y=position.getY(i), z=position.getZ(i);
-    const wave=1+0.075*Math.sin(x*5.1+1.4)*Math.cos(z*4.7-0.6)
-      +0.035*Math.sin(y*8.2+x*2.8);
-    // Broad, slightly flattened underside with a lumpy, rock-like crown.
-    const nx=x*wave*(1+0.08*z);
-    const ny=y*wave*0.82+0.07*Math.sin(x*3.1+z*2.4);
-    const nz=z*wave*(1-0.06*x);
-    position.setXYZ(i,nx,ny,nz);
-    const shade=THREE.MathUtils.clamp(0.42+(y*0.22)+(0.12*Math.sin(x*3.2+z*2.1)),0.18,0.88);
+    const wave=1+0.035*Math.sin(x*4.2+1.1)*Math.cos(z*4.8-0.7)
+      +0.018*Math.sin(y*6.0+x*2.0);
+    position.setXYZ(i,x*wave,y*wave*0.76,z*wave*(1-0.035*x));
+    const shade=THREE.MathUtils.clamp(0.48+y*0.16+0.06*Math.sin(x*2.6+z*2.2),0.25,0.78);
     const color=dark.clone().lerp(mid,shade);
-    if(y>0.05) color.lerp(light,THREE.MathUtils.smoothstep(y,0.15,0.9)*0.28);
+    if(y>0) color.lerp(light,THREE.MathUtils.smoothstep(y,0.1,0.9)*0.2);
     colors.push(color.r,color.g,color.b);
   }
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geometry.computeVertexNormals();
-  const foliage=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,flatShading:true});
-  const body=mesh(g,geometry,foliage,0,1.23,0);
-  body.scale.set(1.22,0.82,1.02);
-  body.rotation.set(0.04,0.24,-0.035);
+  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.98,flatShading:true});
+  const body=mesh(g,geometry,material,0,0.82,0);
+  body.scale.set(1.48,0.92,1.18);
+  body.rotation.y=0.18;
   return g;
 }
 function createStump() {
