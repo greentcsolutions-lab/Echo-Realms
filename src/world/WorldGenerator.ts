@@ -184,7 +184,7 @@ function addClearing(g:THREE.Group,node:Node,rand:()=>number,collision:Collision
       box(g,altarMat,altarX,1.17,altarZ,2.4,1.8,2.4);
       collision.addSolidRect(altarX,altarZ,3,3,'altar');
       box(g,new THREE.MeshStandardMaterial({color:'#e0d7b9'}),altarX,2.12,altarZ,3,0.22,3);
-      if(node.kind==='sanctum') addExitPortal(g,node.x,node.z);      if(node.kind==='sanctum') addExitPortal(g,node.x,node.z);
+      if(node.kind==='sanctum') addExitPortal(g,node.x,node.z);
       break;
     }
     case 'storehouse': {
@@ -206,9 +206,6 @@ function addClearing(g:THREE.Group,node:Node,rand:()=>number,collision:Collision
       collision.addSolidRect(node.x+7,node.z+7,1.25,1.25,'ruin-pillar');
       break;
     }
-  }
-}
-function addExitPortal    }
   }
 }
 function addExitPortal(g:THREE.Group,x:number,z:number) {
