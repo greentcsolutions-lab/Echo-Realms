@@ -1,0 +1,1128 @@
+{
+  "schema_version": 1,
+  "game": "Echo Realms",
+  "art_direction_brief": "docs/art-direction-brief.md",
+  "environment_scale_reference": "docs/ENVIRONMENT_SCALE.md",
+  "assets": [
+    {
+      "id": "nature-tree-oak-glb",
+      "type": "model",
+      "role": "Oak tree model",
+      "path": "public/assets/nature/tree-oak.glb",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "format": "glb",
+        "units": "metres (verify on import)",
+        "up_axis": "Y (verify on import)",
+        "pivot": "not yet documented",
+        "collision": "separate proxy required",
+        "max_file_bytes": 250000
+      },
+      "source": {
+        "kind": "licensed-third-party",
+        "creator": "Kenney",
+        "source_url": "https://kenney.nl/assets/nature-kit",
+        "distribution_source": "https://github.com/Hidencod/tge-assets",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "Not required by CC0; provenance retained as courtesy.",
+        "generation_tool": "Not applicable"
+      },
+      "verification": {
+        "file_present": true,
+        "container_validated": false,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "nature-tree-pine-glb",
+      "type": "model",
+      "role": "Pine tree model",
+      "path": "public/assets/nature/tree-pine.glb",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "format": "glb",
+        "units": "metres (verify on import)",
+        "up_axis": "Y (verify on import)",
+        "pivot": "not yet documented",
+        "collision": "separate proxy required",
+        "max_file_bytes": 250000
+      },
+      "source": {
+        "kind": "licensed-third-party",
+        "creator": "Kenney",
+        "source_url": "https://kenney.nl/assets/nature-kit",
+        "distribution_source": "https://github.com/Hidencod/tge-assets",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "Not required by CC0; provenance retained as courtesy.",
+        "generation_tool": "Not applicable"
+      },
+      "verification": {
+        "file_present": true,
+        "container_validated": false,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "nature-rock-large-glb",
+      "type": "model",
+      "role": "Large rock model",
+      "path": "public/assets/nature/rock-large.glb",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "format": "glb",
+        "units": "metres (verify on import)",
+        "up_axis": "Y (verify on import)",
+        "pivot": "not yet documented",
+        "collision": "separate proxy required",
+        "max_file_bytes": 250000
+      },
+      "source": {
+        "kind": "licensed-third-party",
+        "creator": "Kenney",
+        "source_url": "https://kenney.nl/assets/nature-kit",
+        "distribution_source": "https://github.com/Hidencod/tge-assets",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "Not required by CC0; provenance retained as courtesy.",
+        "generation_tool": "Not applicable"
+      },
+      "verification": {
+        "file_present": true,
+        "container_validated": false,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "nature-rock-small-glb",
+      "type": "model",
+      "role": "Small rock model",
+      "path": "public/assets/nature/rock-small.glb",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "format": "glb",
+        "units": "metres (verify on import)",
+        "up_axis": "Y (verify on import)",
+        "pivot": "not yet documented",
+        "collision": "separate proxy required",
+        "max_file_bytes": 250000
+      },
+      "source": {
+        "kind": "licensed-third-party",
+        "creator": "Kenney",
+        "source_url": "https://kenney.nl/assets/nature-kit",
+        "distribution_source": "https://github.com/Hidencod/tge-assets",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "Not required by CC0; provenance retained as courtesy.",
+        "generation_tool": "Not applicable"
+      },
+      "verification": {
+        "file_present": true,
+        "container_validated": false,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "nature-bush-glb",
+      "type": "model",
+      "role": "Bush model",
+      "path": "public/assets/nature/bush.glb",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "format": "glb",
+        "units": "metres (verify on import)",
+        "up_axis": "Y (verify on import)",
+        "pivot": "not yet documented",
+        "collision": "separate proxy required",
+        "max_file_bytes": 250000
+      },
+      "source": {
+        "kind": "licensed-third-party",
+        "creator": "Kenney",
+        "source_url": "https://kenney.nl/assets/nature-kit",
+        "distribution_source": "https://github.com/Hidencod/tge-assets",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "Not required by CC0; provenance retained as courtesy.",
+        "generation_tool": "Not applicable"
+      },
+      "verification": {
+        "file_present": true,
+        "container_validated": false,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "nature-stump-glb",
+      "type": "model",
+      "role": "Stump model",
+      "path": "public/assets/nature/stump.glb",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "format": "glb",
+        "units": "metres (verify on import)",
+        "up_axis": "Y (verify on import)",
+        "pivot": "not yet documented",
+        "collision": "separate proxy required",
+        "max_file_bytes": 250000
+      },
+      "source": {
+        "kind": "licensed-third-party",
+        "creator": "Kenney",
+        "source_url": "https://kenney.nl/assets/nature-kit",
+        "distribution_source": "https://github.com/Hidencod/tge-assets",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "Not required by CC0; provenance retained as courtesy.",
+        "generation_tool": "Not applicable"
+      },
+      "verification": {
+        "file_present": true,
+        "container_validated": false,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "nature-cliff-rock-glb",
+      "type": "model",
+      "role": "Cliff rock model",
+      "path": "public/assets/nature/cliff-rock.glb",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "format": "glb",
+        "units": "metres (verify on import)",
+        "up_axis": "Y (verify on import)",
+        "pivot": "not yet documented",
+        "collision": "separate proxy required",
+        "max_file_bytes": 250000
+      },
+      "source": {
+        "kind": "licensed-third-party",
+        "creator": "Kenney",
+        "source_url": "https://kenney.nl/assets/nature-kit",
+        "distribution_source": "https://github.com/Hidencod/tge-assets",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "Not required by CC0; provenance retained as courtesy.",
+        "generation_tool": "Not applicable"
+      },
+      "verification": {
+        "file_present": true,
+        "container_validated": false,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "stylized-oak",
+      "type": "procedural-3d",
+      "role": "Oak tree",
+      "path": "src/world/environment/StylizedAssets.ts",
+      "symbol": "createOak",
+      "status": "implemented-review-required",
+      "runtime_usage": "active",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin; verify bounds per variant",
+        "collision": "separate approximate footprint",
+        "textures": "shared 256x256 procedural CanvasTextures where applicable",
+        "geometry": "moderate subdivision / faceted forms"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "stylized-pine",
+      "type": "procedural-3d",
+      "role": "Pine tree",
+      "path": "src/world/environment/StylizedAssets.ts",
+      "symbol": "createPine",
+      "status": "implemented-review-required",
+      "runtime_usage": "active",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin; verify bounds per variant",
+        "collision": "separate approximate footprint",
+        "textures": "shared 256x256 procedural CanvasTextures where applicable",
+        "geometry": "moderate subdivision / faceted forms"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "stylized-rock-large",
+      "type": "procedural-3d",
+      "role": "Large mossy boulder",
+      "path": "src/world/environment/StylizedAssets.ts",
+      "symbol": "createRock",
+      "status": "implemented-review-required",
+      "runtime_usage": "active",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin; verify bounds per variant",
+        "collision": "separate approximate footprint",
+        "textures": "shared 256x256 procedural CanvasTextures where applicable",
+        "geometry": "moderate subdivision / faceted forms"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "stylized-rock-small",
+      "type": "procedural-3d",
+      "role": "Small mossy boulder",
+      "path": "src/world/environment/StylizedAssets.ts",
+      "symbol": "createRock",
+      "status": "implemented-review-required",
+      "runtime_usage": "active",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin; verify bounds per variant",
+        "collision": "separate approximate footprint",
+        "textures": "shared 256x256 procedural CanvasTextures where applicable",
+        "geometry": "moderate subdivision / faceted forms"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "stylized-bush",
+      "type": "procedural-3d",
+      "role": "Layered shrub",
+      "path": "src/world/environment/StylizedAssets.ts",
+      "symbol": "createBush",
+      "status": "implemented-review-required",
+      "runtime_usage": "active",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin; verify bounds per variant",
+        "collision": "separate approximate footprint",
+        "textures": "shared 256x256 procedural CanvasTextures where applicable",
+        "geometry": "moderate subdivision / faceted forms"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "stylized-stump",
+      "type": "procedural-3d",
+      "role": "Cut stump",
+      "path": "src/world/environment/StylizedAssets.ts",
+      "symbol": "createStump",
+      "status": "implemented-review-required",
+      "runtime_usage": "active",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin; verify bounds per variant",
+        "collision": "separate approximate footprint",
+        "textures": "shared 256x256 procedural CanvasTextures where applicable",
+        "geometry": "moderate subdivision / faceted forms"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "stylized-cliff-rock",
+      "type": "procedural-3d",
+      "role": "Cliff rock",
+      "path": "src/world/environment/StylizedAssets.ts",
+      "symbol": "createRock",
+      "status": "implemented-review-required",
+      "runtime_usage": "active",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin; verify bounds per variant",
+        "collision": "separate approximate footprint",
+        "textures": "shared 256x256 procedural CanvasTextures where applicable",
+        "geometry": "moderate subdivision / faceted forms"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "stylized-masonry-wall-run",
+      "type": "procedural-3d",
+      "role": "Modular masonry wall run",
+      "path": "src/world/environment/StylizedAssets.ts",
+      "symbol": "createStoneWallRun",
+      "status": "implemented-review-required",
+      "runtime_usage": "active",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin; verify bounds per variant",
+        "collision": "separate approximate footprint",
+        "textures": "shared 256x256 procedural CanvasTextures where applicable",
+        "geometry": "moderate subdivision / faceted forms"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "floor-tile-plain",
+      "type": "procedural-3d",
+      "role": "Plain modular floor tile",
+      "path": "src/world/environment/ModularArchitecture.ts",
+      "symbol": "createFloorTile",
+      "status": "implemented-review-required",
+      "runtime_usage": "active",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "module": "4m where applicable",
+        "pivot": "module centre; confirm per function",
+        "collision": "must be authored separately"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "floor-tile-inset",
+      "type": "procedural-3d",
+      "role": "Inset modular floor tile",
+      "path": "src/world/environment/ModularArchitecture.ts",
+      "symbol": "createFloorTile",
+      "status": "implemented-review-required",
+      "runtime_usage": "active",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "module": "4m where applicable",
+        "pivot": "module centre; confirm per function",
+        "collision": "must be authored separately"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "floor-tile-cross",
+      "type": "procedural-3d",
+      "role": "Cross-accent modular floor tile",
+      "path": "src/world/environment/ModularArchitecture.ts",
+      "symbol": "createFloorTile",
+      "status": "implemented-review-required",
+      "runtime_usage": "active",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "module": "4m where applicable",
+        "pivot": "module centre; confirm per function",
+        "collision": "must be authored separately"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "wall-segment-straight",
+      "type": "procedural-3d",
+      "role": "Straight wall segment",
+      "path": "src/world/environment/ModularArchitecture.ts",
+      "symbol": "createWallSegment",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "module": "4m where applicable",
+        "pivot": "module centre; confirm per function",
+        "collision": "must be authored separately"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "wall-segment-endcap",
+      "type": "procedural-3d",
+      "role": "Wall endcap",
+      "path": "src/world/environment/ModularArchitecture.ts",
+      "symbol": "createWallSegment",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "module": "4m where applicable",
+        "pivot": "module centre; confirm per function",
+        "collision": "must be authored separately"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "wall-segment-damaged",
+      "type": "procedural-3d",
+      "role": "Damaged wall segment",
+      "path": "src/world/environment/ModularArchitecture.ts",
+      "symbol": "createWallSegment",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "module": "4m where applicable",
+        "pivot": "module centre; confirm per function",
+        "collision": "must be authored separately"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "stone-pillar",
+      "type": "procedural-3d",
+      "role": "Stone pillar",
+      "path": "src/world/environment/ModularArchitecture.ts",
+      "symbol": "createPillar",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "module": "4m where applicable",
+        "pivot": "module centre; confirm per function",
+        "collision": "must be authored separately"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "stone-doorway",
+      "type": "procedural-3d",
+      "role": "Stone doorway",
+      "path": "src/world/environment/ModularArchitecture.ts",
+      "symbol": "createDoorway",
+      "status": "implemented-review-required",
+      "runtime_usage": "active",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "module": "4m where applicable",
+        "pivot": "module centre; confirm per function",
+        "collision": "must be authored separately"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "stone-arch",
+      "type": "procedural-3d",
+      "role": "Stone arch",
+      "path": "src/world/environment/ModularArchitecture.ts",
+      "symbol": "createArch",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "module": "4m where applicable",
+        "pivot": "module centre; confirm per function",
+        "collision": "must be authored separately"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "stone-stair-flight",
+      "type": "procedural-3d",
+      "role": "Stair flight",
+      "path": "src/world/environment/ModularArchitecture.ts",
+      "symbol": "createStairFlight",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "module": "4m where applicable",
+        "pivot": "module centre; confirm per function",
+        "collision": "must be authored separately"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry and CanvasTexture"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "prop-boulder",
+      "type": "procedural-3d",
+      "role": "Boulder prop",
+      "path": "src/world/environment/EnvironmentalProps.ts",
+      "symbol": "createBoulder",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin",
+        "collision": "separate proxy; gameplay use must be explicitly reviewed"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "prop-dead-tree",
+      "type": "procedural-3d",
+      "role": "Dead tree prop",
+      "path": "src/world/environment/EnvironmentalProps.ts",
+      "symbol": "createDeadTree",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin",
+        "collision": "separate proxy; gameplay use must be explicitly reviewed"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "prop-shrub",
+      "type": "procedural-3d",
+      "role": "Shrub prop",
+      "path": "src/world/environment/EnvironmentalProps.ts",
+      "symbol": "createShrub",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin",
+        "collision": "separate proxy; gameplay use must be explicitly reviewed"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "prop-crate",
+      "type": "procedural-3d",
+      "role": "Supply crate",
+      "path": "src/world/environment/EnvironmentalProps.ts",
+      "symbol": "createCrate",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin",
+        "collision": "separate proxy; gameplay use must be explicitly reviewed"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "prop-barrel",
+      "type": "procedural-3d",
+      "role": "Barrel",
+      "path": "src/world/environment/EnvironmentalProps.ts",
+      "symbol": "createBarrel",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin",
+        "collision": "separate proxy; gameplay use must be explicitly reviewed"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "prop-brazier",
+      "type": "procedural-3d",
+      "role": "Brazier",
+      "path": "src/world/environment/EnvironmentalProps.ts",
+      "symbol": "createBrazier",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin",
+        "collision": "separate proxy; gameplay use must be explicitly reviewed"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    },
+    {
+      "id": "prop-fallen-log",
+      "type": "procedural-3d",
+      "role": "Fallen log",
+      "path": "src/world/environment/EnvironmentalProps.ts",
+      "symbol": "createFallenLog",
+      "status": "implemented-review-required",
+      "runtime_usage": "catalog-only",
+      "technical": {
+        "units": "metres",
+        "up_axis": "Y",
+        "pivot": "ground-contact origin",
+        "collision": "separate proxy; gameplay use must be explicitly reviewed"
+      },
+      "source": {
+        "kind": "project-original-procedural",
+        "creator": "Echo Realms project",
+        "source_url": "",
+        "license": "project-original",
+        "generation_tool": "Three.js procedural geometry"
+      },
+      "verification": {
+        "file_present": true,
+        "technical_checks_passed": false,
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": false,
+        "performance_profiled": false,
+        "rights_reviewed": true,
+        "approved_by": ""
+      }
+    }
+  ],
+  "planned_families": [
+    {
+      "id": "player-character",
+      "priority": "critical",
+      "status": "planned",
+      "gaps": [
+        "approved concept and turnaround",
+        "rig and skin weights",
+        "idle/run/dodge/attack/hit/death animation clips",
+        "character material and texture budget",
+        "animation and collision validation"
+      ]
+    },
+    {
+      "id": "enemy-creatures",
+      "priority": "high",
+      "status": "planned",
+      "gaps": [
+        "silhouette/faction language",
+        "rig and animation standards",
+        "combat telegraphs",
+        "hitbox and collision proxies"
+      ]
+    },
+    {
+      "id": "interactables",
+      "priority": "high",
+      "status": "planned",
+      "gaps": [
+        "chests, doors, pickups, switches",
+        "interaction-state visual language",
+        "collision and interaction anchors"
+      ]
+    },
+    {
+      "id": "vfx",
+      "priority": "high",
+      "status": "planned",
+      "gaps": [
+        "realm transition",
+        "attacks and impacts",
+        "damage and status effects",
+        "pickup and hazard feedback",
+        "mobile overdraw budget"
+      ]
+    },
+    {
+      "id": "environment-vertical",
+      "priority": "deferred",
+      "status": "planned",
+      "gaps": [
+        "cliffs and chasms",
+        "ramps, stairs and bridges",
+        "multi-level collision and navigation"
+      ]
+    },
+    {
+      "id": "ui-art",
+      "priority": "medium",
+      "status": "planned",
+      "gaps": [
+        "icon family",
+        "inventory item silhouettes",
+        "status and rarity language"
+      ]
+    }
+  ]
+}
