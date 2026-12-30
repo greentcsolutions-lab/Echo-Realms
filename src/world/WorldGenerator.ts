@@ -6,7 +6,7 @@ import { createBoulder, createCrate, createBarrel, createBrazier, createFallenLo
 import { createStoneWallRun } from './environment/StylizedAssets';
 
 export type LandmarkKind = 'entry' | 'grove' | 'shrine' | 'storehouse' | 'ruin' | 'sanctum';
-export type WorldGenerationOptions = { seed?: number; pathWidth?: number; segmentLength?: number; branchCount?: number };
+export type WorldGenerationOptions = { seed?: number; pathWidth?: number; segmentLength?: number; branchCount?: number; biome?: 'shattered-reach'|'hollow-march' };
 export type EnvironmentAssetKey = 'treeOak' | 'treePine' | 'rockLarge' | 'rockSmall' | 'bush' | 'stump' | 'cliffRock';
 export type EnvironmentAssetPlacement = { key: EnvironmentAssetKey; x: number; z: number; height: number; rotation: number };
 export type GeneratedWorld = {
@@ -41,19 +41,20 @@ function createShatteredReachGroundTexture(seed:number) {
   for(let i=0;i<72;i++) {
     const x=rand()*size, y=rand()*size;
     const rx=22+rand()*58, ry=16+rand()*42;
+    const rotation=rand()*Math.PI;
     const tone=rand()<0.52?'#d0b58d':'#88785f';
     const alpha=0.035+rand()*0.045;
-    const offsets=[[-size,0],[0,0],[size,0],[-size,-size],[0,-size],[size,-size],[-size,size],[0,size],[size,size]];
-    for(const [ox,oy] of offsets) {
+    for(const ox of [-size,0,size]) for(const oy of [-size,0,size]) {
       if(x+ox+rx < 0 || x+ox-rx > size || y+oy+ry < 0 || y+oy-ry > size) continue;
-      ctx.fillStyle=tone;
+      ctx.save();
       ctx.globalAlpha=alpha;
+      ctx.fillStyle=tone;
       ctx.beginPath();
-      ctx.ellipse(x+ox,y+oy,rx,ry,rand()*Math.PI,0,Math.PI*2);
+      ctx.ellipse(x+ox,y+oy,rx,ry,rotation,0,Math.PI*2);
       ctx.fill();
+      ctx.restore();
     }
   }
-  ctx.globalAlpha=1;
 
   // Sparse, shallow stones are painted flush with the soil: no geometry or collision.
   for(let i=0;i<34;i++) {
@@ -61,21 +62,22 @@ function createShatteredReachGroundTexture(seed:number) {
     const radius=2.5+rand()*7.5;
     const sides=5+Math.floor(rand()*3);
     const rotation=rand()*Math.PI*2;
-    const offsets=[[-size,0],[0,0],[size,0],[-size,-size],[0,-size],[size,-size],[-size,size],[0,size],[size,size]];
-    for(const [ox,oy] of offsets) {
-      if(x+ox+radius < 0 || x+ox-radius > size || y+oy+radius < 0 || y+oy-radius > size) continue;
+    const stoneColor=rand()<0.55?'#8f887c':'#9d927f';
+    const points:Array<[number,number]>=[];
+    for(let point=0;point<sides;point++) {
+      const angle=point/sides*Math.PI*2;
+      const r=radius*(0.78+rand()*0.38);
+      points.push([Math.cos(angle)*r*1.35,Math.sin(angle)*r*0.72]);
+    }
+    for(const ox of [-size,0,size]) for(const oy of [-size,0,size]) {
+      if(x+ox+radius*1.5 < 0 || x+ox-radius*1.5 > size || y+oy+radius < 0 || y+oy-radius > size) continue;
       ctx.save();
       ctx.translate(x+ox,y+oy);
       ctx.rotate(rotation);
       ctx.beginPath();
-      for(let point=0;point<sides;point++) {
-        const angle=point/sides*Math.PI*2;
-        const r=radius*(0.78+rand()*0.38);
-        const px=Math.cos(angle)*r*1.35, py=Math.sin(angle)*r*0.72;
-        if(point===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
-      }
+      points.forEach(([px,py],index)=>index===0?ctx.moveTo(px,py):ctx.lineTo(px,py));
       ctx.closePath();
-      ctx.fillStyle=rand()<0.55?'#8f887c':'#9d927f';
+      ctx.fillStyle=stoneColor;
       ctx.fill();
       ctx.strokeStyle='rgba(74,68,59,0.16)';
       ctx.lineWidth=1;
@@ -421,18 +423,22 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   const minX=Math.min(...nodes.map(n=>n.x)),maxX=Math.max(...nodes.map(n=>n.x));
   const minZ=Math.min(...nodes.map(n=>n.z)),maxZ=Math.max(...nodes.map(n=>n.z));
   const groundWidth=maxX-minX+48, groundDepth=maxZ-minZ+48;
-  const groundTexture=createShatteredReachGroundTexture(seed);
+  const biome=options.biome??'shattered-reach';
+  const groundTexture=biome==='shattered-reach'?createShatteredReachGroundTexture(seed):null;
   if(groundTexture) {
     // Repeat the same edge-wrapped tile at a restrained world scale to avoid visible seams.
-    const repeatX=Math.max(1,Math.ceil(groundWidth/16));
-    const repeatZ=Math.max(1,Math.ceil(groundDepth/16));
-    groundTexture.repeat.set(repeatX,repeatZ);
+    groundTexture.repeat.set(Math.max(1,Math.ceil(groundWidth/16)),Math.max(1,Math.ceil(groundDepth/16)));
   }
   const ground=new THREE.Mesh(
     new THREE.PlaneGeometry(groundWidth,groundDepth),
-    new THREE.MeshStandardMaterial({map:groundTexture,color:'#ffffff',roughness:1,metalness:0})
+    new THREE.MeshStandardMaterial({
+      map:groundTexture,
+      color:groundTexture?'#ffffff':'#303d42',
+      roughness:1,
+      metalness:0
+    })
   );
-  ground.name='shattered-reach-ground-underlay';
+  ground.name=biome==='shattered-reach'?'shattered-reach-ground-underlay':'hollow-march-ground-underlay';
   ground.rotation.x=-Math.PI/2;
   ground.position.set((minX+maxX)/2,-0.18,(minZ+maxZ)/2);
   ground.receiveShadow=true;

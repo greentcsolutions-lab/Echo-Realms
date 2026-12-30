@@ -105,7 +105,7 @@ export class GameScene {
     this.cameraTarget.set(0, 1.2, 0);
     this.camera.position.set(22, 25, 22);
     this.camera.lookAt(this.cameraTarget);
-    const world = generateWorld({ seed: this.realmSeeds[index] });
+    const world = generateWorld({ seed: this.realmSeeds[index], biome: index===0?'shattered-reach':'hollow-march' });
     this.worldGroup = world.group;
     this.collisionWorld = world.collision;
     this.scene.add(world.group);
