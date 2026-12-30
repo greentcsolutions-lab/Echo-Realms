@@ -102,7 +102,7 @@ export class GameScene {
     this.worldGroup = world.group;
     this.collisionWorld = world.collision;
     this.scene.add(world.group);
-    void this.mountRealmAssets(world.group, world.definition.nodes, world.collision);
+    void this.mountRealmAssets(world.group, world.assetPlacements, world.collision);
     console.info('[Echo Realms] Generated exploration map', {
       realm: index + 1, seed: world.seed, paths: world.pathCount,
       branches: world.branchCount, landmarks: world.landmarkCount,
@@ -112,42 +112,28 @@ export class GameScene {
   }
 
   /**
-   * Load and mount the small CC0 prop set into the entrance and exit clearings.
-   * Normalize each model from its measured bounds so source units and pivots
-   * cannot leave an otherwise valid model too small, underground, or off-center.
+   * Mount the generated environment asset placements. AssetManager caches source
+   * GLBs while each placement receives its own normalized scene clone.
    */
   private async mountRealmAssets(
     target: THREE.Group,
-    nodes: Array<{ id: string; x: number; z: number; landmark?: string }>,
+    placements: Array<{ key: string; x: number; z: number; height: number; rotation: number }>,
     collision: CollisionWorld
   ) {
-    const entry = nodes.find(node => node.landmark === 'entry');
-    const exit = nodes.find(node => node.landmark === 'sanctum');
-    if (!entry || !exit) {
-      this.onAssetStatus('Asset placement skipped: entry or sanctum landmark missing.');
+    const total = placements.length;
+    if (!total) {
+      this.onAssetStatus('Environment models: no placements generated');
       return;
     }
 
-    const placements = [
-      { key: 'treeOak', x: entry.x + 8, z: entry.z - 5, height: 5.4 },
-      { key: 'treePine', x: entry.x - 8, z: entry.z - 5, height: 5.8 },
-      { key: 'bush', x: entry.x + 1, z: entry.z + 8, height: 2.4 },
-      { key: 'rockLarge', x: exit.x + 8, z: exit.z + 6, height: 2.8 },
-      { key: 'rockSmall', x: exit.x - 8, z: exit.z + 6, height: 1.8 },
-      { key: 'stump', x: exit.x + 1, z: exit.z + 9, height: 1.8 },
-      { key: 'cliffRock', x: exit.x - 8, z: exit.z - 6, height: 2.2 }
-    ] as const;
-
-    this.onAssetStatus('Loading environment models: 0/7');
+    this.onAssetStatus(`Loading environment models: 0/${total}`);
     let loaded = 0;
     const failures: string[] = [];
-    await Promise.all(placements.map(async placement => {
+    await Promise.all(placements.map(async (placement, index) => {
       try {
         const model = await this.assets.instantiate(placement.key);
         if (this.worldGroup !== target) return;
 
-        // Normalize each source model from its actual world-space bounds. Asset
-        // packs often use inconsistent authoring units and off-center origins.
         model.scale.setScalar(1);
         model.position.set(0, 0, 0);
         model.updateMatrixWorld(true);
@@ -164,6 +150,7 @@ export class GameScene {
           -sourceBounds.min.y * scale,
           placement.z - center.z * scale
         );
+        model.rotation.y = placement.rotation;
 
         model.traverse(object => {
           object.visible = true;
@@ -186,25 +173,23 @@ export class GameScene {
           placement.z,
           Math.max(size.x, 0.65),
           Math.max(size.z, 0.65),
-          `asset-${placement.key}`
+          `asset-${placement.key}-${index}`
         );
         target.add(model);
         loaded++;
-        this.onAssetStatus(`Environment models: ${loaded}/7 loaded${failures.length ? ` · ${failures.length} failed` : ''}`);
-        console.info('[Echo Realms] Mounted GLB asset', {
-          key: placement.key, position: model.position.toArray(), size: size.toArray()
-        });
+        this.onAssetStatus(`Environment models: ${loaded}/${total} mounted${failures.length ? ` · ${failures.length} failed` : ''}`);
       } catch (error) {
         failures.push(placement.key);
-        console.error(`[Echo Realms] GLB asset "${placement.key}" failed to load or mount.`, error);
-        this.onAssetStatus(`Environment models: ${loaded}/7 loaded · failed: ${failures.join(', ')}`);
+        console.error(`[Echo Realms] GLB asset "${placement.key}" failed to mount.`, error);
+        this.onAssetStatus(`Environment models: ${loaded}/${total} mounted · failed: ${failures.length}`);
       }
     }));
     this.onAssetStatus(
       failures.length
-        ? `Environment models: ${loaded}/7 loaded · failed: ${failures.join(', ')}`
-        : `Environment models: ${loaded}/7 loaded`
+        ? `Environment models: ${loaded}/${total} mounted · failed: ${failures.length}`
+        : `Environment models: ${loaded}/${total} mounted`
     );
+    console.info('[Echo Realms] Environment asset placement complete', { total, loaded, failures });
   }
   /** True when a player-sized footprint fits on generated walkable ground and avoids solids. */
   canPlayerOccupy(x: number, z: number, radius = 0.35) {
