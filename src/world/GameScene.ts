@@ -83,8 +83,10 @@ export class GameScene {
         if (object instanceof THREE.Mesh) {
           if (object.userData.assetManaged) return;
           object.geometry.dispose();
-          const materials = Array.isArray(object.material) ? object.material : [object.material];
-          materials.forEach(material => material.dispose());
+          if (!object.userData.sharedAssetMaterial) {
+            const materials = Array.isArray(object.material) ? object.material : [object.material];
+            materials.forEach(material => material.dispose());
+          }
         }
       });
     }
@@ -126,12 +128,15 @@ export class GameScene {
         const scale=placement.height/sourceSize.y;
         const center=sourceBounds.getCenter(new THREE.Vector3());
         model.scale.setScalar(scale);
-        model.position.set(
-          placement.x-center.x*scale,
-          -sourceBounds.min.y*scale,
-          placement.z-center.z*scale
-        );
         model.rotation.y=placement.rotation;
+        model.updateMatrixWorld(true);
+        const rotatedBounds=new THREE.Box3().setFromObject(model);
+        const rotatedCenter=rotatedBounds.getCenter(new THREE.Vector3());
+        model.position.set(
+          placement.x-rotatedCenter.x,
+          -rotatedBounds.min.y,
+          placement.z-rotatedCenter.z
+        );
         model.traverse(object=>{
           if(object instanceof THREE.Mesh) {
             object.castShadow=true;
