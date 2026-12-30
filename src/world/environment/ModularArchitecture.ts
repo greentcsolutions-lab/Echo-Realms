@@ -28,43 +28,22 @@ function painterlyStoneTexture(seed: number, scale = 256) {
   ctx.fillStyle = '#aaa99f';
   ctx.fillRect(0, 0, scale, scale);
 
-  // Soft mineral clouds with very low contrast and broad, overlapping edges.
-  for (let i = 0; i < 95; i++) {
+  // Only broad, low-frequency mineral variation. Fine grain and thin sediment
+  // lines shimmer when the orthographic camera moves because they fall below a
+  // screen pixel at normal gameplay zoom.
+  for (let i = 0; i < 54; i++) {
     const light = random() > 0.48;
-    const alpha = 0.012 + random() * 0.025;
+    const alpha = 0.012 + random() * 0.018;
     ctx.fillStyle = light
       ? `rgba(238,232,214,${alpha})`
       : `rgba(49,57,52,${alpha})`;
     const x = random() * scale;
     const y = random() * scale;
-    const w = 12 + random() * 38;
-    const h = 5 + random() * 20;
+    const w = 18 + random() * 48;
+    const h = 12 + random() * 28;
     ctx.beginPath();
     ctx.ellipse(x, y, w, h, (random() - 0.5) * 0.35, 0, Math.PI * 2);
     ctx.fill();
-  }
-
-  // Sparse horizontal sediment lines add a subtle cut-stone grain at close range.
-  for (let i = 0; i < 16; i++) {
-    const y = random() * scale;
-    ctx.strokeStyle = random() > 0.5
-      ? 'rgba(239,231,210,0.045)'
-      : 'rgba(53,61,57,0.035)';
-    ctx.lineWidth = 1 + random() * 1.5;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.bezierCurveTo(scale * 0.28, y - 2, scale * 0.68, y + 2, scale, y + (random() - 0.5) * 3);
-    ctx.stroke();
-  }
-
-  // Fine grain is intentionally sparse so mobile mipmaps stay calm at distance.
-  for (let i = 0; i < 420; i++) {
-    const alpha = 0.012 + random() * 0.025;
-    ctx.fillStyle = random() > 0.5
-      ? `rgba(245,239,220,${alpha})`
-      : `rgba(35,43,40,${alpha})`;
-    const size = 1 + random() * 1.2;
-    ctx.fillRect(random() * scale, random() * scale, size, size);
   }
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -87,13 +66,13 @@ function subtlePaverTexture(size = 512) {
 
   let state = 731;
   const random = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
-  const mortar = '#626967';
+  const mortar = '#6b716f';
   ctx.fillStyle = mortar;
   ctx.fillRect(0, 0, size, size);
 
-  const gap = 5;
+  // Keep joints wide enough to survive minification without sub-pixel flicker.\n  const gap = 8;
   const half = size / 2;
-  const tones = ['#777e7b', '#7b827f', '#747b78', '#79807d'];
+  const tones = ['#7a817e', '#7c8380', '#777e7b', '#7b827f'];
   for (let row = 0; row < 2; row++) {
     for (let col = 0; col < 2; col++) {
       const x = col * half + gap;
@@ -104,7 +83,7 @@ function subtlePaverTexture(size = 512) {
       ctx.fillRect(x, y, w, h);
 
       // Very soft edge definition; avoid bright bevels or hard contrast.
-      ctx.strokeStyle = 'rgba(35,42,40,0.16)';
+      ctx.strokeStyle = 'rgba(35,42,40,0.08)';
       ctx.lineWidth = 2;
       ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
 
@@ -116,7 +95,7 @@ function subtlePaverTexture(size = 512) {
           ? 'rgba(220,224,216,0.035)'
           : 'rgba(28,35,33,0.035)';
         ctx.beginPath();
-        ctx.ellipse(px, py, 12 + random() * 34, 7 + random() * 20,
+        ctx.ellipse(px, py, 24 + random() * 38, 16 + random() * 26,
           random() * Math.PI, 0, Math.PI * 2);
         ctx.fill();
       }
