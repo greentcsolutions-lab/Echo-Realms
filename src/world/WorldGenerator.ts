@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CollisionWorld } from './CollisionWorld';
 import { validateLevelDefinition, type LevelDefinition } from './level/LevelDefinition';
 import { createFloorTile, createPillar, createDoorway } from './environment/ModularArchitecture';
-import { createBoulder, createDeadTree, createShrub, createCrate, createBarrel, createBrazier, createFallenLog } from './environment/EnvironmentalProps';
+import { createBoulder, createCrate, createBarrel, createBrazier, createFallenLog } from './environment/EnvironmentalProps';
 
 export type LandmarkKind = 'entry' | 'grove' | 'shrine' | 'storehouse' | 'ruin' | 'sanctum';
 export type WorldGenerationOptions = { seed?: number; pathWidth?: number; segmentLength?: number; branchCount?: number };
