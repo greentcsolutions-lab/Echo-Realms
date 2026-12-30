@@ -3,6 +3,7 @@ import * as THREE from 'three';
 export type StylizedAssetKey = 'treeOak' | 'treePine' | 'rockLarge' | 'rockSmall' | 'bush' | 'stump' | 'cliffRock';
 
 const materialCache = new Map<string, THREE.MeshStandardMaterial>();
+const vertexPaintedStone = new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,flatShading:true});
 
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -158,8 +159,7 @@ function createRock(scale: number, name: string) {
   }
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geometry.computeVertexNormals();
-  const stoneMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,flatShading:true});
-  const body=mesh(g,geometry,stoneMaterial,0,0.78*scale,0);
+  const body=mesh(g,geometry,vertexPaintedStone,0,0.78*scale,0);
   body.scale.set(1.42*scale,0.94*scale,1.18*scale);
   body.rotation.set(0.08,0.31,0.04);
   return g;
