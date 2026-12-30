@@ -31,6 +31,7 @@ npm run preview
 - Phase 2.3 stylized environmental prop kit.
 - Phase 2.4 seeded procedural exploration maps with winding trails, branching dead ends, landmark clearings, and a portal exit.
 - React HUD shell and realm label.
+- Versioned, serializable level definitions with topology validation; procedural worlds return their level data separately from Three.js rendering and collision.
 
 ## Visual direction
 
@@ -52,10 +53,11 @@ All gameplay runs in the browser. Keep game state and simulation client-side; us
 
 ## Current limitations
 
-The current scene renders a procedurally assembled single-level environment, not a complete playable environment. Environmental props are decorative and do not yet have collision. Collision boundaries, player character, enemies, combat, inventory, save systems, and the Echo Gate word-combination system remain unimplemented.
+The current scene renders a procedurally assembled single-level environment, not a complete playable environment. Collision boundaries are represented separately from visual meshes, and procedural worlds expose a validated level definition. The level format does not yet support hand-authored room loading, vertical floors, encounter/loot placements, or word-driven modifiers. Player character, enemies, combat, inventory, save systems, and the Echo Gate word-combination system remain unimplemented.
 
-## Next Phase 2 work
+## Phase 2 status
 
-1. Assemble modular architecture and props into a coherent environment.
-2. Implement collision boundaries and movement clearance.
-3. Establish the consistent asset-loading and caching pipeline.
+- Environment scale, modular architecture, environmental props, and procedural world assembly are implemented.
+- Collision boundaries and movement-resolution APIs are implemented in `src/world/CollisionWorld.ts`.
+- The versioned level-construction format is implemented in `src/world/level/LevelDefinition.ts` and documented in `docs/PHASE_2_LEVEL_CONSTRUCTION_FORMAT.md`.
+- Remaining Phase 2 work: establish the asset-loading and caching pipeline, then continue visual assembly and browser performance validation.
