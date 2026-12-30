@@ -10,6 +10,8 @@ function seeded(seed: number) {
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
 
+export function createStylizedBarkTexture() { return paintedTexture('bark'); }
+
 function paintedTexture(kind: 'bark' | 'stone' | 'moss') {
   const canvas = document.createElement('canvas');
   canvas.width = 256; canvas.height = 256;
