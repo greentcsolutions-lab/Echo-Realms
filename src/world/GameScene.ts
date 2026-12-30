@@ -20,6 +20,13 @@ export class GameScene {
   private collisionWorld: CollisionWorld | null = null;
   private realmIndex = 0;
   private readonly realmSeeds = [1101, 2202] as const;
+  private realmAssetPlacements: Array<{ key: StylizedAssetKey; x: number; z: number; height: number; rotation: number }> = [];
+  private readonly activeRealmAssets = new Map<number, THREE.Group>();
+  private readonly assetFrustum = new THREE.Frustum();
+  private readonly assetProjectionView = new THREE.Matrix4();
+  private readonly assetLoadMargin = 12;
+  private readonly assetCreateBudget = 4;
+  private lastVisibleAssetCount = -1;
 
   constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined) {
     this.host = host;
@@ -69,6 +76,9 @@ export class GameScene {
   }
 
   private buildRealm(index: number) {
+    this.realmAssetPlacements = [];
+    this.activeRealmAssets.clear();
+    this.lastVisibleAssetCount = -1;
     if (this.worldGroup) {
       this.scene.remove(this.worldGroup);
       this.worldGroup.traverse(object => {
@@ -109,7 +119,7 @@ export class GameScene {
     this.worldGroup = world.group;
     this.collisionWorld = world.collision;
     this.scene.add(world.group);
-    void this.mountRealmAssets(world.group, world.assetPlacements, world.collision);
+    this.mountRealmAssets(world.group, world.assetPlacements, world.collision);
     console.info('[Echo Realms] Generated exploration map', {
       realm: index + 1, seed: world.seed, paths: world.pathCount,
       branches: world.branchCount, landmarks: world.landmarkCount,
@@ -119,60 +129,122 @@ export class GameScene {
   }
 
   /**
-   * Build generated environment placements from the lightweight native asset library.
-   * Geometry and small painterly CanvasTextures are created locally; no large downloads
-   * or per-instance network requests are required.
+   * Keep placement/collision data resident, but only instantiate the visual model
+   * when its bounds enter the camera frustum plus a small pre-load margin.
    */
   private mountRealmAssets(
     target: THREE.Group,
     placements: Array<{ key: StylizedAssetKey; x: number; z: number; height: number; rotation: number }>,
     collision: CollisionWorld
   ) {
-    const total=placements.length;
-    let mounted=0;
-    for(let index=0;index<total;index++) {
+    this.realmAssetPlacements = placements;
+    // Collision is registered independently of visual residency, so unloading a
+    // distant model never changes navigation or lets the player walk through it.
+    for (let index=0; index<placements.length; index++) {
       const placement=placements[index];
-      try {
-        const model=createStylizedAsset(placement.key);
-        model.scale.setScalar(1);
-        model.updateMatrixWorld(true);
-        const sourceBounds=new THREE.Box3().setFromObject(model);
-        const sourceSize=sourceBounds.getSize(new THREE.Vector3());
-        if(sourceBounds.isEmpty() || sourceSize.y<0.0001) throw new Error('Generated asset has invalid geometry bounds.');
-        const scale=placement.height/sourceSize.y;
-        model.scale.setScalar(scale);
-        model.rotation.y=placement.rotation;
-        model.updateMatrixWorld(true);
-        const rotatedBounds=new THREE.Box3().setFromObject(model);
-        const rotatedCenter=rotatedBounds.getCenter(new THREE.Vector3());
-        model.position.set(
-          placement.x-rotatedCenter.x,
-          -rotatedBounds.min.y,
-          placement.z-rotatedCenter.z
-        );
-        model.traverse(object=>{
-          if(object instanceof THREE.Mesh) {
-            object.castShadow=true;
-            object.receiveShadow=true;
-          }
-        });
-        model.updateMatrixWorld(true);
-        const bounds=new THREE.Box3().setFromObject(model);
-        const size=bounds.getSize(new THREE.Vector3());
-        target.add(model);
-        collision.addSolidRect(
-          placement.x,placement.z,
-          Math.max(size.x,0.8),Math.max(size.z,0.8),
-          `stylized-${placement.key}-${index}`
-        );
-        mounted++;
-      } catch(error) {
-        console.error(`[Echo Realms] Failed to build stylized asset "${placement.key}".`,error);
+      const footprint = placement.key==='treeOak' ? 0.62
+        : placement.key==='treePine' ? 0.52
+        : placement.key==='rockSmall' ? 1.0
+        : placement.key==='bush' ? 0.96
+        : placement.key==='stump' ? 0.72
+        : 1.22;
+      const diameter=Math.max(0.8,placement.height*footprint);
+      collision.addSolidRect(placement.x,placement.z,diameter,diameter,`stylized-${placement.key}-${index}`);
+    }
+    this.onAssetStatus(`Environment assets: 0/${placements.length} active · visibility streaming`);
+    this.streamRealmAssets(target);
+  }
+
+  /** Build one visual model on demand. Shared cached materials remain module-owned. */
+  private createRealmAsset(
+    target: THREE.Group,
+    placement: { key: StylizedAssetKey; x: number; z: number; height: number; rotation: number },
+    index: number
+  ) {
+    const model=createStylizedAsset(placement.key);
+    model.scale.setScalar(1);
+    model.updateMatrixWorld(true);
+    const sourceBounds=new THREE.Box3().setFromObject(model);
+    const sourceSize=sourceBounds.getSize(new THREE.Vector3());
+    if(sourceBounds.isEmpty() || sourceSize.y<0.0001) {
+      model.traverse(object=>{ if(object instanceof THREE.Mesh) object.geometry.dispose(); });
+      throw new Error('Generated asset has invalid geometry bounds.');
+    }
+    model.scale.setScalar(placement.height/sourceSize.y);
+    model.rotation.y=placement.rotation;
+    model.updateMatrixWorld(true);
+    const bounds=new THREE.Box3().setFromObject(model);
+    const center=bounds.getCenter(new THREE.Vector3());
+    model.position.set(placement.x-center.x,-bounds.min.y,placement.z-center.z);
+    model.traverse(object=>{
+      if(object instanceof THREE.Mesh) {
+        object.castShadow=true;
+        object.receiveShadow=true;
+        object.frustumCulled=true;
+      }
+    });
+    model.userData.realmAssetIndex=index;
+    target.add(model);
+    return model;
+  }
+
+  /** Dispose only per-instance geometry; cached materials/textures are shared. */
+  private releaseRealmAsset(model: THREE.Group) {
+    model.removeFromParent();
+    model.traverse(object=>{
+      if(object instanceof THREE.Mesh) object.geometry.dispose();
+    });
+  }
+
+  /**
+   * Stream a small number of visible models per frame. The expanded frustum
+   * prevents pop-in; placements and collision remain resident while visuals unload.
+   */
+  private streamRealmAssets(target=this.worldGroup) {
+    if(!target || !this.realmAssetPlacements.length) return;
+    this.camera.updateMatrixWorld(true);
+    this.assetProjectionView.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse);
+    this.assetFrustum.setFromProjectionMatrix(this.assetProjectionView);
+    for(const plane of this.assetFrustum.planes) plane.constant+=this.assetLoadMargin;
+
+    const visible:Array<{index:number;distance:number}>=[];
+    for(let index=0;index<this.realmAssetPlacements.length;index++) {
+      const placement=this.realmAssetPlacements[index];
+      const radius=Math.max(1.6,placement.height*0.72);
+      const sphere=new THREE.Sphere(
+        new THREE.Vector3(placement.x,placement.height*0.5,placement.z),
+        radius
+      );
+      const inLoadArea=this.assetFrustum.intersectsSphere(sphere);
+      const active=this.activeRealmAssets.get(index);
+      if(inLoadArea) {
+        if(!active) {
+          const dx=placement.x-this.cameraTarget.x;
+          const dz=placement.z-this.cameraTarget.z;
+          visible.push({index,distance:dx*dx+dz*dz});
+        }
+      } else if(active) {
+        this.releaseRealmAsset(active);
+        this.activeRealmAssets.delete(index);
       }
     }
-    this.onAssetStatus(`Environment assets: ${mounted}/${total} built · local geometry`);
-    console.info('[Echo Realms] Stylized environment asset build complete',{total,mounted});
+
+    visible.sort((a,b)=>a.distance-b.distance);
+    for(const candidate of visible.slice(0,this.assetCreateBudget)) {
+      const placement=this.realmAssetPlacements[candidate.index];
+      try {
+        const model=this.createRealmAsset(target,placement,candidate.index);
+        this.activeRealmAssets.set(candidate.index,model);
+      } catch(error) {
+        console.error(`[Echo Realms] Failed to stream asset "${placement.key}" (#${candidate.index}).`,error);
+      }
+    }
+    if(this.activeRealmAssets.size!==this.lastVisibleAssetCount) {
+      this.lastVisibleAssetCount=this.activeRealmAssets.size;
+      this.onAssetStatus(`Environment assets: ${this.activeRealmAssets.size}/${this.realmAssetPlacements.length} visible · streamed on demand`);
+    }
   }
+
   /** True when a player-sized footprint fits on generated walkable ground and avoids solids. */
   canPlayerOccupy(x: number, z: number, radius = 0.35) {
     return this.collisionWorld?.canOccupy(x, z, radius) ?? false;
@@ -282,6 +354,7 @@ export class GameScene {
     const deltaSeconds = this.lastFrameTime ? Math.min((time - this.lastFrameTime) / 1000, 0.05) : 0;
     this.lastFrameTime = time;
     this.updatePan(deltaSeconds);
+    if(this.realmIndex!==2) this.streamRealmAssets();
     this.renderer.render(this.scene, this.camera);
   };
 
@@ -295,6 +368,8 @@ export class GameScene {
     window.removeEventListener('blur', this.clearKeys);
     this.heldKeys.clear();
     this.virtualStick.set(0, 0);
+    this.activeRealmAssets.clear();
+    this.realmAssetPlacements = [];
     this.scene.traverse(object => {
       if (object instanceof THREE.Mesh) {
         if (object.userData.assetManaged) return;
