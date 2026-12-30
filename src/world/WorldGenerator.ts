@@ -174,25 +174,41 @@ function addClearing(g:THREE.Group,node:Node,rand:()=>number,collision:Collision
     case 'grove': break;
     case 'shrine':
     case 'sanctum': {
-      for(const dx of [-7,7]) { const brazier=createBrazier(); brazier.position.copy(p(dx,-1)); brazier.position.y=0.27; g.add(brazier); collision.addSolidRect(node.x+dx,node.z-1,1.2,1.2,'brazier'); }
+      // Keep landmark props in the corners so the full central route cross stays open.
+      for(const [dx,dz] of [[-7,-7],[7,-7],[-7,7]]) {
+        const brazier=createBrazier(); brazier.position.copy(p(dx,dz)); brazier.position.y=0.27; g.add(brazier);
+        collision.addSolidRect(node.x+dx,node.z+dz,1.2,1.2,'brazier');
+      }
+      const altarX=node.x+7,altarZ=node.z+7;
       const altarMat=new THREE.MeshStandardMaterial({color:node.kind==='sanctum'?'#c78b4e':'#91a7a3',roughness:0.72});
-      box(g,altarMat,node.x,1.17,node.z,2.4,1.8,2.4);
-      collision.addSolidRect(node.x,node.z,3,3,'altar');
-      box(g,new THREE.MeshStandardMaterial({color:'#e0d7b9'}),node.x,2.12,node.z,3,0.22,3);
-      if(node.kind==='sanctum') addExitPortal(g,node.x,node.z);
+      box(g,altarMat,altarX,1.17,altarZ,2.4,1.8,2.4);
+      collision.addSolidRect(altarX,altarZ,3,3,'altar');
+      box(g,new THREE.MeshStandardMaterial({color:'#e0d7b9'}),altarX,2.12,altarZ,3,0.22,3);
+      if(node.kind==='sanctum') addExitPortal(g,node.x,node.z);      if(node.kind==='sanctum') addExitPortal(g,node.x,node.z);
       break;
     }
     case 'storehouse': {
-      for(const [dx,dz] of [[-7,-5],[0,-5],[7,-5],[-7,5],[0,5]]) { const crate=createCrate(); crate.position.copy(p(dx,dz)); crate.position.y=0.27; g.add(crate); collision.addSolidRect(node.x+dx,node.z+dz,1.2,1.2,'crate'); }
-      const barrel=createBarrel(); barrel.position.copy(p(7,7)); barrel.position.y=0.27; g.add(barrel); collision.addSolidRect(node.x+7,node.z+7,1.2,1.2,'barrel'); break;
-    }
-    case 'ruin': {
-      const rock=createBoulder('large'); rock.position.copy(p(-5,3)); rock.position.y=0.27; g.add(rock); collision.addSolidRect(node.x-5,node.z+3,2.2,2.2,'boulder');
-      const log=createFallenLog(); log.position.copy(p(5,-5)); log.position.y=0.27; log.rotation.y=rand()*Math.PI; g.add(log); collision.addSolidRect(node.x+5,node.z-5,3.4,1.1,'fallen-log');
-      const pillar=createPillar('fluted'); pillar.position.copy(p(6,5)); pillar.position.y=0.27; g.add(pillar);
-      collision.addSolidRect(node.x+6,node.z+5,1.25,1.25,'ruin-pillar');
+      for(const [dx,dz] of [[-8,-8],[8,-8],[-8,8]]) {
+        const crate=createCrate(); crate.position.copy(p(dx,dz)); crate.position.y=0.27; g.add(crate);
+        collision.addSolidRect(node.x+dx,node.z+dz,1.2,1.2,'crate');
+      }
+      const barrel=createBarrel(); barrel.position.copy(p(8,8)); barrel.position.y=0.27; g.add(barrel);
+      collision.addSolidRect(node.x+8,node.z+8,1.2,1.2,'barrel');
       break;
     }
+    case 'ruin': {
+      // Ruin dressing stays outside the central north/south and east/west lanes.
+      const rock=createBoulder('large'); rock.position.copy(p(-7,-7)); rock.position.y=0.27; g.add(rock);
+      collision.addSolidRect(node.x-7,node.z-7,2.2,2.2,'boulder');
+      const log=createFallenLog(); log.position.copy(p(7,-7)); log.position.y=0.27; g.add(log);
+      log.rotation.y=rand()*Math.PI; collision.addSolidRect(node.x+7,node.z-7,3.4,1.1,'fallen-log');
+      const pillar=createPillar('fluted'); pillar.position.copy(p(7,7)); pillar.position.y=0.27; g.add(pillar);
+      collision.addSolidRect(node.x+7,node.z+7,1.25,1.25,'ruin-pillar');
+      break;
+    }
+  }
+}
+function addExitPortal    }
   }
 }
 function addExitPortal(g:THREE.Group,x:number,z:number) {
@@ -473,10 +489,10 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   for(const node of nodes) {
     if(node.kind==='grove') {
       assetPlacements.push(
-        {key:'treeOak',x:node.x-7,z:node.z-6,height:5.2,rotation:rand()*Math.PI*2},
-        {key:'treePine',x:node.x+7,z:node.z-5,height:6.0,rotation:rand()*Math.PI*2},
-        {key:'treeOak',x:node.x-7,z:node.z+6,height:4.8,rotation:rand()*Math.PI*2},
-        {key:'bush',x:node.x+7,z:node.z+6,height:2.4,rotation:rand()*Math.PI*2}
+        {key:'treeOak',x:node.x-8,z:node.z-8,height:5.2,rotation:rand()*Math.PI*2},
+        {key:'treePine',x:node.x+8,z:node.z-8,height:6.0,rotation:rand()*Math.PI*2},
+        {key:'treeOak',x:node.x-8,z:node.z+8,height:4.8,rotation:rand()*Math.PI*2},
+        {key:'bush',x:node.x+8,z:node.z+8,height:2.4,rotation:rand()*Math.PI*2}
       );
     }
   }
