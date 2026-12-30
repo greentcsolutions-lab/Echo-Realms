@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createFloorTile, createWallSegment, createDoorway, createPillar } from './ModularArchitecture';
-import { createBoulder, createDeadTree, createShrub, createCrate, createBarrel, createBrazier, createFallenLog } from './EnvironmentalProps';
+import { createFloorTile, createWallSegment, createDoorway, createPillar } from './environment/ModularArchitecture';
+import { createBoulder, createDeadTree, createShrub, createCrate, createBarrel, createBrazier, createFallenLog } from './environment/EnvironmentalProps';
 
 export type RoomKind = 'entry'|'grove'|'shrine'|'storehouse'|'ruin'|'sanctum';
 export type WorldGenerationOptions = { seed?: number; gridSize?: number; roomSize?: number; spacing?: number };
@@ -16,9 +16,6 @@ function seededRandom(seed:number) {
 function choose<T>(items:T[],rand:()=>number):T { return items[Math.floor(rand()*items.length)]; }
 function addBox(g:THREE.Group,material:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number) {
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; g.add(m); return m;
-}
-function makeGround(material:THREE.Material,w:number,d:number) {
-  const g=new THREE.Group(); addBox(g,material,0,0.12,0,w,0.24,d); return g;
 }
 function roomFloor(g:THREE.Group,x:number,z:number,size:number,variant:number) {
   const mats=['plain','inset','cross'] as const;
