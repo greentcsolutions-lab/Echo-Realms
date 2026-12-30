@@ -71,6 +71,31 @@ function addMesh(group: THREE.Group, geometry: THREE.BufferGeometry, material: T
   return mesh;
 }
 
+
+// Sparse hand-placed bark grooves, following the length of each wood piece.
+function addBarkGrain(group:THREE.Group,start:THREE.Vector3,end:THREE.Vector3,radius:number,count=5) {
+  const axis=new THREE.Vector3().subVectors(end,start).normalize();
+  const helperAxis=Math.abs(axis.y)<0.9?new THREE.Vector3(0,1,0):new THREE.Vector3(1,0,0);
+  const u=new THREE.Vector3().crossVectors(axis,helperAxis).normalize();
+  const v=new THREE.Vector3().crossVectors(axis,u).normalize();
+  const dark=new THREE.MeshStandardMaterial({color:'#4b3326',roughness:1});
+  const light=new THREE.MeshStandardMaterial({color:'#b1845b',roughness:1});
+  for(let i=0;i<count;i++) {
+    const angle=(i/count)*Math.PI*2+0.22;
+    const radial=u.clone().multiplyScalar(Math.cos(angle)).addScaledVector(v,Math.sin(angle));
+    const points:THREE.Vector3[]=[];
+    for(let j=0;j<=5;j++) {
+      const t=j/5;
+      const wobble=Math.sin(t*Math.PI*2+i*1.7)*0.012;
+      points.push(start.clone().lerp(end,t).addScaledVector(radial,radius*0.985+wobble));
+    }
+    const curve=new THREE.CatmullRomCurve3(points);
+    const material=i%2===0?dark:light;
+    const groove=new THREE.Mesh(new THREE.TubeGeometry(curve,12,0.009,4,false),material);
+    groove.castShadow=false; groove.receiveShadow=true; group.add(groove);
+  }
+}
+
 function box(group: THREE.Group, material: THREE.Material, position: [number,number,number], size: [number,number,number], rotation?: [number,number,number]) {
   return addMesh(group, new THREE.BoxGeometry(...size), material, position, rotation);
 }
@@ -94,21 +119,25 @@ export function createDeadTree(mats=createPropMaterials()) {
   const g = new THREE.Group();
   g.name = 'prop-dead-tree';
   addMesh(g,new THREE.CylinderGeometry(0.22,0.38,3.2,6),mats.bark,[0,1.6,0],[0,0,-0.08]);
+  addBarkGrain(g,new THREE.Vector3(0,0.08,0),new THREE.Vector3(-0.25,3.12,0),0.28,6);
   addMesh(g,new THREE.CylinderGeometry(0.11,0.2,1.65,5),mats.wood,[0.48,2.35,0],[0,0,-0.72]);
+  addBarkGrain(g,new THREE.Vector3(0.02,1.65,0),new THREE.Vector3(0.94,3.05,0),0.145,3);
   addMesh(g,new THREE.CylinderGeometry(0.1,0.18,1.35,5),mats.bark,[-0.42,2.55,0.02],[0,0,0.68]);
+  addBarkGrain(g,new THREE.Vector3(-0.9,2.1,0.02),new THREE.Vector3(0.06,3.0,0.02),0.13,3);
   addMesh(g,new THREE.CylinderGeometry(0.08,0.14,1.1,5),mats.wood,[0.12,3.25,0.04],[0,0,-0.22]);
+  addBarkGrain(g,new THREE.Vector3(-0.02,2.75,0.04),new THREE.Vector3(0.25,3.75,0.04),0.1,2);
   addMesh(g,new THREE.CylinderGeometry(0.07,0.12,0.95,5),mats.bark,[-0.85,3.05,0.02],[0,0,0.9]);
+  addBarkGrain(g,new THREE.Vector3(-1.25,2.65,0.02),new THREE.Vector3(-0.45,3.45,0.02),0.09,2);
   return g;
 }
 
-/** Large, low shrub with one continuous rounded foliage silhouette. */
+/** Compact shrub with a chunky, readable three-lobed canopy. */
 export function createShrub(mats=createPropMaterials()) {
-  const g=new THREE.Group();
-  g.name='prop-large-shrub';
-  const geometry=new THREE.IcosahedronGeometry(1,2);
-  const body=addMesh(g,geometry,mats.leaf,[0,0.82,0]);
-  body.scale.set(1.48,0.92,1.18);
-  body.rotation.y=0.18;
+  const g = new THREE.Group();
+  g.name = 'prop-shrub';
+  const a=addMesh(g,new THREE.IcosahedronGeometry(0.62,0),mats.leaf,[0,0.55,0]); a.scale.set(1.2,0.8,0.95);
+  addMesh(g,new THREE.IcosahedronGeometry(0.42,0),mats.leafLight,[-0.38,0.72,0.08]);
+  addMesh(g,new THREE.IcosahedronGeometry(0.38,0),mats.leaf,[0.4,0.7,-0.08]);
   return g;
 }
 
@@ -133,6 +162,7 @@ export function createBarrel(mats=createPropMaterials()) {
   const g = new THREE.Group();
   g.name = 'prop-barrel';
   addMesh(g,new THREE.CylinderGeometry(0.48,0.48,1.15,10,1),mats.wood,[0,0.575,0]);
+  addBarkGrain(g,new THREE.Vector3(0,0.03,0),new THREE.Vector3(0,1.12,0),0.47,10);
   for (const y of [0.28,0.86]) {
     addMesh(g,new THREE.CylinderGeometry(0.505,0.505,0.09,10),mats.metal,[0,y,0]);
   }
@@ -158,6 +188,7 @@ export function createFallenLog(mats=createPropMaterials()) {
   const g = new THREE.Group();
   g.name = 'prop-fallen-log';
   addMesh(g,new THREE.CylinderGeometry(0.34,0.42,3.2,7),mats.bark,[0,0.38,0],[0,0,Math.PI/2]);
+  addBarkGrain(g,new THREE.Vector3(-1.55,0.38,0),new THREE.Vector3(1.55,0.38,0),0.37,7);
   addMesh(g,new THREE.CylinderGeometry(0.28,0.28,0.06,7),mats.woodLight,[1.62,0.38,0],[0,0,Math.PI/2]);
   return g;
 }
