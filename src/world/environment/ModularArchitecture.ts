@@ -78,58 +78,14 @@ function painterlyStoneTexture(seed: number, scale = 256) {
   return texture;
 }
 
-/** Large, square-cut pavers for the walkable architecture floor modules. */
-function squarePaverTexture(seed: number, size = 512) {
-  const canvas = document.createElement('canvas');
-  canvas.width = size; canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  let state = seed >>> 0;
-  const random = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
-  ctx.fillStyle = '#292f30';
-  ctx.fillRect(0, 0, size, size);
-  const gap = 9, half = size / 2;
-  const tones = ['#626967', '#6a706d', '#5c6462', '#707572'];
-  for (let row = 0; row < 2; row++) for (let col = 0; col < 2; col++) {
-    const x = col * half + gap, y = row * half + gap;
-    const w = half - gap * 2, h = half - gap * 2;
-    ctx.fillStyle = tones[Math.floor(random() * tones.length)];
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = 'rgba(190,197,185,0.24)';
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(x + 2, y + h - 2); ctx.lineTo(x + 2, y + 2); ctx.lineTo(x + w - 2, y + 2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(16,22,23,0.42)';
-    ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.moveTo(x + w - 2, y + 2); ctx.lineTo(x + w - 2, y + h - 2); ctx.lineTo(x + 2, y + h - 2); ctx.stroke();
-    for (let i = 0; i < 34; i++) {
-      const px = x + random() * w, py = y + random() * h;
-      ctx.fillStyle = random() > 0.48 ? 'rgba(205,211,199,0.045)' : 'rgba(15,21,22,0.055)';
-      ctx.beginPath(); ctx.ellipse(px, py, 8 + random() * 42, 5 + random() * 28, random() * Math.PI, 0, Math.PI * 2); ctx.fill();
-    }
-    for (let i = 0; i < 7; i++) {
-      const px = x + random() * w, py = y + random() * h;
-      ctx.strokeStyle = random() > 0.5 ? 'rgba(220,224,210,0.10)' : 'rgba(20,26,27,0.12)';
-      ctx.lineWidth = 1 + random() * 2;
-      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + (random() - 0.5) * 34, py + (random() - 0.5) * 20); ctx.stroke();
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
-  texture.anisotropy = 16;
-  texture.generateMipmaps = true;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  return texture;
-}
-
 export function createStoneKitMaterials(): StoneKitMaterials {
   const make = (color: string, roughness = 0.9, seed = 1) =>
     new THREE.MeshStandardMaterial({ color, map: painterlyStoneTexture(seed), roughness, metalness: 0.015 });
   return {
-    // Floor is intentionally mid-value and cooler than the architecture.
-    floor: new THREE.MeshStandardMaterial({ color: '#a0a69e', map: squarePaverTexture(101), roughness: 0.99, metalness: 0 }),
-    floorInset: new THREE.MeshStandardMaterial({ color: '#858d86', map: squarePaverTexture(202), roughness: 0.99, metalness: 0 }),
+    // Keep every walkable architecture surface a consistent, untextured gray.
+    // Sharing one material avoids texture-coordinate and mipmap differences on transition pieces.
+    floor: new THREE.MeshStandardMaterial({ color: '#858b89', roughness: 0.99, metalness: 0 }),
+    floorInset: new THREE.MeshStandardMaterial({ color: '#858b89', roughness: 0.99, metalness: 0 }),
     wall: make('#b9b7a9', 0.97, 303),
     wallLight: make('#cbc5b3', 0.96, 404),
     trim: make('#777d73', 0.99, 505),
