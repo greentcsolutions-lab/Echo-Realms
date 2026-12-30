@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createArchitectureKitPreview } from './environment/ModularArchitecture';
+import { createEnvironmentalPropPreview } from './environment/EnvironmentalProps';
 
 export class GameScene {
   private renderer: THREE.WebGLRenderer;
@@ -74,6 +75,12 @@ export class GameScene {
 
     const kit = createArchitectureKitPreview();
     this.scene.add(kit);
+
+    // Separate lineup keeps the prop silhouettes inspectable without pretending
+    // this is the final world layout. Phase 2.4 will place props contextually.
+    const props = createEnvironmentalPropPreview();
+    props.position.set(0, 0, 13);
+    this.scene.add(props);
   }
 
   private bindControls() {
