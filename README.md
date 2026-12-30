@@ -59,5 +59,6 @@ The current scene renders a procedurally assembled single-level environment, not
 
 - Environment scale, modular architecture, environmental props, and procedural world assembly are implemented.
 - Collision boundaries and movement-resolution APIs are implemented in `src/world/CollisionWorld.ts`.
+- A centralized GLB/GLTF asset loader and promise cache are implemented in `src/assets/AssetManager.ts`; GameScene owns its lifecycle. No external model files are registered yet.
 - The versioned level-construction format is implemented in `src/world/level/LevelDefinition.ts` and documented in `docs/PHASE_2_LEVEL_CONSTRUCTION_FORMAT.md`.
-- Remaining Phase 2 work: establish the asset-loading and caching pipeline, then continue visual assembly and browser performance validation.
+- Remaining Phase 2 work: validate the asset pipeline with a licensed GLB prop, then continue visual assembly and browser performance validation.
