@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { generateWorld } from './WorldGenerator';
+import { CollisionWorld } from './CollisionWorld';
 
 export class GameScene {
   private renderer: THREE.WebGLRenderer;
@@ -13,6 +14,7 @@ export class GameScene {
   private lastFrameTime = 0;
   private readonly host: HTMLElement;
   private worldGroup: THREE.Group | null = null;
+  private collisionWorld: CollisionWorld | null = null;
   private realmIndex = 0;
   private readonly realmSeeds = [1101, 2202] as const;
 
@@ -86,6 +88,7 @@ export class GameScene {
     this.realmIndex = index;
     const world = generateWorld({ seed: this.realmSeeds[index] });
     this.worldGroup = world.group;
+    this.collisionWorld = world.collision;
     this.scene.add(world.group);
     console.info('[Echo Realms] Generated exploration map', {
       realm: index + 1, seed: world.seed, paths: world.pathCount,
@@ -93,6 +96,16 @@ export class GameScene {
       mainRouteLength: world.mainRouteLength,
       entrance: world.entrance.toArray(), exit: world.exit.toArray()
     });
+  }
+
+  /** True when a player-sized footprint fits on generated walkable ground and avoids solids. */
+  canPlayerOccupy(x: number, z: number, radius = 0.35) {
+    return this.collisionWorld?.canOccupy(x, z, radius) ?? false;
+  }
+
+  /** Resolve a requested player move, allowing axis sliding along collision boundaries. */
+  resolvePlayerMovement(fromX: number, fromZ: number, toX: number, toZ: number, radius = 0.35) {
+    return this.collisionWorld?.move(fromX, fromZ, toX, toZ, radius) ?? { x: fromX, z: fromZ };
   }
 
   /** Switch between the two authored realm-generation seeds. */
