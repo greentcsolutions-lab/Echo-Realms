@@ -12,6 +12,7 @@ export class GameScene {
   private zoom = 1;
   private readonly cameraTarget = new THREE.Vector3(0, 1.2, 0);
   private readonly heldKeys = new Set<string>();
+  private readonly virtualStick = new THREE.Vector2();
   private lastFrameTime = 0;
   private readonly host: HTMLElement;
   private worldGroup: THREE.Group | null = null;
@@ -201,8 +202,12 @@ export class GameScene {
 
   private clearKeys = () => this.heldKeys.clear();
 
+  setVirtualJoystick(x: number, y: number) {
+    this.virtualStick.set(THREE.MathUtils.clamp(x, -1, 1), THREE.MathUtils.clamp(y, -1, 1));
+  }
+
   private updatePan(deltaSeconds: number) {
-    if (!this.heldKeys.size) return;
+    if (!this.heldKeys.size && this.virtualStick.lengthSq() < 0.0001) return;
     // Derive movement axes from the camera so WASD follows the screen,
     // not the world's X/Z grid. Project both camera axes onto the ground.
     this.camera.updateMatrixWorld();
@@ -218,8 +223,11 @@ export class GameScene {
     if (this.heldKeys.has('a')) direction.sub(screenRight);
     if (this.heldKeys.has('w')) direction.add(screenUp);
     if (this.heldKeys.has('s')) direction.sub(screenUp);
+    direction.addScaledVector(screenRight, this.virtualStick.x);
+    direction.addScaledVector(screenUp, this.virtualStick.y);
     if (direction.lengthSq() === 0) return;
-    direction.normalize().multiplyScalar(24 * deltaSeconds / this.zoom);
+    const inputStrength = Math.min(direction.length(), 1);
+    direction.normalize().multiplyScalar(24 * deltaSeconds * inputStrength / this.zoom);
     this.cameraTarget.add(direction);
     this.camera.position.add(direction);
     this.camera.lookAt(this.cameraTarget);
@@ -266,6 +274,7 @@ export class GameScene {
     window.removeEventListener('keyup', this.keyUp);
     window.removeEventListener('blur', this.clearKeys);
     this.heldKeys.clear();
+    this.virtualStick.set(0, 0);
     this.assets.dispose();
     this.scene.traverse(object => {
       if (object instanceof THREE.Mesh) {
