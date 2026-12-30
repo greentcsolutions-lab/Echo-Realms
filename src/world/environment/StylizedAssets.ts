@@ -10,9 +10,15 @@ function seeded(seed: number) {
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
 
+// Shared procedural texture instances. These are module-owned resources and
+// must not be disposed by individual realm or asset instances.
+const paintedTextureCache = new Map<'bark' | 'stone' | 'moss', THREE.CanvasTexture>();
+
 export function createStylizedBarkTexture() { return paintedTexture('bark'); }
 
 function paintedTexture(kind: 'bark' | 'stone' | 'moss') {
+  const cached = paintedTextureCache.get(kind);
+  if (cached) return cached;
   const canvas = document.createElement('canvas');
   canvas.width = 256; canvas.height = 256;
   const ctx = canvas.getContext('2d');
@@ -38,6 +44,7 @@ function paintedTexture(kind: 'bark' | 'stone' | 'moss') {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.anisotropy = 4;
+  paintedTextureCache.set(kind, texture);
   return texture;
 }
 
