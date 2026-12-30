@@ -123,11 +123,21 @@ export class GameScene {
 
   private updatePan(deltaSeconds: number) {
     if (!this.heldKeys.size) return;
-    const direction = new THREE.Vector3(
-      (this.heldKeys.has('d') ? 1 : 0) - (this.heldKeys.has('a') ? 1 : 0),
-      0,
-      (this.heldKeys.has('s') ? 1 : 0) - (this.heldKeys.has('w') ? 1 : 0)
-    );
+    // Derive movement axes from the camera so WASD follows the screen,
+    // not the world's X/Z grid. Project both camera axes onto the ground.
+    this.camera.updateMatrixWorld();
+    const screenRight = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    screenRight.y = 0;
+    screenRight.normalize();
+    const screenUp = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+    screenUp.y = 0;
+    screenUp.normalize();
+
+    const direction = new THREE.Vector3();
+    if (this.heldKeys.has('d')) direction.add(screenRight);
+    if (this.heldKeys.has('a')) direction.sub(screenRight);
+    if (this.heldKeys.has('w')) direction.add(screenUp);
+    if (this.heldKeys.has('s')) direction.sub(screenUp);
     if (direction.lengthSq() === 0) return;
     direction.normalize().multiplyScalar(24 * deltaSeconds / this.zoom);
     this.cameraTarget.add(direction);
