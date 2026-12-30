@@ -126,7 +126,6 @@ export class GameScene {
         const sourceSize=sourceBounds.getSize(new THREE.Vector3());
         if(sourceBounds.isEmpty() || sourceSize.y<0.0001) throw new Error('Generated asset has invalid geometry bounds.');
         const scale=placement.height/sourceSize.y;
-        const center=sourceBounds.getCenter(new THREE.Vector3());
         model.scale.setScalar(scale);
         model.rotation.y=placement.rotation;
         model.updateMatrixWorld(true);
@@ -273,8 +272,10 @@ export class GameScene {
       if (object instanceof THREE.Mesh) {
         if (object.userData.assetManaged) return;
         object.geometry.dispose();
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        materials.forEach(material => material.dispose());
+        if (!object.userData.sharedAssetMaterial) {
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach(material => material.dispose());
+        }
       }
     });
     this.renderer.dispose();
