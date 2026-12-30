@@ -66,10 +66,6 @@ export class AssetManager {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    const geometries = new Set<THREE.BufferGeometry>();
-    const materials = new Set<THREE.Material>();
-    const textures = new Set<THREE.Texture>();
-
     for (const pending of this.cache.values()) {
       // Pending loads may finish after disposal; their resources are disposed
       // in the continuation below rather than being leaked.
@@ -78,11 +74,8 @@ export class AssetManager {
       }).catch(() => undefined);
     }
 
-    // Dispose already-resolved entries synchronously where possible.
-    // The set-based helper prevents duplicate disposal within each GLTF.
-    void geometries;
-    void materials;
-    void textures;
+    // Each key owns one cached GLTF promise; resolved resources are released
+    // by the continuation above, including requests still in flight at dispose.
     this.cache.clear();
     this.manifest.clear();
   }
