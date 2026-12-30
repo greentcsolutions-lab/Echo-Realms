@@ -22,24 +22,51 @@ function painterlyStoneTexture(seed: number, scale = 256) {
   if (!ctx) return null;
   let state = seed >>> 0;
   const random = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
-  ctx.fillStyle = '#b9b9b2';
+
+  // Quiet, warm limestone base. Large blotches and strong speckle were removed:
+  // the block geometry should define the masonry, not a noisy repeating bitmap.
+  ctx.fillStyle = '#aaa99f';
   ctx.fillRect(0, 0, scale, scale);
-  // Broad, low-contrast mineral washes establish a hand-finished stone surface.
-  for (let i = 0; i < 420; i++) {
-    const light = random() > 0.52;
-    const alpha = 0.025 + random() * 0.075;
-    ctx.fillStyle = light ? `rgba(246,239,218,${alpha})` : `rgba(37,48,45,${alpha})`;
-    const w = 3 + random() * 25, h = 2 + random() * 17;
+
+  // Soft mineral clouds with very low contrast and broad, overlapping edges.
+  for (let i = 0; i < 95; i++) {
+    const light = random() > 0.48;
+    const alpha = 0.012 + random() * 0.025;
+    ctx.fillStyle = light
+      ? `rgba(238,232,214,${alpha})`
+      : `rgba(49,57,52,${alpha})`;
+    const x = random() * scale;
+    const y = random() * scale;
+    const w = 12 + random() * 38;
+    const h = 5 + random() * 20;
     ctx.beginPath();
-    ctx.ellipse(random() * scale, random() * scale, w, h, random() * Math.PI, 0, Math.PI * 2);
+    ctx.ellipse(x, y, w, h, (random() - 0.5) * 0.35, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Sparse fine grain prevents the surface reading as a flat vector fill at close range.
-  for (let i = 0; i < 1500; i++) {
-    const alpha = 0.025 + random() * 0.055;
-    ctx.fillStyle = random() > 0.5 ? `rgba(255,247,224,${alpha})` : `rgba(25,35,34,${alpha})`;
-    ctx.fillRect(random() * scale, random() * scale, 1 + random() * 2, 1 + random() * 2);
+
+  // Sparse horizontal sediment lines add a subtle cut-stone grain at close range.
+  for (let i = 0; i < 16; i++) {
+    const y = random() * scale;
+    ctx.strokeStyle = random() > 0.5
+      ? 'rgba(239,231,210,0.045)'
+      : 'rgba(53,61,57,0.035)';
+    ctx.lineWidth = 1 + random() * 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(scale * 0.28, y - 2, scale * 0.68, y + 2, scale, y + (random() - 0.5) * 3);
+    ctx.stroke();
   }
+
+  // Fine grain is intentionally sparse so mobile mipmaps stay calm at distance.
+  for (let i = 0; i < 420; i++) {
+    const alpha = 0.012 + random() * 0.025;
+    ctx.fillStyle = random() > 0.5
+      ? `rgba(245,239,220,${alpha})`
+      : `rgba(35,43,40,${alpha})`;
+    const size = 1 + random() * 1.2;
+    ctx.fillRect(random() * scale, random() * scale, size, size);
+  }
+
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -52,13 +79,13 @@ export function createStoneKitMaterials(): StoneKitMaterials {
     new THREE.MeshStandardMaterial({ color, map: painterlyStoneTexture(seed), roughness, metalness: 0.015 });
   return {
     // Floor is intentionally mid-value and cooler than the architecture.
-    floor: make('#8b9997', 0.96, 101),
-    floorInset: make('#687a79', 0.98, 202),
-    wall: make('#d0d0c4', 0.94, 303),
-    wallLight: make('#e3ddca', 0.92, 404),
-    trim: make('#65716d', 0.98, 505),
-    shadow: make('#202c31', 1, 606),
-    accent: make('#c78b4e', 0.72, 707),
+    floor: make('#8d9690', 0.98, 101),
+    floorInset: make('#737c75', 0.99, 202),
+    wall: make('#b9b7a9', 0.97, 303),
+    wallLight: make('#cbc5b3', 0.96, 404),
+    trim: make('#777d73', 0.99, 505),
+    shadow: make('#343b38', 1, 606),
+    accent: make('#ad8050', 0.9, 707),
   };
 }
 
