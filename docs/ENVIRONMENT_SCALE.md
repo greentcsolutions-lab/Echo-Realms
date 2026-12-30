@@ -34,12 +34,12 @@ The 1.8 m height is the reference for all door, prop, and architectural proporti
 | Minimum ordinary combat room | 16 × 16 m |
 | Preferred combat room | 20 × 20 m or larger |
 | Large encounter room | 24–32 m across |
-| Standard corridor clear width | 6 m |
-| Absolute corridor clear-width floor | 4 m |
+| Standard corridor clear width | 12 m |
+| Absolute corridor clear-width floor | 10 m |
 | Main doorway clear width | 2.5 m |
 | Side doorway clear width | 2 m |
 
-Room dimensions refer to clear, walkable interior space, not outside wall-to-wall dimensions. Keep the central combat area open. Avoid placing pillars, rubble, or other obstacles where they reduce the primary movement loop.
+Room dimensions refer to clear, walkable interior space, not outside wall-to-wall dimensions. Procedural outdoor/ruin corridors should target 12 m clear width; 10 m is the minimum for generated exploration routes. Keep the central combat area open. Avoid placing pillars, rubble, or other obstacles where they reduce the primary movement loop.
 
 A 4 m tile is the repeatable architectural module, not a restriction that rooms must be square or exactly tile-sized. Rooms should combine modules into varied footprints.
 
