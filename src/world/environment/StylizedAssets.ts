@@ -69,38 +69,53 @@ function trunkBetween(group: THREE.Group, a: THREE.Vector3, b: THREE.Vector3, r0
   return cylinder;
 }
 
+function organicGeometry(radius: number, seed: number, flatten = 1) {
+  const geometry = new THREE.IcosahedronGeometry(radius, 2);
+  const position = geometry.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+    const wave = 1 + 0.075 * Math.sin(x * 7 + seed) * Math.cos(z * 6 - seed * 0.7)
+      + 0.045 * Math.sin(y * 11 + x * 3 + seed * 1.3);
+    position.setXYZ(i, x * wave, y * wave * flatten, z * wave);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function createOak() {
   const g = new THREE.Group(); g.name = 'echo-stylized-oak';
-  const bark = mat('bark-main', '#98704c', 'bark');
-  const barkLight = mat('bark-light', '#bd8b5b', 'bark');
-  const leafDark = mat('oak-leaf-dark', '#315c43');
-  const leafMid = mat('oak-leaf-mid', '#4f8050');
-  const leafLight = mat('oak-leaf-light', '#8eae62');
-  const base = new THREE.Vector3(0, 0.15, 0);
-  const crown = new THREE.Vector3(0.12, 4.15, 0.02);
-  trunkBetween(g, base, crown, 0.48, 0.23, bark, 10);
-  trunkBetween(g, new THREE.Vector3(0,2.15,0), new THREE.Vector3(-1.25,3.5,0.08), 0.24,0.12,barkLight,8);
-  trunkBetween(g, new THREE.Vector3(0.02,2.55,0), new THREE.Vector3(1.35,3.65,-0.12), 0.2,0.1,bark,8);
-  trunkBetween(g, new THREE.Vector3(0.02,3.05,0), new THREE.Vector3(0.3,4.45,0.1), 0.16,0.08,barkLight,7);
-  const clusters: Array<[number,number,number,number,THREE.Material]> = [
-    [0,4.45,0,1.35,leafDark],[-1.1,4.0,0.1,1.05,leafMid],[1.05,4.05,-0.12,1.12,leafMid],
-    [-0.45,4.8,0.25,1.0,leafLight],[0.62,4.85,-0.18,1.0,leafMid],[0,5.25,0,0.9,leafLight],
-    [-1.55,4.5,-0.05,0.68,leafDark],[1.55,4.45,0.12,0.72,leafDark],[0.1,3.75,0.65,0.75,leafMid]
-  ];
-  for (const [x,y,z,s,m] of clusters) {
-    const canopy = mesh(g, new THREE.IcosahedronGeometry(1,2), m, x,y,z);
-    canopy.scale.set(s*1.12,s*0.78,s);
+  const bark = mat('bark-main', '#805638', 'bark');
+  const barkLight = mat('bark-light', '#a4774e', 'bark');
+  const leafDeep = mat('oak-leaf-deep', '#355b43');
+  const leafMid = mat('oak-leaf-mid', '#47734b');
+  const leafSun = mat('oak-leaf-sun', '#6f9255');
+
+  // A tapered, slightly leaning trunk with exposed roots and a few deliberate limbs.
+  trunkBetween(g,new THREE.Vector3(0,0.18,0),new THREE.Vector3(0.08,4.15,0),0.48,0.2,bark,11);
+  trunkBetween(g,new THREE.Vector3(0.0,1.65,0),new THREE.Vector3(-1.18,3.35,0.12),0.25,0.12,barkLight,9);
+  trunkBetween(g,new THREE.Vector3(0.03,2.15,0),new THREE.Vector3(1.28,3.48,-0.16),0.22,0.11,bark,9);
+  trunkBetween(g,new THREE.Vector3(0.05,2.85,0),new THREE.Vector3(0.45,4.55,0.05),0.17,0.08,barkLight,8);
+  for(let i=0;i<5;i++) {
+    const a=i*Math.PI*2/5;
+    trunkBetween(g,new THREE.Vector3(Math.cos(a)*0.08,0.12,Math.sin(a)*0.08),
+      new THREE.Vector3(Math.cos(a)*0.82,0.12,Math.sin(a)*0.82),0.19,0.045,bark,7);
   }
-  // Small lighter leaf clusters break up the canopy without relying on a large texture.
-  for (let i=0;i<14;i++) {
-    const angle=i*2.399, radius=0.45+(i%3)*0.36;
-    const leaf=mesh(g,new THREE.IcosahedronGeometry(0.28,1),i%3===0?leafLight:leafMid,
-      Math.cos(angle)*radius,4.45+(i%4)*0.34,Math.sin(angle)*radius);
-    leaf.scale.set(1.25,0.72,0.9);
+
+  // Broad connected crown: overlapping irregular masses form one canopy, not a stack of spheres.
+  const crownParts:Array<[number,number,number,number,number,number,THREE.Material,number]>=[
+    [0.0,4.35,0.0,1.62,1.05,1.42,leafDeep,1],
+    [-1.02,4.05,0.02,1.12,0.88,1.15,leafMid,2],
+    [1.02,4.12,-0.08,1.18,0.91,1.16,leafMid,3],
+    [-0.38,4.95,0.1,1.12,0.82,1.03,leafSun,4],
+    [0.72,4.88,-0.12,1.05,0.84,1.0,leafMid,5],
+    [0.05,5.35,0.0,0.88,0.72,0.86,leafMid,6]
+  ];
+  for(const [x,y,z,sx,sy,sz,material,seed] of crownParts) {
+    const crown=mesh(g,organicGeometry(1,seed,1),material,x,y,z);
+    crown.scale.set(sx,sy,sz);
   }
   return g;
 }
-
 function createPine() {
   const g = new THREE.Group(); g.name = 'echo-stylized-pine';
   const bark = mat('pine-bark', '#8b6041', 'bark');
@@ -121,19 +136,34 @@ function createPine() {
 
 function createRock(scale: number, name: string) {
   const g = new THREE.Group(); g.name = name;
-  const stone = mat('stone-main', '#858b7e', 'stone');
-  const shadow = mat('stone-shadow', '#596b68', 'stone');
-  const moss = mat('stone-moss', '#718b55', 'moss');
-  const core=mesh(g,new THREE.IcosahedronGeometry(1,2),stone,0,0.78*scale,0);
-  core.scale.set(1.35*scale,0.82*scale,1.08*scale);
-  core.rotation.set(0.12,0.38,0.08);
-  const shoulder=mesh(g,new THREE.IcosahedronGeometry(0.72,1),shadow,-0.56*scale,0.52*scale,0.1*scale);
-  shoulder.scale.set(0.95*scale,0.72*scale,0.82*scale);
-  const cap=mesh(g,new THREE.IcosahedronGeometry(0.62,1),moss,0.1*scale,1.18*scale,-0.18*scale);
-  cap.scale.set(1.15*scale,0.32*scale,0.9*scale);
+  // One coherent, asymmetrical stone body; vertex colors add a restrained moss wash to the upper faces.
+  const geometry = new THREE.IcosahedronGeometry(1, 2);
+  const position = geometry.getAttribute('position') as THREE.BufferAttribute;
+  const colors: number[] = [];
+  const stoneBase = new THREE.Color('#777f7b');
+  const stoneLight = new THREE.Color('#a0a18d');
+  const mossTint = new THREE.Color('#657c4d');
+  for(let i=0;i<position.count;i++) {
+    const x=position.getX(i), y=position.getY(i), z=position.getZ(i);
+    const noise=1+0.12*Math.sin(x*8+1.7)*Math.cos(z*7-0.8)+0.055*Math.sin(y*13+x*4);
+    const nx=x*noise*(1+0.12*z);
+    const ny=y*noise*0.72 + 0.10*Math.sin(x*3.4+z*2.1);
+    const nz=z*noise*(1-0.08*x);
+    position.setXYZ(i,nx,ny,nz);
+    const faceLight=THREE.MathUtils.clamp(0.48+y*0.23+0.12*Math.sin(x*4+z*3),0.25,0.9);
+    const color=stoneBase.clone().lerp(stoneLight,faceLight*0.55);
+    const mossAmount=THREE.MathUtils.smoothstep(y+0.12*Math.sin(x*5+z*4),0.42,0.82)*0.48;
+    color.lerp(mossTint,mossAmount);
+    colors.push(color.r,color.g,color.b);
+  }
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  const stoneMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,flatShading:true});
+  const body=mesh(g,geometry,stoneMaterial,0,0.78*scale,0);
+  body.scale.set(1.42*scale,0.94*scale,1.18*scale);
+  body.rotation.set(0.08,0.31,0.04);
   return g;
 }
-
 function createBush() {
   const g=new THREE.Group(); g.name='echo-layered-shrub';
   const dark=mat('bush-dark','#315c43'),mid=mat('bush-mid','#4f8050'),light=mat('bush-light','#91ad5f');
