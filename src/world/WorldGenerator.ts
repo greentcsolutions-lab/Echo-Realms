@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CollisionWorld } from './CollisionWorld';
 import { createFloorTile, createPillar, createDoorway } from './environment/ModularArchitecture';
 import { createBoulder, createDeadTree, createShrub, createCrate, createBarrel, createBrazier, createFallenLog } from './environment/EnvironmentalProps';
 
@@ -13,6 +14,7 @@ export type GeneratedWorld = {
   entrance: THREE.Vector3;
   exit: THREE.Vector3;
   mainRouteLength: number;
+  collision: CollisionWorld;
 };
 type Node = { x:number; z:number; main:boolean; kind?:LandmarkKind };
 type Edge = { a:number; b:number; branch:boolean };
@@ -26,7 +28,7 @@ function choose<T>(items:T[],rand:()=>number):T { return items[Math.floor(rand()
 function box(g:THREE.Group,mat:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number) {
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; g.add(m); return m;
 }
-function addPath(g:THREE.Group,a:Node,b:Node,width:number) {
+function addPath(g:THREE.Group,a:Node,b:Node,width:number,collision:CollisionWorld) {
   const dx=b.x-a.x,dz=b.z-a.z;
   const horizontal=Math.abs(dx)>0.001;
   const length=Math.abs(dx+dz);
@@ -34,6 +36,7 @@ function addPath(g:THREE.Group,a:Node,b:Node,width:number) {
   const floor=new THREE.Mesh(new THREE.BoxGeometry(horizontal?length:width,0.28,horizontal?width:length),
     new THREE.MeshStandardMaterial({color:'#596d70',roughness:0.96}));
   floor.position.set(midX,0.02,midZ); floor.receiveShadow=true; g.add(floor);
+  collision.addWalkableRect(midX,midZ,horizontal?length:width,horizontal?width:length,'corridor');
   // Raised ruin walls frame the route. Short gaps at both ends preserve junctions.
   const wallMat=new THREE.MeshStandardMaterial({color:'#a9b6b0',roughness:0.9});
   const wallLength=Math.max(0,length-14);
@@ -41,18 +44,21 @@ function addPath(g:THREE.Group,a:Node,b:Node,width:number) {
     for(const side of [-1,1]) {
       const wall=box(g,wallMat,midX,1.25,midZ+side*(width/2+0.55),wallLength,2.5,0.9);
       wall.castShadow=true;
+      collision.addSolidRect(midX,midZ+side*(width/2+0.55),wallLength,0.9,'corridor-wall');
     }
   } else {
     for(const side of [-1,1]) {
       const wall=box(g,wallMat,midX+side*(width/2+0.55),1.25,midZ,0.9,2.5,wallLength);
       wall.castShadow=true;
+      collision.addSolidRect(midX+side*(width/2+0.55),midZ,0.9,wallLength,'corridor-wall');
     }
   }
 }
-function addClearing(g:THREE.Group,node:Node,rand:()=>number) {
+function addClearing(g:THREE.Group,node:Node,rand:()=>number,collision:CollisionWorld) {
   const size= node.kind==='sanctum'?26:node.kind==='entry'?22:20;
   const pad=new THREE.Mesh(new THREE.BoxGeometry(size,0.24,size),new THREE.MeshStandardMaterial({color:'#68797a',roughness:0.98}));
   pad.position.set(node.x,0,node.z); pad.receiveShadow=true; g.add(pad);
+  collision.addWalkableRect(node.x,node.z,size,size,'landmark-clearing');
   // A few inset floor modules give each landmark a distinct center.
   const tile=createFloorTile(node.kind==='sanctum'?'cross':node.kind==='shrine'?'inset':'plain');
   tile.position.set(node.x,0.13,node.z); tile.scale.setScalar(size/4); g.add(tile);
@@ -61,28 +67,30 @@ function addClearing(g:THREE.Group,node:Node,rand:()=>number) {
     case 'entry': {
       const arch=createDoorway(); arch.position.set(node.x,0,node.z); g.add(arch);
       const brazier=createBrazier(); brazier.position.copy(p(-7,5)); g.add(brazier);
+      collision.addSolidRect(node.x-7,node.z+5,1.2,1.2,'brazier');
       break;
     }
     case 'grove': {
-      for(const [dx,dz] of [[-7,-6],[7,-5],[-7,6],[7,6]]) { const tree=createDeadTree(); tree.position.copy(p(dx,dz)); tree.scale.setScalar(0.82+rand()*0.3); g.add(tree); }
-      const shrub=createShrub(); shrub.position.copy(p(0,0)); g.add(shrub); break;
+      for(const [dx,dz] of [[-7,-6],[7,-5],[-7,6],[7,6]]) { const tree=createDeadTree(); tree.position.copy(p(dx,dz)); tree.scale.setScalar(0.82+rand()*0.3); g.add(tree); collision.addSolidRect(node.x+dx,node.z+dz,1.4,1.4,'tree'); }
+      const shrub=createShrub(); shrub.position.copy(p(0,0)); g.add(shrub); collision.addSolidRect(node.x,node.z,1.5,1.5,'shrub'); break;
     }
     case 'shrine':
     case 'sanctum': {
-      for(const dx of [-7,7]) { const brazier=createBrazier(); brazier.position.copy(p(dx,-1)); g.add(brazier); }
+      for(const dx of [-7,7]) { const brazier=createBrazier(); brazier.position.copy(p(dx,-1)); g.add(brazier); collision.addSolidRect(node.x+dx,node.z-1,1.2,1.2,'brazier'); }
       const altarMat=new THREE.MeshStandardMaterial({color:node.kind==='sanctum'?'#c78b4e':'#91a7a3',roughness:0.72});
       box(g,altarMat,node.x,0.9,node.z,2.4,1.8,2.4);
+      collision.addSolidRect(node.x,node.z,2.4,2.4,'altar');
       box(g,new THREE.MeshStandardMaterial({color:'#e0d7b9'}),node.x,1.85,node.z,3,0.22,3);
       if(node.kind==='sanctum') addExitPortal(g,node.x,node.z);
       break;
     }
     case 'storehouse': {
-      for(const [dx,dz] of [[-7,-5],[0,-5],[7,-5],[-7,5],[0,5]]) { const crate=createCrate(); crate.position.copy(p(dx,dz)); g.add(crate); }
-      const barrel=createBarrel(); barrel.position.copy(p(7,7)); g.add(barrel); break;
+      for(const [dx,dz] of [[-7,-5],[0,-5],[7,-5],[-7,5],[0,5]]) { const crate=createCrate(); crate.position.copy(p(dx,dz)); g.add(crate); collision.addSolidRect(node.x+dx,node.z+dz,1.2,1.2,'crate'); }
+      const barrel=createBarrel(); barrel.position.copy(p(7,7)); g.add(barrel); collision.addSolidRect(node.x+7,node.z+7,1.2,1.2,'barrel'); break;
     }
     case 'ruin': {
-      const rock=createBoulder('large'); rock.position.copy(p(-5,3)); g.add(rock);
-      const log=createFallenLog(); log.position.copy(p(5,-5)); log.rotation.y=rand()*Math.PI; g.add(log);
+      const rock=createBoulder('large'); rock.position.copy(p(-5,3)); g.add(rock); collision.addSolidRect(node.x-5,node.z+3,2.2,2.2,'boulder');
+      const log=createFallenLog(); log.position.copy(p(5,-5)); log.rotation.y=rand()*Math.PI; g.add(log); collision.addSolidRect(node.x+5,node.z-5,3.4,1.1,'fallen-log');
       const pillar=createPillar('fluted'); pillar.position.copy(p(6,5)); g.add(pillar);
       break;
     }
@@ -171,17 +179,19 @@ function addCliffRim(g:THREE.Group,minX:number,maxX:number,minZ:number,maxZ:numb
   addRun(false,minX-25,minZ-25,maxZ+25,-1);
   addRun(false,maxX+25,minZ-25,maxZ+25,1);
 }
-function addDeadEnd(g:THREE.Group,from:Node,to:Node,width:number) {
+function addDeadEnd(g:THREE.Group,from:Node,to:Node,width:number,collision:CollisionWorld) {
   const dx=to.x-from.x,dz=to.z-from.z;
   const horizontal=Math.abs(dx)>Math.abs(dz);
   const wallMat=new THREE.MeshStandardMaterial({color:'#899a96',roughness:0.95});
   // A substantial ruin wall visibly closes the trail; the dark drop beyond reads as a chasm.
   if(horizontal) {
     box(g,wallMat,to.x,1.5,to.z,width+1,3,1.1);
+    collision.addSolidRect(to.x,to.z,width+1,1.1,'dead-end-wall');
     const abyss=new THREE.Mesh(new THREE.BoxGeometry(width+5,0.35,4),new THREE.MeshStandardMaterial({color:'#10191d',roughness:1}));
     abyss.position.set(to.x+Math.sign(dx)*3,-1.8,to.z); g.add(abyss);
   } else {
     box(g,wallMat,to.x,1.5,to.z,1.1,3,width+1);
+    collision.addSolidRect(to.x,to.z,1.1,width+1,'dead-end-wall');
     const abyss=new THREE.Mesh(new THREE.BoxGeometry(4,0.35,width+5),new THREE.MeshStandardMaterial({color:'#10191d',roughness:1}));
     abyss.position.set(to.x,-1.8,to.z+Math.sign(dz)*3); g.add(abyss);
   }
@@ -247,15 +257,16 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   }
   // Exit remains at the far end of the primary spine, guaranteed connected to the entrance.
   const root=new THREE.Group(); root.name=`echo-realm-seed-${seed}`;
-  for(const edge of edges) addPath(root,nodes[edge.a],nodes[edge.b],width);
-  for(const node of nodes) if(node.kind) addClearing(root,node,rand);
+  const collision=new CollisionWorld();
+  for(const edge of edges) addPath(root,nodes[edge.a],nodes[edge.b],width,collision);
+  for(const node of nodes) if(node.kind) addClearing(root,node,rand,collision);
   // Every branch leaf is a deliberate destination, not an unfinished strip of floor.
   const degree=nodes.map(()=>0);
   for(const edge of edges) { degree[edge.a]++; degree[edge.b]++; }
   for(let i=1;i<nodes.length;i++) {
     if(!nodes[i].main && degree[i]===1) {
       const edge=edges.find(e=>e.a===i||e.b===i);
-      if(edge) addDeadEnd(root,nodes[edge.a===i?edge.b:edge.a],nodes[i],width);
+      if(edge) addDeadEnd(root,nodes[edge.a===i?edge.b:edge.a],nodes[i],width,collision);
     }
   }
   addTrailScatter(root,nodes,edges,rand,width);
@@ -272,6 +283,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
     landmarkCount:nodes.filter(n=>n.kind).length,
     entrance:new THREE.Vector3(nodes[0].x,0,nodes[0].z),
     exit:new THREE.Vector3(nodes[exitId].x,0,nodes[exitId].z),
-    mainRouteLength:edges.filter(e=>!e.branch).reduce((sum,e)=>sum+Math.abs(nodes[e.a].x-nodes[e.b].x)+Math.abs(nodes[e.a].z-nodes[e.b].z),0)
+    mainRouteLength:edges.filter(e=>!e.branch).reduce((sum,e)=>sum+Math.abs(nodes[e.a].x-nodes[e.b].x)+Math.abs(nodes[e.a].z-nodes[e.b].z),0),
+    collision
   };
 }
