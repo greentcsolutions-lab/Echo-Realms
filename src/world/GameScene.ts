@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { generateWorld } from './WorldGenerator';
 import { CollisionWorld } from './CollisionWorld';
+import { AssetManager } from '../assets/AssetManager';
 
 export class GameScene {
   private renderer: THREE.WebGLRenderer;
@@ -15,6 +16,7 @@ export class GameScene {
   private readonly host: HTMLElement;
   private worldGroup: THREE.Group | null = null;
   private collisionWorld: CollisionWorld | null = null;
+  private readonly assets = new AssetManager();
   private realmIndex = 0;
   private readonly realmSeeds = [1101, 2202] as const;
 
@@ -199,6 +201,7 @@ export class GameScene {
     window.removeEventListener('keyup', this.keyUp);
     window.removeEventListener('blur', this.clearKeys);
     this.heldKeys.clear();
+    this.assets.dispose();
     this.scene.traverse(object => {
       if (object instanceof THREE.Mesh) {
         object.geometry.dispose();
