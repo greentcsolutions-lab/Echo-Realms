@@ -56,7 +56,7 @@ export default function App(){
   const sceneRef=useRef<GameScene|null>(null);
   const[ready,setReady]=useState(false);
   const[assetStatus,setAssetStatus]=useState('Loading environment models…');
-  const[realm,setRealm]=useState('The Shattered Reach');
+  const[realm,setRealm]=useState('The Hollow March');
   const realmNames=['The Shattered Reach','The Hollow March','The Archive of Forms'];
   useEffect(()=>{
     const host=hostRef.current;
