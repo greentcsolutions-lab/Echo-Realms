@@ -109,30 +109,46 @@ function addTiledFloor(
     }
   }
 }
+function nodeWallClearance(node:Node,width:number) {
+  if(node.kind==='sanctum') return 14;
+  if(node.kind==='entry') return 12;
+  if(node.kind) return 11;
+  // Leave a broad opening at every elbow or branch junction.
+  return width/2+2.25;
+}
 function addPath(g:THREE.Group,a:Node,b:Node,width:number,collision:CollisionWorld,mats:StoneKitMaterials) {
   const dx=b.x-a.x,dz=b.z-a.z;
   const horizontal=Math.abs(dx)>0.001;
-  const length=Math.abs(dx+dz);
+  const length=Math.abs(dx)+Math.abs(dz);
   const midX=(a.x+b.x)/2,midZ=(a.z+b.z)/2;
-  addTiledFloor(g,midX,midZ,horizontal?length:width,horizontal?width:length,mats,
-    (column,row)=>((column+row)%7===3?'inset':'plain'));
+  addTiledFloor(g,midX,midZ,horizontal?length:width,horizontal?width:length,mats);
   collision.addWalkableRect(midX,midZ,horizontal?length:width,horizontal?width:length,'corridor');
-  // Raised ruin walls frame the route. Short gaps at both ends preserve junctions.
-  const wallLength=Math.max(0,length-14);
+
+  // Wall runs stop short of every junction and landmark footprint. This keeps
+  // side walls from intruding into connected corridors or landmark walkways.
+  const trimA=nodeWallClearance(a,width);
+  const trimB=nodeWallClearance(b,width);
+  const wallLength=length-trimA-trimB;
+  if(wallLength<3) return;
+  const alongOffset=Math.sign(horizontal?dx:dz)*(trimA-trimB)/2;
   if(horizontal) {
     for(const side of [-1,1]) {
-      const wall=createStoneWallRun(wallLength,2.5,0.9,Math.floor((midX+midZ+side*31)*97));
-      wall.position.set(midX,0,midZ+side*(width/2+0.55));
+      const wallX=midX+alongOffset;
+      const wallZ=midZ+side*(width/2+0.55);
+      const wall=createStoneWallRun(wallLength,2.5,0.9,Math.floor((wallX+wallZ+side*31)*97));
+      wall.position.set(wallX,0,wallZ);
       g.add(wall);
-      collision.addSolidRect(midX,midZ+side*(width/2+0.55),wallLength,0.9,'corridor-wall');
+      collision.addSolidRect(wallX,wallZ,wallLength,0.9,'corridor-wall');
     }
   } else {
     for(const side of [-1,1]) {
-      const wall=createStoneWallRun(wallLength,2.5,0.9,Math.floor((midX+midZ+side*47)*101));
+      const wallZ=midZ+alongOffset;
+      const wallX=midX+side*(width/2+0.55);
+      const wall=createStoneWallRun(wallLength,2.5,0.9,Math.floor((wallX+wallZ+side*47)*101));
       wall.rotation.y=Math.PI/2;
-      wall.position.set(midX+side*(width/2+0.55),0,midZ);
+      wall.position.set(wallX,0,wallZ);
       g.add(wall);
-      collision.addSolidRect(midX+side*(width/2+0.55),midZ,0.9,wallLength,'corridor-wall');
+      collision.addSolidRect(wallX,wallZ,0.9,wallLength,'corridor-wall');
     }
   }
 }
@@ -193,6 +209,43 @@ function pointSegmentDistance(px:number,pz:number,a:Node,b:Node) {
   const lengthSq=dx*dx+dz*dz;
   const t=lengthSq===0?0:THREE.MathUtils.clamp(((px-a.x)*dx+(pz-a.z)*dz)/lengthSq,0,1);
   return Math.hypot(px-(a.x+t*dx),pz-(a.z+t*dz));
+}
+
+/** Detect whether two axis-aligned corridor centerlines encroach on one another. */
+function corridorSegmentsConflict(a:Node,b:Node,c:Node,d:Node,clearance:number) {
+  const abHorizontal=Math.abs(a.z-b.z)<0.001;
+  const cdHorizontal=Math.abs(c.z-d.z)<0.001;
+  if(abHorizontal && cdHorizontal) {
+    const overlap=Math.max(Math.min(a.x,b.x),Math.min(c.x,d.x))
+      <= Math.min(Math.max(a.x,b.x),Math.max(c.x,d.x))+clearance;
+    return overlap && Math.abs(a.z-c.z)<clearance;
+  }
+  if(!abHorizontal && !cdHorizontal) {
+    const overlap=Math.max(Math.min(a.z,b.z),Math.min(c.z,d.z))
+      <= Math.min(Math.max(a.z,b.z),Math.max(c.z,d.z))+clearance;
+    return overlap && Math.abs(a.x-c.x)<clearance;
+  }
+  const h1=abHorizontal?a:b,h2=abHorizontal?b:a;
+  const v1=abHorizontal?c:d,v2=abHorizontal?d:c;
+  return v1.x>=Math.min(h1.x,h2.x)-clearance/2 && v1.x<=Math.max(h1.x,h2.x)+clearance/2
+    && h1.z>=Math.min(v1.z,v2.z)-clearance/2 && h1.z<=Math.max(v1.z,v2.z)+clearance/2;
+}
+
+/** Branches may meet the graph at a shared node, but cannot overlap or cross elsewhere. */
+function branchSegmentIsClear(fromIndex:number,to:Node,nodes:Node[],existing:Edge[],width:number,ignoreEdgeIndex=-1) {
+  const from=nodes[fromIndex];
+  for(let index=0;index<existing.length;index++) {
+    if(index===ignoreEdgeIndex) continue;
+    const edge=existing[index],a=nodes[edge.a],b=nodes[edge.b];
+    if(edge.a===fromIndex || edge.b===fromIndex) {
+      const cross=(to.x-from.x)*(b.z-a.z)-(to.z-from.z)*(b.x-a.x);
+      // A right-angle meeting is a legitimate junction; a collinear overlap is not.
+      if(Math.abs(cross)<0.001) return false;
+      continue;
+    }
+    if(corridorSegmentsConflict(from,to,a,b,width+1.5)) return false;
+  }
+  return true;
 }
 function isDecorSpotClear(x:number,z:number,radius:number,nodes:Node[],edges:Edge[],placed:THREE.Vector3[],width:number) {
   // Reject path corridors, landmark pads, and other decorations with a generous visual buffer.
@@ -263,22 +316,21 @@ function addCliffRim(g:THREE.Group,minX:number,maxX:number,minZ:number,maxZ:numb
   addRun(false,minX-25,minZ-25,maxZ+25,-1);
   addRun(false,maxX+25,minZ-25,maxZ+25,1);
 }
-function addDeadEnd(g:THREE.Group,from:Node,to:Node,width:number,collision:CollisionWorld) {
+function addDeadEnd(g:THREE.Group,from:Node,to:Node,width:number,collision:CollisionWorld,seed:number) {
   const dx=to.x-from.x,dz=to.z-from.z;
   const horizontal=Math.abs(dx)>Math.abs(dz);
-  const wallMat=new THREE.MeshStandardMaterial({color:'#899a96',roughness:0.95});
-  // A substantial ruin wall visibly closes the trail; the dark drop beyond reads as a chasm.
-  if(horizontal) {
-    box(g,wallMat,to.x,1.5,to.z,width+1,3,1.1);
-    collision.addSolidRect(to.x,to.z,width+1,1.1,'dead-end-wall');
-    const abyss=new THREE.Mesh(new THREE.BoxGeometry(width+5,0.35,4),new THREE.MeshStandardMaterial({color:'#10191d',roughness:1}));
-    abyss.position.set(to.x+Math.sign(dx)*3,-1.8,to.z); g.add(abyss);
-  } else {
-    box(g,wallMat,to.x,1.5,to.z,1.1,3,width+1);
-    collision.addSolidRect(to.x,to.z,1.1,width+1,'dead-end-wall');
-    const abyss=new THREE.Mesh(new THREE.BoxGeometry(4,0.35,width+5),new THREE.MeshStandardMaterial({color:'#10191d',roughness:1}));
-    abyss.position.set(to.x,-1.8,to.z+Math.sign(dz)*3); g.add(abyss);
-  }
+  // Dead ends use the same masonry kit as corridor walls, not a generic pale box.
+  const wall=createStoneWallRun(width+1,2.8,1.1,seed);
+  wall.position.set(to.x,0,to.z);
+  if(!horizontal) wall.rotation.y=Math.PI/2;
+  g.add(wall);
+  collision.addSolidRect(to.x,to.z,horizontal?width+1:1.1,horizontal?1.1:width+1,'dead-end-wall');
+  const abyss=new THREE.Mesh(
+    new THREE.BoxGeometry(horizontal?width+5:4,0.35,horizontal?4:width+5),
+    new THREE.MeshStandardMaterial({color:'#10191d',roughness:1})
+  );
+  abyss.position.set(to.x+(horizontal?Math.sign(dx)*3:0),-1.8,to.z+(horizontal?0:Math.sign(dz)*3));
+  g.add(abyss);
 }
 export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld {
   const seed=options.seed??Math.floor(Math.random()*0x7fffffff);
@@ -329,27 +381,49 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
     if(!nodes[id].kind && rand()<0.34) nodes[id].kind=choose(landmarkKinds,rand);
   }
 
-  // Branches grow from different spine points, wander through elbows, then terminate as intentional dead ends.
+  // Branches are accepted only when their corridor footprint is clear of the
+  // existing graph. Every accepted branch attaches to the primary spine.
   for(const node of nodes) occupied.add(key(node.x,node.z));
   const branchStarts=mainNodeIds.filter(id=>id<exitId-1);
   for(let branch=0;branch<requestedBranches;branch++) {
-    if(!branchStarts.length) break;
-    const startId=choose(branchStarts,rand);
-    const start=nodes[startId];
-    let bx=start.x,bz=start.z;
-    const direction=choose([-1,1],rand);
-    const segments=2+Math.floor(rand()*3);
-    let previous=startId;
-    for(let s=0;s<segments;s++) {
-      const horizontalFirst=rand()<0.5;
-      const nx=bx+(horizontalFirst?step*0.7*direction:0);
-      const nz=bz+(horizontalFirst?0:step*direction);
-      const k=key(nx,nz);
-      if(occupied.has(k)) break;
-      occupied.add(k);
-      const id=nodes.length; nodes.push({x:nx,z:nz,main:false});
-      edges.push({a:previous,b:id,branch:true});
-      previous=id; bx=nx; bz=nz;
+    let acceptedNodes:Node[]=[];
+    let acceptedEdges:Edge[]=[];
+    for(let attempt=0;attempt<24 && acceptedEdges.length===0;attempt++) {
+      if(!branchStarts.length) break;
+      const startId=choose(branchStarts,rand);
+      let previous=startId;
+      let bx=nodes[startId].x,bz=nodes[startId].z;
+      const direction=choose([-1,1],rand);
+      const segments=2+Math.floor(rand()*3);
+      const candidateNodes:Node[]=[];
+      const candidateEdges:Edge[]=[];
+      for(let s=0;s<segments;s++) {
+        const horizontalFirst=rand()<0.5;
+        const next:Node={
+          x:bx+(horizontalFirst?step*0.7*direction:0),
+          z:bz+(horizontalFirst?0:step*direction),
+          main:false
+        };
+        if(occupied.has(key(next.x,next.z))) break;
+        const candidateIndex=nodes.length+candidateNodes.length;
+        const testNodes=[...nodes,...candidateNodes];
+        const testEdges=[...edges,...candidateEdges];
+        const previousEdgeIndex=candidateEdges.length ? testEdges.length-1 : -1;
+        if(!branchSegmentIsClear(previous,next,testNodes,testEdges,width,previousEdgeIndex)) break;
+        candidateNodes.push(next);
+        candidateEdges.push({a:previous,b:candidateIndex,branch:true});
+        previous=candidateIndex;
+        bx=next.x;bz=next.z;
+      }
+      if(candidateEdges.length>=2) {
+        acceptedNodes=candidateNodes;
+        acceptedEdges=candidateEdges;
+      }
+    }
+    if(acceptedEdges.length) {
+      for(const node of acceptedNodes) occupied.add(key(node.x,node.z));
+      nodes.push(...acceptedNodes);
+      edges.push(...acceptedEdges);
     }
   }
   // Convert generated topology into the serializable level format before rendering.
@@ -391,7 +465,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   for(let i=1;i<nodes.length;i++) {
     if(!nodes[i].main && degree[i]===1) {
       const edge=edges.find(e=>e.a===i||e.b===i);
-      if(edge) addDeadEnd(root,nodes[edge.a===i?edge.b:edge.a],nodes[i],width,collision);
+      if(edge) addDeadEnd(root,nodes[edge.a===i?edge.b:edge.a],nodes[i],width,collision,seed+i*37);
     }
   }
   const assetPlacements=addTrailScatter(nodes,edges,rand,width);

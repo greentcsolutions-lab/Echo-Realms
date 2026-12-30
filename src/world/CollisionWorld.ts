@@ -1,5 +1,3 @@
-import type { LevelCollisionData } from './level/LevelDefinition';
-
 export type CollisionRect = { x: number; z: number; halfWidth: number; halfDepth: number; tag?: string };
 
 /** 2D X/Z collision map. Visual meshes are deliberately independent from collision data. */
@@ -13,24 +11,6 @@ export class CollisionWorld {
 
   addSolidRect(x: number, z: number, width: number, depth: number, tag?: string) {
     this.solids.push({ x, z, halfWidth: width / 2, halfDepth: depth / 2, tag });
-  }
-
-  /** Export the runtime collision map into the serializable level format. */
-  toLevelCollisionData(): LevelCollisionData {
-    const serialize = (rects: CollisionRect[], prefix: string) => rects.map((rect, index) => ({
-      id: `${prefix}-${index}`, x: rect.x, z: rect.z,
-      width: rect.halfWidth * 2, depth: rect.halfDepth * 2,
-      ...(rect.tag ? { tag: rect.tag } : {})
-    }));
-    return { walkable: serialize(this.walkable, 'walkable'), solids: serialize(this.solids, 'solid') };
-  }
-
-  /** Replace runtime collision data with serialized level collision data. */
-  loadLevelCollisionData(data: LevelCollisionData) {
-    this.walkable.length = 0;
-    this.solids.length = 0;
-    for (const rect of data.walkable) this.addWalkableRect(rect.x, rect.z, rect.width, rect.depth, rect.tag);
-    for (const rect of data.solids) this.addSolidRect(rect.x, rect.z, rect.width, rect.depth, rect.tag);
   }
 
   private insideWalkable(x: number, z: number) {

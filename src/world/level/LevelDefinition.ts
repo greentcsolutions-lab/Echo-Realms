@@ -87,6 +87,27 @@ export function validateLevelDefinition(level: LevelDefinition): string[] {
     }
     if (!visited.has(level.exitNodeId)) errors.push('Exit is not reachable from the entry.');
   }
+
+  // The primary route must connect entry to exit without relying on branch edges.
+  if (nodeIds.has(level.entryNodeId) && nodeIds.has(level.exitNodeId)) {
+    const mainAdjacency = new Map<string, string[]>();
+    for (const node of level.nodes) if (node.route === 'main') mainAdjacency.set(node.id, []);
+    for (const connection of level.connections) {
+      if (connection.route !== 'main') continue;
+      mainAdjacency.get(connection.from)?.push(connection.to);
+      mainAdjacency.get(connection.to)?.push(connection.from);
+    }
+    const visitedMain = new Set<string>([level.entryNodeId]);
+    const queueMain = [level.entryNodeId];
+    while (queueMain.length) {
+      const current = queueMain.shift()!;
+      for (const next of mainAdjacency.get(current) ?? []) if (!visitedMain.has(next)) {
+        visitedMain.add(next);
+        queueMain.push(next);
+      }
+    }
+    if (!visitedMain.has(level.exitNodeId)) errors.push('Main route does not provide an unbroken entrance-to-exit path.');
+  }
   return errors;
 }
 

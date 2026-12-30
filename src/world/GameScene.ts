@@ -84,7 +84,7 @@ export class GameScene {
       this.worldGroup.traverse(object => {
         if (object instanceof THREE.Mesh) {
           if (object.userData.assetManaged) return;
-          if (!object.userData.sharedAssetGeometry) object.geometry.dispose();
+          object.geometry.dispose();
           if (!object.userData.sharedAssetMaterial) {
             const materials = Array.isArray(object.material) ? object.material : [object.material];
             materials.forEach(material => material.dispose());
@@ -119,7 +119,7 @@ export class GameScene {
     this.worldGroup = world.group;
     this.collisionWorld = world.collision;
     this.scene.add(world.group);
-    this.mountRealmAssets(world.group, world.assetPlacements);
+    this.mountRealmAssets(world.group, world.assetPlacements, world.collision);
     console.info('[Echo Realms] Generated exploration map', {
       realm: index + 1, seed: world.seed, paths: world.pathCount,
       branches: world.branchCount, landmarks: world.landmarkCount,
@@ -134,10 +134,23 @@ export class GameScene {
    */
   private mountRealmAssets(
     target: THREE.Group,
-    placements: Array<{ key: StylizedAssetKey; x: number; z: number; height: number; rotation: number }>
+    placements: Array<{ key: StylizedAssetKey; x: number; z: number; height: number; rotation: number }>,
+    collision: CollisionWorld
   ) {
     this.realmAssetPlacements = placements;
-    // Collision is generated and serialized with the level, independently of visual residency.
+    // Collision is registered independently of visual residency, so unloading a
+    // distant model never changes navigation or lets the player walk through it.
+    for (let index=0; index<placements.length; index++) {
+      const placement=placements[index];
+      const footprint = placement.key==='treeOak' ? 0.62
+        : placement.key==='treePine' ? 0.52
+        : placement.key==='rockSmall' ? 1.0
+        : placement.key==='bush' ? 0.96
+        : placement.key==='stump' ? 0.72
+        : 1.22;
+      const diameter=Math.max(0.8,placement.height*footprint);
+      collision.addSolidRect(placement.x,placement.z,diameter,diameter,`stylized-${placement.key}-${index}`);
+    }
     this.onAssetStatus(`Environment assets: 0/${placements.length} active · visibility streaming`);
     this.streamRealmAssets(target);
   }
@@ -154,7 +167,7 @@ export class GameScene {
     const sourceBounds=new THREE.Box3().setFromObject(model);
     const sourceSize=sourceBounds.getSize(new THREE.Vector3());
     if(sourceBounds.isEmpty() || sourceSize.y<0.0001) {
-      model.traverse(object=>{ if(object instanceof THREE.Mesh && !object.userData.sharedAssetGeometry) object.geometry.dispose(); });
+      model.traverse(object=>{ if(object instanceof THREE.Mesh) object.geometry.dispose(); });
       throw new Error('Generated asset has invalid geometry bounds.');
     }
     model.scale.setScalar(placement.height/sourceSize.y);
@@ -179,7 +192,7 @@ export class GameScene {
   private releaseRealmAsset(model: THREE.Group) {
     model.removeFromParent();
     model.traverse(object=>{
-      if(object instanceof THREE.Mesh && !object.userData.sharedAssetGeometry) object.geometry.dispose();
+      if(object instanceof THREE.Mesh) object.geometry.dispose();
     });
   }
 
@@ -360,7 +373,7 @@ export class GameScene {
     this.scene.traverse(object => {
       if (object instanceof THREE.Mesh) {
         if (object.userData.assetManaged) return;
-        if (!object.userData.sharedAssetGeometry) object.geometry.dispose();
+        object.geometry.dispose();
         if (!object.userData.sharedAssetMaterial) {
           const materials = Array.isArray(object.material) ? object.material : [object.material];
           materials.forEach(material => material.dispose());
