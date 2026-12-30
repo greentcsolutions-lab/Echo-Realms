@@ -203,11 +203,6 @@ export class GameScene {
         : `Environment models: ${loaded}/7 loaded`
     );
   }
-ms] Could not mount asset "${placement.key}".`, error);
-      }
-    }));
-  }
-
   /** True when a player-sized footprint fits on generated walkable ground and avoids solids. */
   canPlayerOccupy(x: number, z: number, radius = 0.35) {
     return this.collisionWorld?.canOccupy(x, z, radius) ?? false;
