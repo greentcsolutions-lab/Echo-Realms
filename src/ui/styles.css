@@ -17,3 +17,18 @@
   .joystick-knob{width:42px;height:42px}
   .controls-hint{right:12px;font-size:7px}
 }
+
+/* Touch-first camera zoom pad: separated from the movement stick. */
+.mobile-zoom-controls{display:none}
+@media (hover:none) and (pointer:coarse), (max-width:650px){
+  .mobile-zoom-controls{display:flex;position:absolute;z-index:4;right:max(18px,env(safe-area-inset-right));bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));width:54px;align-items:center;flex-direction:column;gap:7px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  .zoom-button{display:grid;place-items:center;width:48px;height:48px;border:1px solid #c5b59a88;border-radius:14px;background:linear-gradient(145deg,#26343ddd,#0d151ddd);color:#f1e6d4;font:600 25px Manrope,sans-serif;box-shadow:0 5px 16px #0008,inset 0 1px #ffffff12;touch-action:manipulation;cursor:pointer}
+  .zoom-button:active{background:#8a6a4b;color:#fff;transform:scale(.96)}
+  .zoom-reset{height:34px;font:9px 'DM Mono',monospace;letter-spacing:.4px;color:#d9bd98}
+  .zoom-caption{font:8px 'DM Mono',monospace;letter-spacing:1.6px;color:#d2b18b;text-shadow:0 2px 8px #000}
+}
+@media (max-width:380px){
+  .mobile-zoom-controls{right:12px;bottom:70px;width:44px;gap:5px}
+  .zoom-button{width:42px;height:42px;border-radius:12px}
+  .zoom-reset{height:30px}
+}

@@ -42,6 +42,15 @@ function VirtualJoystick({onMove}:{onMove:(x:number,y:number)=>void}) {
   </div>;
 }
 
+function MobileZoomControls({onZoomIn,onZoomOut,onReset}:{onZoomIn:()=>void;onZoomOut:()=>void;onReset:()=>void}) {
+  return <div className="mobile-zoom-controls" aria-label="Camera zoom controls">
+    <button className="zoom-button zoom-in" type="button" aria-label="Zoom in" onClick={onZoomIn}>+</button>
+    <button className="zoom-button zoom-reset" type="button" aria-label="Reset zoom" onClick={onReset}>1:1</button>
+    <button className="zoom-button zoom-out" type="button" aria-label="Zoom out" onClick={onZoomOut}>−</button>
+    <span className="zoom-caption">ZOOM</span>
+  </div>;
+}
+
 export default function App(){
   const hostRef=useRef<HTMLDivElement>(null);
   const sceneRef=useRef<GameScene|null>(null);
@@ -69,7 +78,7 @@ export default function App(){
       <div className="location-card"><span className="eyebrow">CURRENT REALM</span><h1>{realm}</h1><p>A quiet place before the worlds awaken.</p></div>
       <div className="scene-status"><span>{ready?'WORLD ONLINE':'INITIALIZING WORLD'}</span><small className="asset-status">{assetStatus}</small></div>
       <div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>
-      <VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
+      <VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>\n      <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/>
     </section>
     <footer className="bottombar">
       <div className="footer-mark"><span className="status-dot"/> CLIENT RUNTIME ACTIVE</div>
