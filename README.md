@@ -22,27 +22,33 @@ npm run build
 npm run preview
 ```
 
-## Phase 1 foundation
+## Current foundation
 
 - Full-viewport WebGL scene with orthographic isometric camera.
-- Responsive renderer, resize handling, and camera controls (pan, zoom, rotate).
-- Procedural placeholder terrain, stone structures, lighting, fog, and scene framing.
-- React HUD shell, realm label, and responsive layout.
-- Strict TypeScript and Vite production build pipeline.
+- Fixed player-facing camera direction; zoom is the only camera control (no orbit, pan, or unlock).
+- Responsive renderer and resize handling.
+- Phase 2.2 authored modular stone architecture kit, previewed in-engine.
+- React HUD shell and realm label.
+
+## Phase 2.2 architecture kit
+
+Reusable Three.js mesh constructors are in `src/world/environment/ModularArchitecture.ts`. The first kit includes floor tiles, straight/corner/end-cap/damaged walls, square/fluted pillars, doorways, arches, stairs, and landings. Dimensions follow `docs/ENVIRONMENT_SCALE.md`.
+
+The visual direction prioritizes high gameplay readability: cool mid-value walkable floor, lighter structural stone, dark edge definition, and restrained warm accents. Gameplay objects and enemy units will also use distinct silhouettes and value separation rather than relying on color alone.
+
+See `docs/PHASE_2_2_MODULAR_ARCHITECTURE.md` for the module catalog, design rules, and phase boundary.
 
 ## Architecture direction
 
-All gameplay runs in the browser. Keep game state and simulation client-side; use Vercel for static hosting and optional serverless services only if later systems require them.
-
-World architecture should support word-defined realm/zone identifiers. Future realm content should be data-driven (realm definitions, spawn tables, environment palettes, encounter sets) rather than hard-coded into the renderer.
+All gameplay runs in the browser. Keep game state and simulation client-side; use Vercel for static hosting and optional serverless services only if later systems require them. World architecture should support word-defined realm/zone identifiers. Future realm content should be data-driven rather than hard-coded into the renderer.
 
 ## Current limitations
 
-This is a foundation scene, not a playable combat prototype. Models and environment art are procedural placeholders. No character controller, enemies, combat, inventory, save system, or word-combination portal system is implemented yet.
+The current scene is an architecture-kit preview, not a complete playable environment. Environmental props, world assembly, collision, player character, enemies, combat, inventory, save systems, and the Echo Gate word-combination system remain unimplemented.
 
-## Next work
+## Next Phase 2 work
 
-1. Replace primitive landmarks with the first authored environment kit.
-2. Add a player character and isometric movement/controller.
-3. Add a realm registry keyed by word combinations and portal interaction.
-4. Add camera follow, collision, and navigation.
+1. Add environmental props with strong silhouette and material separation.
+2. Assemble modular pieces into a recognizable ruined-stone environment.
+3. Implement collision boundaries and movement clearance.
+4. Establish the consistent asset-loading and caching pipeline.
