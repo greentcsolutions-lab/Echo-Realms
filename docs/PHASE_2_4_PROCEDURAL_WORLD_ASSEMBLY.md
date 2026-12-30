@@ -78,3 +78,18 @@ The terrain uses a dark slate/earth base with broad stone trail surfaces, raised
 ## Explicit phase boundary
 
 This phase creates the environment layout and visual assembly only. It does not yet implement player collision, navigation agents, combat encounter placement, reward placement in dead ends, multi-level terrain, or word-driven biome/condition modifiers. Those systems can consume the route graph in later phases.
+
+## Collision boundaries
+
+Generated worlds now return a separate `CollisionWorld` alongside their visual Three.js group.
+
+- Corridor floors and landmark clearings are registered as walkable rectangles.
+- Corridor side walls and branch dead-end walls are registered as solid rectangles.
+- Landmark props with meaningful footprints (trees, shrubs, braziers, altar, crates, barrel, boulder, fallen log, pillar) register solid footprints.
+- `CollisionWorld.canOccupy(x, z, radius)` checks that a player-sized footprint remains on walkable ground and avoids solid obstacles.
+- `CollisionWorld.move(fromX, fromZ, toX, toZ, radius)` resolves movement and permits axis sliding along boundaries.
+- `GameScene.canPlayerOccupy()` and `GameScene.resolvePlayerMovement()` expose these operations for the upcoming player controller.
+
+Collision is deliberately independent of rendered meshes. This keeps decorative geometry from automatically becoming a blocker and allows later refinement of collision footprints without changing visuals.
+
+Current limitation: collision uses axis-aligned rectangles in the X/Z plane. Sloped terrain, vertical clearance, ramps, dynamic objects, and capsule-vs-mesh collision are not implemented yet.
