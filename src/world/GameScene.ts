@@ -16,7 +16,15 @@ export class GameScene {
   private readonly host: HTMLElement;
   private worldGroup: THREE.Group | null = null;
   private collisionWorld: CollisionWorld | null = null;
-  private readonly assets = new AssetManager();
+  private readonly assets = new AssetManager({
+    treeOak: '/assets/nature/tree-oak.glb',
+    treePine: '/assets/nature/tree-pine.glb',
+    rockLarge: '/assets/nature/rock-large.glb',
+    rockSmall: '/assets/nature/rock-small.glb',
+    bush: '/assets/nature/bush.glb',
+    stump: '/assets/nature/stump.glb',
+    cliffRock: '/assets/nature/cliff-rock.glb'
+  });
   private realmIndex = 0;
   private readonly realmSeeds = [1101, 2202] as const;
 
@@ -82,6 +90,7 @@ export class GameScene {
       this.worldGroup.traverse(object => {
         if (object instanceof THREE.Mesh) {
           object.geometry.dispose();
+          if (object.userData.assetManaged) return;
           const materials = Array.isArray(object.material) ? object.material : [object.material];
           materials.forEach(material => material.dispose());
         }
@@ -92,12 +101,68 @@ export class GameScene {
     this.worldGroup = world.group;
     this.collisionWorld = world.collision;
     this.scene.add(world.group);
+    void this.mountRealmAssets(world.group, world.definition.nodes, world.collision);
     console.info('[Echo Realms] Generated exploration map', {
       realm: index + 1, seed: world.seed, paths: world.pathCount,
       branches: world.branchCount, landmarks: world.landmarkCount,
       mainRouteLength: world.mainRouteLength,
       entrance: world.entrance.toArray(), exit: world.exit.toArray()
     });
+  }
+
+  /**
+   * Load a small CC0 prop set into the entrance and exit clearings.
+   * AssetManager caches source GLBs; each placement receives an independent clone.
+   */
+  private async mountRealmAssets(
+    target: THREE.Group,
+    nodes: Array<{ id: string; x: number; z: number; landmark?: string }>,
+    collision: CollisionWorld
+  ) {
+    const entry = nodes.find(node => node.landmark === 'entry');
+    const exit = nodes.find(node => node.landmark === 'sanctum');
+    if (!entry || !exit) return;
+
+    const placements = [
+      { key: 'treeOak', x: entry.x + 8, z: entry.z - 5, scale: 2.25 },
+      { key: 'treePine', x: entry.x - 8, z: entry.z - 5, scale: 2.55 },
+      { key: 'bush', x: entry.x + 1, z: entry.z + 8, scale: 3.0 },
+      { key: 'rockLarge', x: exit.x + 8, z: exit.z + 6, scale: 2.8 },
+      { key: 'rockSmall', x: exit.x - 8, z: exit.z + 6, scale: 3.4 },
+      { key: 'stump', x: exit.x + 1, z: exit.z + 9, scale: 2.7 },
+      { key: 'cliffRock', x: exit.x - 8, z: exit.z - 6, scale: 2.8 }
+    ] as const;
+
+    await Promise.all(placements.map(async placement => {
+      try {
+        const model = await this.assets.instantiate(placement.key);
+        if (this.worldGroup !== target) return;
+        model.scale.setScalar(placement.scale);
+        model.position.set(placement.x, 0, placement.z);
+        model.rotation.y = (placement.x * 0.17 + placement.z * 0.11) % (Math.PI * 2);
+        model.traverse(object => {
+          object.userData.assetManaged = true;
+          if (object instanceof THREE.Mesh) {
+            object.castShadow = true;
+            object.receiveShadow = true;
+          }
+        });
+        model.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(model);
+        model.position.y -= bounds.min.y;
+        const size = bounds.getSize(new THREE.Vector3());
+        collision.addSolidRect(
+          placement.x,
+          placement.z,
+          Math.max(size.x, 0.65),
+          Math.max(size.z, 0.65),
+          `asset-${placement.key}`
+        );
+        target.add(model);
+      } catch (error) {
+        console.warn(`[Echo Realms] Could not mount asset "${placement.key}".`, error);
+      }
+    }));
   }
 
   /** True when a player-sized footprint fits on generated walkable ground and avoids solids. */
@@ -205,6 +270,7 @@ export class GameScene {
     this.scene.traverse(object => {
       if (object instanceof THREE.Mesh) {
         object.geometry.dispose();
+        if (object.userData.assetManaged) return;
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         materials.forEach(material => material.dispose());
       }
