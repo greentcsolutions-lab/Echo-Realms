@@ -66,6 +66,8 @@ function addClearing(g:THREE.Group,node:Node,rand:()=>number,collision:Collision
   switch(node.kind) {
     case 'entry': {
       const arch=createDoorway(); arch.position.set(node.x,0,node.z); g.add(arch);
+      collision.addSolidRect(node.x-1.5,node.z,1,0.8,'doorway-post');
+      collision.addSolidRect(node.x+1.5,node.z,1,0.8,'doorway-post');
       const brazier=createBrazier(); brazier.position.copy(p(-7,5)); g.add(brazier);
       collision.addSolidRect(node.x-7,node.z+5,1.2,1.2,'brazier');
       break;
