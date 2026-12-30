@@ -19,12 +19,38 @@ export type PropMaterials = {
 };
 
 export function createPropMaterials(): PropMaterials {
-  const make = (color: string, roughness = 0.92) =>
-    new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02 });
+  // A restrained hand-painted wood grain: a warm base with a few long,
+  // low-contrast strokes. Cylinder UVs run along the length of the grain.
+  const canvas=document.createElement('canvas');
+  canvas.width=256; canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  if(ctx) {
+    ctx.fillStyle='#79523a'; ctx.fillRect(0,0,256,256);
+    const strokes=[
+      [18,0.13,2],[43,0.08,1],[71,0.11,2],[96,0.07,1],
+      [129,0.12,2],[158,0.07,1],[187,0.10,2],[222,0.08,1],[244,0.06,1]
+    ] as const;
+    for(const [x,alpha,width] of strokes) {
+      ctx.strokeStyle=`rgba(37,25,18,${alpha})`; ctx.lineWidth=width;
+      ctx.beginPath(); ctx.moveTo(x,0); ctx.bezierCurveTo(x-3,70,x+4,170,x,256); ctx.stroke();
+      ctx.strokeStyle=`rgba(201,151,98,${alpha*0.55})`; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(x+3,0); ctx.bezierCurveTo(x+1,80,x+6,180,x+3,256); ctx.stroke();
+    }
+    ctx.strokeStyle='rgba(45,29,20,0.12)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(0,126); ctx.bezierCurveTo(70,122,170,130,256,125); ctx.stroke();
+  }
+  const woodTexture=ctx?new THREE.CanvasTexture(canvas):null;
+  if(woodTexture) {
+    woodTexture.colorSpace=THREE.SRGBColorSpace;
+    woodTexture.wrapS=woodTexture.wrapT=THREE.RepeatWrapping;
+    woodTexture.anisotropy=4;
+  }
+  const make = (color: string, roughness = 0.92, map:THREE.Texture|null=null) =>
+    new THREE.MeshStandardMaterial({ color, map, roughness, metalness: 0 });
   return {
-    wood: make('#79523a'),
-    woodLight: make('#bd8954'),
-    bark: make('#493a31'),
+    wood: make('#b18a65',0.96,woodTexture),
+    woodLight: make('#bd956b',0.96,woodTexture),
+    bark: make('#79523a',0.98,woodTexture),
     leaf: make('#426b4b'),
     leafLight: make('#8cae61'),
     rock: make('#56666a'),
@@ -75,13 +101,14 @@ export function createDeadTree(mats=createPropMaterials()) {
   return g;
 }
 
-/** Compact shrub with a chunky, readable three-lobed canopy. */
+/** Large, low shrub with one continuous rounded foliage silhouette. */
 export function createShrub(mats=createPropMaterials()) {
-  const g = new THREE.Group();
-  g.name = 'prop-shrub';
-  const a=addMesh(g,new THREE.IcosahedronGeometry(0.62,0),mats.leaf,[0,0.55,0]); a.scale.set(1.2,0.8,0.95);
-  addMesh(g,new THREE.IcosahedronGeometry(0.42,0),mats.leafLight,[-0.38,0.72,0.08]);
-  addMesh(g,new THREE.IcosahedronGeometry(0.38,0),mats.leaf,[0.4,0.7,-0.08]);
+  const g=new THREE.Group();
+  g.name='prop-large-shrub';
+  const geometry=new THREE.IcosahedronGeometry(1,2);
+  const body=addMesh(g,geometry,mats.leaf,[0,0.82,0]);
+  body.scale.set(1.48,0.92,1.18);
+  body.rotation.y=0.18;
   return g;
 }
 
