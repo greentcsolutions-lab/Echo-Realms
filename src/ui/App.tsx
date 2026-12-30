@@ -78,7 +78,8 @@ export default function App(){
       <div className="location-card"><span className="eyebrow">CURRENT REALM</span><h1>{realm}</h1><p>A quiet place before the worlds awaken.</p></div>
       <div className="scene-status"><span>{ready?'WORLD ONLINE':'INITIALIZING WORLD'}</span><small className="asset-status">{assetStatus}</small></div>
       <div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>
-      <VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>\n      <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/>
+      <VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
+      <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/>
     </section>
     <footer className="bottombar">
       <div className="footer-mark"><span className="status-dot"/> CLIENT RUNTIME ACTIVE</div>
