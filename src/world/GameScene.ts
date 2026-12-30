@@ -249,10 +249,23 @@ export class GameScene {
     this.camera.lookAt(this.cameraTarget);
   }
 
+  /** Adjust camera zoom from mouse wheel or touch controls. */
+  adjustZoom(direction: number) {
+    if (!Number.isFinite(direction) || direction === 0) return;
+    const step = direction > 0 ? 1.18 : 1 / 1.18;
+    this.zoom = THREE.MathUtils.clamp(this.zoom * step, 0.55, 2.4);
+    this.updateFrustum();
+  }
+
+  /** Restore the default view for the active realm. */
+  resetZoom() {
+    this.zoom = this.realmIndex === 2 ? 0.56 : 1;
+    this.updateFrustum();
+  }
+
   private wheel = (event: WheelEvent) => {
     event.preventDefault();
-    this.zoom = THREE.MathUtils.clamp(this.zoom * (1 + Math.sign(event.deltaY) * 0.1), 0.55, 2.4);
-    this.updateFrustum();
+    this.adjustZoom(Math.sign(event.deltaY));
   };
 
   private updateFrustum() {
