@@ -38,21 +38,12 @@ export class GameScene {
   }
 
   private buildWorld() {
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(100, 100),
-      new THREE.MeshStandardMaterial({ color: '#303d42', roughness: 1 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.02;
-    ground.receiveShadow = true;
-    this.scene.add(ground);
-
-    const grid = new THREE.GridHelper(80, 40, '#8b9a98', '#526267');
-    grid.position.y = 0.005;
+    const grid = new THREE.GridHelper(240, 120, '#8b9a98', '#526267');
+    grid.position.y = -0.16;
     const gridMaterials = Array.isArray(grid.material) ? grid.material : [grid.material];
     gridMaterials.forEach(material => {
       material.transparent = true;
-      material.opacity = 0.11;
+      material.opacity = 0.07;
     });
     this.scene.add(grid);
 
@@ -72,10 +63,14 @@ export class GameScene {
     fill.position.set(14, 12, -18);
     this.scene.add(fill);
 
-    const world = generateWorld({ gridSize: 3, roomSize: 20, spacing: 32 });
+    const world = generateWorld();
     this.scene.add(world.group);
-    // Keep a stable, reproducible seed available for debugging this generated layout.
-    console.info('[Echo Realms] Generated world', { seed: world.seed, rooms: world.roomCount, connections: world.connectionCount });
+    // Keep topology metadata visible for reproducible layout debugging.
+    console.info('[Echo Realms] Generated exploration map', {
+      seed: world.seed, paths: world.pathCount, branches: world.branchCount,
+      landmarks: world.landmarkCount, mainRouteLength: world.mainRouteLength,
+      entrance: world.entrance.toArray(), exit: world.exit.toArray()
+    });
   }
 
   private bindControls() {
