@@ -27,16 +27,23 @@ npm run preview
 - Full-viewport WebGL scene with orthographic isometric camera.
 - Fixed player-facing camera direction; zoom is the only camera control (no orbit, pan, or unlock).
 - Responsive renderer and resize handling.
-- Phase 2.2 authored modular stone architecture kit, previewed in-engine.
+- Phase 2.2 modular stone architecture kit, previewed in-engine.
+- Phase 2.3 stylized environmental prop kit, previewed in-engine.
 - React HUD shell and realm label.
+
+## Visual direction
+
+The art direction is stylized, low-poly, and graphic, with broad color planes and readable silhouettes. Walkable floor, structural stone, organic props, and focal accents use distinct value/material families. Gameplay objects and enemy units must remain identifiable by silhouette as well as color; environmental decoration should never obscure combat readability.
 
 ## Phase 2.2 architecture kit
 
-Reusable Three.js mesh constructors are in `src/world/environment/ModularArchitecture.ts`. The first kit includes floor tiles, straight/corner/end-cap/damaged walls, square/fluted pillars, doorways, arches, stairs, and landings. Dimensions follow `docs/ENVIRONMENT_SCALE.md`.
+Reusable Three.js mesh constructors are in `src/world/environment/ModularArchitecture.ts`. The kit includes floor tiles, straight/corner/end-cap/damaged walls, square/fluted pillars, doorways, arches, stairs, and landings. Dimensions follow `docs/ENVIRONMENT_SCALE.md`.
 
-The visual direction prioritizes high gameplay readability: cool mid-value walkable floor, lighter structural stone, dark edge definition, and restrained warm accents. Gameplay objects and enemy units will also use distinct silhouettes and value separation rather than relying on color alone.
+See `docs/PHASE_2_2_MODULAR_ARCHITECTURE.md` for module details.
 
-See `docs/PHASE_2_2_MODULAR_ARCHITECTURE.md` for the module catalog, design rules, and phase boundary.
+## Phase 2.3 environmental props
+
+Reusable constructors are in `src/world/environment/EnvironmentalProps.ts`: dead trees, boulders, shrubs, crates, barrels, braziers, and fallen logs. The current lineup is an inspection preview, not final level placement. See `docs/PHASE_2_3_ENVIRONMENTAL_PROPS.md`.
 
 ## Architecture direction
 
@@ -44,11 +51,10 @@ All gameplay runs in the browser. Keep game state and simulation client-side; us
 
 ## Current limitations
 
-The current scene is an architecture-kit preview, not a complete playable environment. Environmental props, world assembly, collision, player character, enemies, combat, inventory, save systems, and the Echo Gate word-combination system remain unimplemented.
+The current scene is a modular asset preview, not a complete playable environment. Environmental props are decorative and do not yet have collision. World assembly, collision boundaries, player character, enemies, combat, inventory, save systems, and the Echo Gate word-combination system remain unimplemented.
 
 ## Next Phase 2 work
 
-1. Add environmental props with strong silhouette and material separation.
-2. Assemble modular pieces into a recognizable ruined-stone environment.
-3. Implement collision boundaries and movement clearance.
-4. Establish the consistent asset-loading and caching pipeline.
+1. Assemble modular architecture and props into a coherent environment.
+2. Implement collision boundaries and movement clearance.
+3. Establish the consistent asset-loading and caching pipeline.
