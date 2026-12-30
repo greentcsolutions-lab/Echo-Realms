@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createStylizedBarkTexture } from './StylizedAssets';
 
 /**
  * Phase 2.3 — stylized environmental props.
@@ -19,45 +20,27 @@ export type PropMaterials = {
 };
 
 export function createPropMaterials(): PropMaterials {
-  // A restrained hand-painted wood grain: a warm base with a few long,
-  // low-contrast strokes. Cylinder UVs run along the length of the grain.
-  const canvas=document.createElement('canvas');
-  canvas.width=256; canvas.height=256;
-  const ctx=canvas.getContext('2d');
-  if(ctx) {
-    ctx.fillStyle='#79523a'; ctx.fillRect(0,0,256,256);
-    const strokes=[
-      [18,0.13,2],[43,0.08,1],[71,0.11,2],[96,0.07,1],
-      [129,0.12,2],[158,0.07,1],[187,0.10,2],[222,0.08,1],[244,0.06,1]
-    ] as const;
-    for(const [x,alpha,width] of strokes) {
-      ctx.strokeStyle=`rgba(37,25,18,${alpha})`; ctx.lineWidth=width;
-      ctx.beginPath(); ctx.moveTo(x,0); ctx.bezierCurveTo(x-3,70,x+4,170,x,256); ctx.stroke();
-      ctx.strokeStyle=`rgba(201,151,98,${alpha*0.55})`; ctx.lineWidth=1;
-      ctx.beginPath(); ctx.moveTo(x+3,0); ctx.bezierCurveTo(x+1,80,x+6,180,x+3,256); ctx.stroke();
-    }
-    ctx.strokeStyle='rgba(45,29,20,0.12)'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(0,126); ctx.bezierCurveTo(70,122,170,130,256,125); ctx.stroke();
-  }
-  const woodTexture=ctx?new THREE.CanvasTexture(canvas):null;
-  if(woodTexture) {
-    woodTexture.colorSpace=THREE.SRGBColorSpace;
-    woodTexture.wrapS=woodTexture.wrapT=THREE.RepeatWrapping;
-    woodTexture.anisotropy=4;
-  }
-  const make = (color: string, roughness = 0.92, map:THREE.Texture|null=null) =>
-    new THREE.MeshStandardMaterial({ color, map, roughness, metalness: 0 });
+  // Reuse the exact painted bark texture used by the oak trunk and tree stump.
+  // Different restrained tints preserve variation without introducing a second
+  // wood texture language.
+  const barkTexture=createStylizedBarkTexture();
+  const make = (color: string, roughness = 0.94) =>
+    new THREE.MeshStandardMaterial({
+      color, map: barkTexture, roughness, metalness: 0
+    });
+  const plain = (color: string, roughness = 0.92) =>
+    new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 });
   return {
-    wood: make('#b18a65',0.96,woodTexture),
-    woodLight: make('#bd956b',0.96,woodTexture),
-    bark: make('#79523a',0.98,woodTexture),
-    leaf: make('#426b4b'),
-    leafLight: make('#8cae61'),
-    rock: make('#56666a'),
-    rockLight: make('#879b99'),
-    metal: make('#34474b', 0.65),
+    wood: make('#805638',0.96),
+    woodLight: make('#a4774e',0.96),
+    bark: make('#805638',0.98),
+    leaf: plain('#426b4b'),
+    leafLight: plain('#8cae61'),
+    rock: plain('#56666a'),
+    rockLight: plain('#879b99'),
+    metal: plain('#34474b', 0.65),
     ember: new THREE.MeshStandardMaterial({ color: '#ff9b42', emissive: '#e65b16', emissiveIntensity: 1.7, roughness: 0.55 }),
-    ground: make('#34483d'),
+    ground: plain('#34483d'),
   };
 }
 
@@ -71,30 +54,6 @@ function addMesh(group: THREE.Group, geometry: THREE.BufferGeometry, material: T
   return mesh;
 }
 
-
-// Sparse hand-placed bark grooves, following the length of each wood piece.
-function addBarkGrain(group:THREE.Group,start:THREE.Vector3,end:THREE.Vector3,radius:number,count=5) {
-  const axis=new THREE.Vector3().subVectors(end,start).normalize();
-  const helperAxis=Math.abs(axis.y)<0.9?new THREE.Vector3(0,1,0):new THREE.Vector3(1,0,0);
-  const u=new THREE.Vector3().crossVectors(axis,helperAxis).normalize();
-  const v=new THREE.Vector3().crossVectors(axis,u).normalize();
-  const dark=new THREE.MeshStandardMaterial({color:'#4b3326',roughness:1});
-  const light=new THREE.MeshStandardMaterial({color:'#b1845b',roughness:1});
-  for(let i=0;i<count;i++) {
-    const angle=(i/count)*Math.PI*2+0.22;
-    const radial=u.clone().multiplyScalar(Math.cos(angle)).addScaledVector(v,Math.sin(angle));
-    const points:THREE.Vector3[]=[];
-    for(let j=0;j<=5;j++) {
-      const t=j/5;
-      const wobble=Math.sin(t*Math.PI*2+i*1.7)*0.012;
-      points.push(start.clone().lerp(end,t).addScaledVector(radial,radius*0.985+wobble));
-    }
-    const curve=new THREE.CatmullRomCurve3(points);
-    const material=i%2===0?dark:light;
-    const groove=new THREE.Mesh(new THREE.TubeGeometry(curve,12,0.009,4,false),material);
-    groove.castShadow=false; groove.receiveShadow=true; group.add(groove);
-  }
-}
 
 function box(group: THREE.Group, material: THREE.Material, position: [number,number,number], size: [number,number,number], rotation?: [number,number,number]) {
   return addMesh(group, new THREE.BoxGeometry(...size), material, position, rotation);
@@ -119,15 +78,10 @@ export function createDeadTree(mats=createPropMaterials()) {
   const g = new THREE.Group();
   g.name = 'prop-dead-tree';
   addMesh(g,new THREE.CylinderGeometry(0.22,0.38,3.2,6),mats.bark,[0,1.6,0],[0,0,-0.08]);
-  addBarkGrain(g,new THREE.Vector3(0,0.08,0),new THREE.Vector3(-0.25,3.12,0),0.28,6);
   addMesh(g,new THREE.CylinderGeometry(0.11,0.2,1.65,5),mats.wood,[0.48,2.35,0],[0,0,-0.72]);
-  addBarkGrain(g,new THREE.Vector3(0.02,1.65,0),new THREE.Vector3(0.94,3.05,0),0.145,3);
   addMesh(g,new THREE.CylinderGeometry(0.1,0.18,1.35,5),mats.bark,[-0.42,2.55,0.02],[0,0,0.68]);
-  addBarkGrain(g,new THREE.Vector3(-0.9,2.1,0.02),new THREE.Vector3(0.06,3.0,0.02),0.13,3);
   addMesh(g,new THREE.CylinderGeometry(0.08,0.14,1.1,5),mats.wood,[0.12,3.25,0.04],[0,0,-0.22]);
-  addBarkGrain(g,new THREE.Vector3(-0.02,2.75,0.04),new THREE.Vector3(0.25,3.75,0.04),0.1,2);
   addMesh(g,new THREE.CylinderGeometry(0.07,0.12,0.95,5),mats.bark,[-0.85,3.05,0.02],[0,0,0.9]);
-  addBarkGrain(g,new THREE.Vector3(-1.25,2.65,0.02),new THREE.Vector3(-0.45,3.45,0.02),0.09,2);
   return g;
 }
 
@@ -162,7 +116,6 @@ export function createBarrel(mats=createPropMaterials()) {
   const g = new THREE.Group();
   g.name = 'prop-barrel';
   addMesh(g,new THREE.CylinderGeometry(0.48,0.48,1.15,10,1),mats.wood,[0,0.575,0]);
-  addBarkGrain(g,new THREE.Vector3(0,0.03,0),new THREE.Vector3(0,1.12,0),0.47,10);
   for (const y of [0.28,0.86]) {
     addMesh(g,new THREE.CylinderGeometry(0.505,0.505,0.09,10),mats.metal,[0,y,0]);
   }
@@ -188,7 +141,6 @@ export function createFallenLog(mats=createPropMaterials()) {
   const g = new THREE.Group();
   g.name = 'prop-fallen-log';
   addMesh(g,new THREE.CylinderGeometry(0.34,0.42,3.2,7),mats.bark,[0,0.38,0],[0,0,Math.PI/2]);
-  addBarkGrain(g,new THREE.Vector3(-1.55,0.38,0),new THREE.Vector3(1.55,0.38,0),0.37,7);
   addMesh(g,new THREE.CylinderGeometry(0.28,0.28,0.06,7),mats.woodLight,[1.62,0.38,0],[0,0,Math.PI/2]);
   return g;
 }
