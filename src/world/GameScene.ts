@@ -40,7 +40,7 @@ export class GameScene {
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
     this.bindControls();
-    this.animate();
+    this.animate(performance.now());
   }
 
   private buildWorld() {
