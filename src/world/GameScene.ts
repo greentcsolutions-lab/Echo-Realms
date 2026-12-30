@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { createArchitectureKitPreview } from './environment/ModularArchitecture';
-import { createEnvironmentalPropPreview } from './environment/EnvironmentalProps';
+import { generateWorld } from './WorldGenerator';
 
 export class GameScene {
   private renderer: THREE.WebGLRenderer;
@@ -73,14 +72,10 @@ export class GameScene {
     fill.position.set(14, 12, -18);
     this.scene.add(fill);
 
-    const kit = createArchitectureKitPreview();
-    this.scene.add(kit);
-
-    // Separate lineup keeps the prop silhouettes inspectable without pretending
-    // this is the final world layout. Phase 2.4 will place props contextually.
-    const props = createEnvironmentalPropPreview();
-    props.position.set(0, 0, 13);
-    this.scene.add(props);
+    const world = generateWorld({ gridSize: 3, roomSize: 20, spacing: 32 });
+    this.scene.add(world.group);
+    // Keep a stable, reproducible seed available for debugging this generated layout.
+    console.info('[Echo Realms] Generated world', { seed: world.seed, rooms: world.roomCount, connections: world.connectionCount });
   }
 
   private bindControls() {
