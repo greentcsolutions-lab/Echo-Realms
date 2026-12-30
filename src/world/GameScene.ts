@@ -89,8 +89,8 @@ export class GameScene {
       this.scene.remove(this.worldGroup);
       this.worldGroup.traverse(object => {
         if (object instanceof THREE.Mesh) {
-          object.geometry.dispose();
           if (object.userData.assetManaged) return;
+          object.geometry.dispose();
           const materials = Array.isArray(object.material) ? object.material : [object.material];
           materials.forEach(material => material.dispose());
         }
@@ -269,8 +269,8 @@ export class GameScene {
     this.assets.dispose();
     this.scene.traverse(object => {
       if (object instanceof THREE.Mesh) {
-        object.geometry.dispose();
         if (object.userData.assetManaged) return;
+        object.geometry.dispose();
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         materials.forEach(material => material.dispose());
       }
