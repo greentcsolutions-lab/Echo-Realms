@@ -46,7 +46,7 @@ See `docs/PHASE_2_2_MODULAR_ARCHITECTURE.md` for module details.
 
 Reusable constructors are in `src/world/environment/EnvironmentalProps.ts`: dead trees, boulders, shrubs, crates, barrels, braziers, and fallen logs. The current lineup is an inspection preview, not final level placement. See `docs/PHASE_2_3_ENVIRONMENTAL_PROPS.md`.
 
-## Phase 2.4 procedural world assembly\n\n`src/world/WorldGenerator.ts` generates a new seeded 3×3 room layout at scene startup. A guaranteed connected backbone links every room, optional links create loops, and room themes control contextual prop placement. Door openings align with 6 m corridors; corridors occupy only the gap between room edges. The current generator is single-level by design: it does not create stairs until paired landing and elevation constraints are implemented. See `docs/PHASE_2_4_PROCEDURAL_WORLD_ASSEMBLY.md`.\n\n## Architecture direction
+## Phase 2.4 procedural exploration maps\n\n`src/world/WorldGenerator.ts` builds a seeded winding trail network with optional branches, dead ends, landmark clearings, and a portal exit. The Change Realm control alternates between two deterministic map generations. The current generator is single-level by design; stairs and elevation changes remain deferred until paired landing and collision constraints are implemented. See `docs/PHASE_2_4_PROCEDURAL_WORLD_ASSEMBLY.md`.\n\n## Architecture direction
 
 All gameplay runs in the browser. Keep game state and simulation client-side; use Vercel for static hosting and optional serverless services only if later systems require them. World architecture should support word-defined realm/zone identifiers. Future realm content should be data-driven rather than hard-coded into the renderer.
 
