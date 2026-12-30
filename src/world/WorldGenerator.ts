@@ -3,6 +3,7 @@ import { CollisionWorld } from './CollisionWorld';
 import { validateLevelDefinition, type LevelDefinition } from './level/LevelDefinition';
 import { createFloorTile, createPillar, createDoorway } from './environment/ModularArchitecture';
 import { createBoulder, createCrate, createBarrel, createBrazier, createFallenLog } from './environment/EnvironmentalProps';
+import { createStoneWallRun } from './environment/StylizedAssets';
 
 export type LandmarkKind = 'entry' | 'grove' | 'shrine' | 'storehouse' | 'ruin' | 'sanctum';
 export type WorldGenerationOptions = { seed?: number; pathWidth?: number; segmentLength?: number; branchCount?: number };
@@ -43,18 +44,20 @@ function addPath(g:THREE.Group,a:Node,b:Node,width:number,collision:CollisionWor
   floor.position.set(midX,0.02,midZ); floor.receiveShadow=true; g.add(floor);
   collision.addWalkableRect(midX,midZ,horizontal?length:width,horizontal?width:length,'corridor');
   // Raised ruin walls frame the route. Short gaps at both ends preserve junctions.
-  const wallMat=new THREE.MeshStandardMaterial({color:'#a9b6b0',roughness:0.9});
   const wallLength=Math.max(0,length-14);
   if(horizontal) {
     for(const side of [-1,1]) {
-      const wall=box(g,wallMat,midX,1.25,midZ+side*(width/2+0.55),wallLength,2.5,0.9);
-      wall.castShadow=true;
+      const wall=createStoneWallRun(wallLength,2.5,0.9,Math.floor((midX+midZ+side*31)*97));
+      wall.position.set(midX,0,midZ+side*(width/2+0.55));
+      g.add(wall);
       collision.addSolidRect(midX,midZ+side*(width/2+0.55),wallLength,0.9,'corridor-wall');
     }
   } else {
     for(const side of [-1,1]) {
-      const wall=box(g,wallMat,midX+side*(width/2+0.55),1.25,midZ,0.9,2.5,wallLength);
-      wall.castShadow=true;
+      const wall=createStoneWallRun(wallLength,2.5,0.9,Math.floor((midX+midZ+side*47)*101));
+      wall.rotation.y=Math.PI/2;
+      wall.position.set(midX+side*(width/2+0.55),0,midZ);
+      g.add(wall);
       collision.addSolidRect(midX+side*(width/2+0.55),midZ,0.9,wallLength,'corridor-wall');
     }
   }
