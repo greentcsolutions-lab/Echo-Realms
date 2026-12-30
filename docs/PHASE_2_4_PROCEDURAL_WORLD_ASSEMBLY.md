@@ -60,7 +60,7 @@ The terrain remains a continuous dark slate/earth base with lighter stone trail 
 
 ## Runtime integration
 
-`src/world/GameScene.ts` creates the generated map at scene startup and logs its seed and topology summary. The camera remains fixed at its isometric angle; zoom is the only camera control.
+`src/world/GameScene.ts` creates one of two deterministic generated maps at scene startup. The Change Realm control swaps the active world group between two fixed generation seeds (1101 and 2202), disposes the previous realm's geometry/materials, and updates the HUD realm name. The camera remains fixed at its isometric angle; zoom is the only camera control.
 
 ## Acceptance checklist
 
@@ -70,6 +70,7 @@ The terrain remains a continuous dark slate/earth base with lighter stone trail 
 - [x] Branching trails and dead ends are generated.
 - [x] Landmarks and themed environmental props break up the route.
 - [x] Generation is deterministic from a seed.
+- [x] Change Realm switches between two distinct deterministic map generations.
 - [ ] Browser visual review across multiple seeds and zoom levels.
 - [ ] Add automated topology and geometry validation tests.
 - [ ] Later connect generated paths to collision/navigation data and encounter placement.
