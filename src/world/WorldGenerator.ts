@@ -402,7 +402,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
     :createHollowMarchGroundTexture();
   if(groundTexture)groundTexture.repeat.set(Math.max(1,groundWidth/16),Math.max(1,groundDepth/16));
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(groundWidth,groundDepth),
-    new THREE.MeshStandardMaterial({map:groundTexture,color:groundTexture?'#ffffff':'#303d42',roughness:1,metalness:0}));
+    new THREE.MeshStandardMaterial({map:groundTexture,color:biome==='hollow-march'?'#b4c49a':groundTexture?'#ffffff':'#303d42',roughness:1,metalness:0}));
   ground.name=biome==='shattered-reach'?'shattered-reach-ground-underlay':'hollow-march-ground-underlay';
   ground.rotation.x=-Math.PI/2;ground.position.set((minX+maxX)/2,-0.18,(minZ+maxZ)/2);
   ground.receiveShadow=true;ground.castShadow=false;root.add(ground);
