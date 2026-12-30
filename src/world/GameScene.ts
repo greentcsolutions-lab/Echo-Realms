@@ -29,7 +29,7 @@ export class GameScene {
   private realmIndex = 0;
   private readonly realmSeeds = [1101, 2202] as const;
 
-  constructor(host: HTMLElement) {
+  constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined) {
     this.host = host;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#111a22');
@@ -113,45 +113,71 @@ export class GameScene {
 
   /**
    * Load a small CC0 prop set into the entrance and exit clearings.
-   * AssetManager caches source GLBs; each placement receives an independent clone.
-   */
-  private async mountRealmAssets(
+   * AssetMan  private async mountRealmAssets(
     target: THREE.Group,
     nodes: Array<{ id: string; x: number; z: number; landmark?: string }>,
     collision: CollisionWorld
   ) {
     const entry = nodes.find(node => node.landmark === 'entry');
     const exit = nodes.find(node => node.landmark === 'sanctum');
-    if (!entry || !exit) return;
+    if (!entry || !exit) {
+      this.onAssetStatus('Asset placement skipped: entry or sanctum landmark missing.');
+      return;
+    }
 
     const placements = [
-      { key: 'treeOak', x: entry.x + 8, z: entry.z - 5, scale: 2.25 },
-      { key: 'treePine', x: entry.x - 8, z: entry.z - 5, scale: 2.55 },
-      { key: 'bush', x: entry.x + 1, z: entry.z + 8, scale: 3.0 },
-      { key: 'rockLarge', x: exit.x + 8, z: exit.z + 6, scale: 2.8 },
-      { key: 'rockSmall', x: exit.x - 8, z: exit.z + 6, scale: 3.4 },
-      { key: 'stump', x: exit.x + 1, z: exit.z + 9, scale: 2.7 },
-      { key: 'cliffRock', x: exit.x - 8, z: exit.z - 6, scale: 2.8 }
+      { key: 'treeOak', x: entry.x + 8, z: entry.z - 5, height: 5.4 },
+      { key: 'treePine', x: entry.x - 8, z: entry.z - 5, height: 5.8 },
+      { key: 'bush', x: entry.x + 1, z: entry.z + 8, height: 2.4 },
+      { key: 'rockLarge', x: exit.x + 8, z: exit.z + 6, height: 2.8 },
+      { key: 'rockSmall', x: exit.x - 8, z: exit.z + 6, height: 1.8 },
+      { key: 'stump', x: exit.x + 1, z: exit.z + 9, height: 1.8 },
+      { key: 'cliffRock', x: exit.x - 8, z: exit.z - 6, height: 2.2 }
     ] as const;
 
+    this.onAssetStatus('Loading environment models: 0/7');
+    let loaded = 0;
+    const failures: string[] = [];
     await Promise.all(placements.map(async placement => {
       try {
         const model = await this.assets.instantiate(placement.key);
         if (this.worldGroup !== target) return;
-        model.scale.setScalar(placement.scale);
-        model.position.set(placement.x, 0, placement.z);
-        model.rotation.y = (placement.x * 0.17 + placement.z * 0.11) % (Math.PI * 2);
+
+        // Normalize each source model from its actual world-space bounds. Asset
+        // packs often use inconsistent authoring units and off-center origins.
+        model.scale.setScalar(1);
+        model.position.set(0, 0, 0);
+        model.updateMatrixWorld(true);
+        const sourceBounds = new THREE.Box3().setFromObject(model);
+        const sourceSize = sourceBounds.getSize(new THREE.Vector3());
+        if (sourceBounds.isEmpty() || !Number.isFinite(sourceSize.y) || sourceSize.y < 0.0001) {
+          throw new Error('Model has empty or invalid geometry bounds.');
+        }
+        const scale = placement.height / sourceSize.y;
+        const center = sourceBounds.getCenter(new THREE.Vector3());
+        model.scale.setScalar(scale);
+        model.position.set(
+          placement.x - center.x * scale,
+          -sourceBounds.min.y * scale,
+          placement.z - center.z * scale
+        );
+
         model.traverse(object => {
+          object.visible = true;
+          object.frustumCulled = false;
           object.userData.assetManaged = true;
           if (object instanceof THREE.Mesh) {
             object.castShadow = true;
             object.receiveShadow = true;
+            const materials = Array.isArray(object.material) ? object.material : [object.material];
+            materials.forEach(material => { material.needsUpdate = true; });
           }
         });
         model.updateMatrixWorld(true);
         const bounds = new THREE.Box3().setFromObject(model);
-        model.position.y -= bounds.min.y;
         const size = bounds.getSize(new THREE.Vector3());
+        if (size.lengthSq() < 0.0001) throw new Error('Model geometry has no visible size.');
+
         collision.addSolidRect(
           placement.x,
           placement.z,
@@ -160,8 +186,24 @@ export class GameScene {
           `asset-${placement.key}`
         );
         target.add(model);
+        loaded++;
+        this.onAssetStatus(`Environment models: ${loaded}/7 loaded${failures.length ? ` · ${failures.length} failed` : ''}`);
+        console.info('[Echo Realms] Mounted GLB asset', {
+          key: placement.key, position: model.position.toArray(), size: size.toArray()
+        });
       } catch (error) {
-        console.warn(`[Echo Realms] Could not mount asset "${placement.key}".`, error);
+        failures.push(placement.key);
+        console.error(`[Echo Realms] GLB asset "${placement.key}" failed to load or mount.`, error);
+        this.onAssetStatus(`Environment models: ${loaded}/7 loaded · failed: ${failures.join(', ')}`);
+      }
+    }));
+    this.onAssetStatus(
+      failures.length
+        ? `Environment models: ${loaded}/7 loaded · failed: ${failures.join(', ')}`
+        : `Environment models: ${loaded}/7 loaded`
+    );
+  }
+ms] Could not mount asset "${placement.key}".`, error);
       }
     }));
   }
