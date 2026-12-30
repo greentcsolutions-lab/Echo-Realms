@@ -6,6 +6,8 @@ import { createBoulder, createDeadTree, createShrub, createCrate, createBarrel, 
 
 export type LandmarkKind = 'entry' | 'grove' | 'shrine' | 'storehouse' | 'ruin' | 'sanctum';
 export type WorldGenerationOptions = { seed?: number; pathWidth?: number; segmentLength?: number; branchCount?: number };
+export type EnvironmentAssetKey = 'treeOak' | 'treePine' | 'rockLarge' | 'rockSmall' | 'bush' | 'stump' | 'cliffRock';
+export type EnvironmentAssetPlacement = { key: EnvironmentAssetKey; x: number; z: number; height: number; rotation: number };
 export type GeneratedWorld = {
   group: THREE.Group;
   seed: number;
@@ -16,6 +18,7 @@ export type GeneratedWorld = {
   exit: THREE.Vector3;
   mainRouteLength: number;
   collision: CollisionWorld;
+  assetPlacements: EnvironmentAssetPlacement[];
   definition: LevelDefinition;
 };
 type Node = { x:number; z:number; main:boolean; kind?:LandmarkKind };
@@ -75,8 +78,8 @@ function addClearing(g:THREE.Group,node:Node,rand:()=>number,collision:Collision
       break;
     }
     case 'grove': {
-      for(const [dx,dz] of [[-7,-6],[7,-5],[-7,6],[7,6]]) { const tree=createDeadTree(); tree.position.copy(p(dx,dz)); tree.scale.setScalar(0.82+rand()*0.3); g.add(tree); collision.addSolidRect(node.x+dx,node.z+dz,1.4,1.4,'tree'); }
-      const shrub=createShrub(); shrub.position.copy(p(0,0)); g.add(shrub); collision.addSolidRect(node.x,node.z,1.5,1.5,'shrub'); break;
+      // Grove vegetation is mounted from the shared GLB asset library after generation.
+      break;
     }
     case 'shrine':
     case 'sanctum': {
@@ -128,29 +131,30 @@ function isDecorSpotClear(x:number,z:number,radius:number,nodes:Node[],edges:Edg
   for(const point of placed) if(Math.hypot(x-point.x,z-point.z)<radius+point.y+3.0) return false;
   return true;
 }
-function addTrailScatter(g:THREE.Group,nodes:Node[],edges:Edge[],rand:()=>number,width:number) {
+function addTrailScatter(nodes:Node[],edges:Edge[],rand:()=>number,width:number):EnvironmentAssetPlacement[] {
   const placed:THREE.Vector3[]=[];
+  const assets:EnvironmentAssetPlacement[]=[];
   for(const node of nodes) {
     // Several attempts per node; candidates are accepted only after checking the full route graph.
     const desired=rand()<0.72?2:1;
     let added=0;
-    for(let attempt=0;attempt<24 && added<desired;attempt++) {
+    for(let attempt=0;attempt<30 && added<desired;attempt++) {
       const angle=rand()*Math.PI*2;
       const distance=width/2+5+rand()*13;
       const x=node.x+Math.cos(angle)*distance;
       const z=node.z+Math.sin(angle)*distance;
       const roll=rand();
-      const radius=roll<0.38?1.8:roll<0.72?1.25:1.0;
+      const radius=roll<0.38?2.0:roll<0.72?1.35:1.0;
       if(!isDecorSpotClear(x,z,radius,nodes,edges,placed,width)) continue;
-      const prop=roll<0.38?createDeadTree():roll<0.72?createBoulder('small'):createShrub();
-      prop.position.set(x,0,z);
-      prop.rotation.y=rand()*Math.PI*2;
-      g.add(prop);
-      // Store footprint radius in y for the spacing check; visual objects remain on the ground.
+      const key:EnvironmentAssetKey=roll<0.20?'treeOak':roll<0.38?'treePine':roll<0.58?'rockSmall':roll<0.72?'bush':roll<0.86?'stump':'cliffRock';
+      const height=key==='treeOak'?5.4:key==='treePine'?6.2:key==='rockSmall'?2.0:key==='bush'?2.5:key==='stump'?1.7:2.8;
+      assets.push({key,x,z,height,rotation:rand()*Math.PI*2});
+      // Store footprint radius in y for the spacing check.
       placed.push(new THREE.Vector3(x,radius,z));
       added++;
     }
   }
+  return assets;
 }
 function addCliffRim(g:THREE.Group,minX:number,maxX:number,minZ:number,maxZ:number,rand:()=>number) {
   const stone=new THREE.MeshStandardMaterial({color:'#536266',roughness:1});
@@ -300,7 +304,18 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
       if(edge) addDeadEnd(root,nodes[edge.a===i?edge.b:edge.a],nodes[i],width,collision);
     }
   }
-  addTrailScatter(root,nodes,edges,rand,width);
+  const assetPlacements=addTrailScatter(nodes,edges,rand,width);
+  // Grove clearings get deliberate clusters, while the route scatter dresses the wider wilderness.
+  for(const node of nodes) {
+    if(node.kind==='grove') {
+      assetPlacements.push(
+        {key:'treeOak',x:node.x-7,z:node.z-6,height:5.2,rotation:rand()*Math.PI*2},
+        {key:'treePine',x:node.x+7,z:node.z-5,height:6.0,rotation:rand()*Math.PI*2},
+        {key:'treeOak',x:node.x-7,z:node.z+6,height:4.8,rotation:rand()*Math.PI*2},
+        {key:'bush',x:node.x+7,z:node.z+6,height:2.4,rotation:rand()*Math.PI*2}
+      );
+    }
+  }
   // Sparse rocks and trees sit beyond the playable trail to establish a natural boundary.
   const minX=Math.min(...nodes.map(n=>n.x)),maxX=Math.max(...nodes.map(n=>n.x));
   const minZ=Math.min(...nodes.map(n=>n.z)),maxZ=Math.max(...nodes.map(n=>n.z));
@@ -316,6 +331,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
     exit:new THREE.Vector3(nodes[exitId].x,0,nodes[exitId].z),
     mainRouteLength:edges.filter(e=>!e.branch).reduce((sum,e)=>sum+Math.abs(nodes[e.a].x-nodes[e.b].x)+Math.abs(nodes[e.a].z-nodes[e.b].z),0),
     collision,
+    assetPlacements,
     definition
   };
 }
