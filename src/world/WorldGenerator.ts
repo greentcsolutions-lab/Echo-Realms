@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CollisionWorld } from './CollisionWorld';
+import { LevelDefinition, validateLevelDefinition } from './level/LevelDefinition';
 import { createFloorTile, createPillar, createDoorway } from './environment/ModularArchitecture';
 import { createBoulder, createDeadTree, createShrub, createCrate, createBarrel, createBrazier, createFallenLog } from './environment/EnvironmentalProps';
 
@@ -15,6 +16,7 @@ export type GeneratedWorld = {
   exit: THREE.Vector3;
   mainRouteLength: number;
   collision: CollisionWorld;
+  definition: LevelDefinition;
 };
 type Node = { x:number; z:number; main:boolean; kind?:LandmarkKind };
 type Edge = { a:number; b:number; branch:boolean };
@@ -257,6 +259,33 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
       previous=id; bx=nx; bz=nz;
     }
   }
+  // Convert generated topology into the serializable level format before rendering.
+  const definition: LevelDefinition = {
+    formatVersion: 1,
+    id: `procedural-${seed}`,
+    name: `Echo Realm ${seed}`,
+    seed,
+    units: 'meters',
+    entryNodeId: 'node-0',
+    exitNodeId: `node-${exitId}`,
+    nodes: nodes.map((node, index) => ({
+      id: `node-${index}`,
+      x: node.x,
+      z: node.z,
+      route: node.main ? 'main' : 'branch',
+      ...(node.kind ? { landmark: node.kind } : {})
+    })),
+    connections: edges.map((edge, index) => ({
+      id: `connection-${index}`,
+      from: `node-${edge.a}`,
+      to: `node-${edge.b}`,
+      route: edge.branch ? 'branch' : 'main',
+      width
+    }))
+  };
+  const validationErrors = validateLevelDefinition(definition);
+  if (validationErrors.length) throw new Error(`Invalid generated level: ${validationErrors.join('; ')}`);
+
   // Exit remains at the far end of the primary spine, guaranteed connected to the entrance.
   const root=new THREE.Group(); root.name=`echo-realm-seed-${seed}`;
   const collision=new CollisionWorld();
@@ -286,6 +315,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
     entrance:new THREE.Vector3(nodes[0].x,0,nodes[0].z),
     exit:new THREE.Vector3(nodes[exitId].x,0,nodes[exitId].z),
     mainRouteLength:edges.filter(e=>!e.branch).reduce((sum,e)=>sum+Math.abs(nodes[e.a].x-nodes[e.b].x)+Math.abs(nodes[e.a].z-nodes[e.b].z),0),
-    collision
+    collision,
+    definition
   };
 }
