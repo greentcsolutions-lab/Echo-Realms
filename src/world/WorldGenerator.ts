@@ -225,8 +225,8 @@ function corridorSegmentsConflict(a:Node,b:Node,c:Node,d:Node,clearance:number) 
       <= Math.min(Math.max(a.z,b.z),Math.max(c.z,d.z))+clearance;
     return overlap && Math.abs(a.x-c.x)<clearance;
   }
-  const h1=abHorizontal?a:b,h2=abHorizontal?b:a;
-  const v1=abHorizontal?c:d,v2=abHorizontal?d:c;
+  const h1=abHorizontal?a:c,h2=abHorizontal?b:d;
+  const v1=abHorizontal?c:a,v2=abHorizontal?d:b;
   return v1.x>=Math.min(h1.x,h2.x)-clearance/2 && v1.x<=Math.max(h1.x,h2.x)+clearance/2
     && h1.z>=Math.min(v1.z,v2.z)-clearance/2 && h1.z<=Math.max(v1.z,v2.z)+clearance/2;
 }
