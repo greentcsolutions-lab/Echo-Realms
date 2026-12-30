@@ -26,7 +26,7 @@ function choose<T>(items:T[],rand:()=>number):T { return items[Math.floor(rand()
 function box(g:THREE.Group,mat:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number) {
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; g.add(m); return m;
 }
-function addPath(g:THREE.Group,a:Node,b:Node,width:number,rand:()=>number) {
+function addPath(g:THREE.Group,a:Node,b:Node,width:number) {
   const dx=b.x-a.x,dz=b.z-a.z;
   const horizontal=Math.abs(dx)>0.001;
   const length=Math.abs(dx+dz);
@@ -185,7 +185,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   }
   // Exit remains at the far end of the primary spine, guaranteed connected to the entrance.
   const root=new THREE.Group(); root.name=`echo-realm-seed-${seed}`;
-  for(const edge of edges) addPath(root,nodes[edge.a],nodes[edge.b],width,rand);
+  for(const edge of edges) addPath(root,nodes[edge.a],nodes[edge.b],width);
   for(const node of nodes) if(node.kind) addClearing(root,node,rand);
   // Every branch leaf is a deliberate destination, not an unfinished strip of floor.
   const degree=nodes.map(()=>0);
