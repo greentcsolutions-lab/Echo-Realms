@@ -165,13 +165,36 @@ function createRock(scale: number, name: string) {
   return g;
 }
 function createBush() {
-  const g=new THREE.Group(); g.name='echo-layered-shrub';
-  const dark=mat('bush-dark','#315c43'),mid=mat('bush-mid','#4f8050'),light=mat('bush-light','#91ad5f');
-  const lobes: Array<[number,number,number,number,THREE.Material]>=[
-    [0,0.7,0,0.8,dark],[-0.55,0.65,0.1,0.62,mid],[0.55,0.7,-0.1,0.65,mid],
-    [0,1.15,0.12,0.62,light],[-0.25,0.95,-0.48,0.48,mid],[0.35,0.9,0.45,0.5,dark]
+  const g=new THREE.Group(); g.name='echo-rounded-shrub';
+  const deep=mat('bush-dark','#365b40');
+  const mid=mat('bush-mid','#4c7548');
+  const sun=mat('bush-sun','#68894e');
+
+  // A single broad, low canopy establishes the silhouette; overlapping side lobes
+  // break the outline without reading as a stack of spherical blobs.
+  const canopy=mesh(g,new THREE.SphereGeometry(1,16,10),mid,0,0.78,0);
+  canopy.scale.set(1.42,0.78,1.08);
+
+  const lobes:Array<[number,number,number,number,number,number,THREE.Material]>=[
+    [-0.82,0.68,0.02,0.72,0.62,0.72,deep],
+    [0.78,0.72,-0.04,0.76,0.64,0.74,mid],
+    [-0.28,0.96,-0.58,0.76,0.62,0.62,sun],
+    [0.48,0.93,0.52,0.74,0.58,0.64,deep],
+    [0.02,1.13,0.04,0.88,0.58,0.82,mid]
   ];
-  for(const [x,y,z,s,m] of lobes){const leaf=mesh(g,new THREE.IcosahedronGeometry(1,2),m,x,y,z);leaf.scale.set(s*1.2,s*0.8,s);}
+  for(const [x,y,z,sx,sy,sz,material] of lobes) {
+    const leaf=mesh(g,new THREE.SphereGeometry(1,14,9),material,x,y,z);
+    leaf.scale.set(sx,sy,sz);
+  }
+
+  // A few restrained leaf tips soften the lower perimeter and ground the plant.
+  for(let i=0;i<5;i++) {
+    const a=(i/5)*Math.PI*2+0.25;
+    const tip=mesh(g,new THREE.SphereGeometry(1,10,7),i%2?mid:deep,
+      Math.cos(a)*1.12,0.48,Math.sin(a)*0.82);
+    tip.scale.set(0.38,0.28,0.34);
+    tip.rotation.y=-a;
+  }
   return g;
 }
 
