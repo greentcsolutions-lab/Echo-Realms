@@ -32,14 +32,14 @@ function addWallRun(g:THREE.Group,x:number,z:number,length:number,orientation:'x
   const count=Math.round(length/4);
   for(let i=0;i<count;i++) {
     if(openings.has(i)) {
-      const door=createDoorway(); door.rotation.y=orientation==='x'?Math.PI/2:0;
+      const door=createDoorway(); door.rotation.y=orientation==='x'?0:Math.PI/2;
       if(orientation==='x') door.position.set(x-length/2+i*4+2,0,z);
       else door.position.set(x,0,z-length/2+i*4+2);
       g.add(door);
     } else {
       const wall=createWallSegment('straight');
-      if(orientation==='x') { wall.position.set(x-length/2+i*4+2,0,z); wall.rotation.y=Math.PI/2; }
-      else wall.position.set(x,0,z-length/2+i*4+2);
+      if(orientation==='x') { wall.position.set(x-length/2+i*4+2,0,z); }
+      else { wall.position.set(x,0,z-length/2+i*4+2); wall.rotation.y=Math.PI/2; }
       g.add(wall);
     }
   }
@@ -98,9 +98,9 @@ function addCorridor(g:THREE.Group,a:Room,b:Room,width:number) {
   const sideMat=new THREE.MeshStandardMaterial({color:'#aeb9b5',roughness:0.9});
   const sideOffset=width/2+0.25;
   for(const side of [-1,1]) {
-    const wall=new THREE.Mesh(new THREE.BoxGeometry(0.5,4,length),sideMat);
-    wall.position.set(midX+side*sideOffset,2,midZ);
-    if(Math.abs(dx)<0.01) wall.rotation.y=Math.PI/2;
+    const wall=new THREE.Mesh(new THREE.BoxGeometry(Math.abs(dx)>0?length:0.5,4,Math.abs(dz)>0?length:0.5),sideMat);
+    if(Math.abs(dx)>0) wall.position.set(midX,2,midZ+side*sideOffset);
+    else wall.position.set(midX+side*sideOffset,2,midZ);
     wall.castShadow=true; wall.receiveShadow=true; g.add(wall);
   }
 }
@@ -108,7 +108,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   const seed=options.seed??Math.floor(Math.random()*0x7fffffff);
   const rand=seededRandom(seed);
   const gridSize=Math.max(2,Math.min(4,Math.floor(options.gridSize??3)));
-  const roomSize=Math.max(16,Math.min(24,Math.round((options.roomSize??16)/4)*4));
+  const roomSize=Math.max(16,Math.min(24,Math.round((options.roomSize??20)/4)*4));
   const spacing=Math.max(roomSize+10,options.spacing??28);
   const rooms:Room[]=[];
   const kinds:RoomKind[]=['grove','shrine','storehouse','ruin','sanctum'];
