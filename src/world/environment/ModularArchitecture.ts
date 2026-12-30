@@ -42,16 +42,16 @@ function block(group: THREE.Group, material: THREE.Material, x:number, y:number,
   group.add(mesh(new THREE.BoxGeometry(w,h,d), material, x,y,z));
 }
 
-/** 4 x 4 m floor slab with readable inset border and optional central pattern. */
+/** 4 x 4 m flush floor module. Plain tiles use one mesh to keep generated levels mobile-friendly. */
 export function createFloorTile(variant: 'plain'|'inset'|'cross' = 'plain', mats=createStoneKitMaterials()) {
   const g = new THREE.Group();
   g.name = `floor-tile-${variant}`;
   block(g,mats.floor,0,0.125,0,4,0.25,4);
-  block(g,mats.trim,0,0.252,-1.91,3.82,0.035,0.12);
-  block(g,mats.trim,0,0.252,1.91,3.82,0.035,0.12);
-  block(g,mats.trim,-1.91,0.252,0,0.12,0.035,3.82);
-  block(g,mats.trim,1.91,0.252,0,0.12,0.035,3.82);
   if (variant !== 'plain') {
+    block(g,mats.trim,0,0.252,-1.91,3.82,0.035,0.12);
+    block(g,mats.trim,0,0.252,1.91,3.82,0.035,0.12);
+    block(g,mats.trim,-1.91,0.252,0,0.12,0.035,3.82);
+    block(g,mats.trim,1.91,0.252,0,0.12,0.035,3.82);
     block(g,mats.floorInset,0,0.258,0,2.35,0.025,2.35);
     if (variant === 'cross') {
       block(g,mats.accent,0,0.278,0,0.16,0.035,2.0);
