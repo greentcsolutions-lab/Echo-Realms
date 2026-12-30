@@ -18,7 +18,7 @@ export class GameScene {
   private readonly host: HTMLElement;
   private worldGroup: THREE.Group | null = null;
   private collisionWorld: CollisionWorld | null = null;
-  private realmIndex = 0;
+  private realmIndex = 1;
   private readonly realmSeeds = [1101, 2202] as const;
   private realmAssetPlacements: Array<{ key: StylizedAssetKey; x: number; z: number; height: number; rotation: number }> = [];
   private readonly activeRealmAssets = new Map<number, THREE.Group>();
@@ -72,7 +72,7 @@ export class GameScene {
     fill.position.set(14, 12, -18);
     this.scene.add(fill);
 
-    this.buildRealm(0);
+    this.buildRealm(1);
   }
 
   private buildRealm(index: number) {
