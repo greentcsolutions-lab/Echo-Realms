@@ -47,7 +47,12 @@ export class CharacterStats {
   private unspentAttributePoints = 0;
   private attributes: Record<AttributeName, number> = { ...STARTING_ATTRIBUTES };
   private itemBonuses: ItemStatBonuses = { ...EMPTY_ITEM_BONUSES };
-  private currentHealth = this.calculateMaxHealth();
+  private currentHealth = 0;
+
+  constructor(attributes: Partial<Record<AttributeName, number>> = {}) {
+    this.attributes = { ...STARTING_ATTRIBUTES, ...attributes };
+    this.currentHealth = this.calculateMaxHealth();
+  }
 
   /** XP required to advance from the supplied level; level 100 is the cap. */
   static experienceRequired(level: number) {
