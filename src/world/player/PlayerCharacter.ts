@@ -173,11 +173,6 @@ export class PlayerCharacter {
       const name = normalized(bone.name);
       return name.endsWith('handr') || name.endsWith('righthand') || name.includes('handright');
     });
-    const leftHand = bones.find(bone => {
-      const name = normalized(bone.name);
-      return name.endsWith('handl') || name.endsWith('lefthand') || name.includes('handleft');
-    });
-
     // Align equipment to the Knight's model axes rather than inheriting the
     // hand bones' splayed bind-pose rotations. The items remain parented to the
     // hands, so their positions still follow the animation.
@@ -202,26 +197,6 @@ export class PlayerCharacter {
       rightHand.add(sword);
     } else {
       console.warn('[Echo Realms] Could not find the Knight right-hand bone for sword attachment.', bones.map(bone => bone.name));
-    }
-    if (leftHand) {
-      const shield = this.createShield();
-      shield.name = 'Knight_Shield';
-      shield.scale.setScalar(2);
-      // Face the shield forward and move it out from the palm so it sits over
-      // the hand instead of intersecting the Knight's fingers.
-      // The shield mesh's local up axis is +Y. Rotate its outline around
-      // the forward axis so the pointed bottom hangs vertically downward.
-      // Keep the shield's outline upright (local +Y stays vertical), with
-      // its back against the back of the left hand. The Knight's left/outside
-      // is -X in this model's facing convention, so the shield face normal
-      // must point -X rather than +X (the previous sign turned it into the
-      // torso). Center the grip area directly over the hand.
-      const shieldBackOnHand = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
-      alignToModel(shield, leftHand, shieldBackOnHand);
-      shield.position.set(0, 0, 0.035);
-      leftHand.add(shield);
-    } else {
-      console.warn('[Echo Realms] Could not find the Knight left-hand bone for shield attachment.', bones.map(bone => bone.name));
     }
   }
 
@@ -259,38 +234,6 @@ export class PlayerCharacter {
     return sword;
   }
 
-  private createShield() {
-    const shield = new THREE.Group();
-    const shape = new THREE.Shape();
-    shape.moveTo(-0.2, 0.25);
-    shape.lineTo(0.2, 0.25);
-    shape.lineTo(0.19, -0.08);
-    shape.quadraticCurveTo(0.16, -0.25, 0, -0.34);
-    shape.quadraticCurveTo(-0.16, -0.25, -0.19, -0.08);
-    shape.closePath();
-    const bodyGeometry = new THREE.ExtrudeGeometry(shape, { depth: 0.055, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: 0.012, bevelThickness: 0.012 });
-    const body = new THREE.Mesh(bodyGeometry, new THREE.MeshStandardMaterial({ color: '#315b78', roughness: 0.62, metalness: 0.18 }));
-    body.castShadow = true;
-    body.receiveShadow = true;
-    shield.add(body);
-    const rimShape = new THREE.Shape();
-    rimShape.moveTo(-0.205, 0.255);
-    rimShape.lineTo(0.205, 0.255);
-    rimShape.lineTo(0.195, -0.08);
-    rimShape.quadraticCurveTo(0.16, -0.27, 0, -0.36);
-    rimShape.quadraticCurveTo(-0.16, -0.27, -0.195, -0.08);
-    rimShape.closePath();
-    const rim = new THREE.Mesh(new THREE.ExtrudeGeometry(rimShape, { depth: 0.025, bevelEnabled: false, steps: 1 }), new THREE.MeshStandardMaterial({ color: '#c39a4a', metalness: 0.62, roughness: 0.4 }));
-    rim.position.z = -0.012;
-    rim.castShadow = true;
-    shield.add(rim);
-    const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.035, 8), new THREE.MeshStandardMaterial({ color: '#d5dce0', metalness: 0.72, roughness: 0.3 }));
-    boss.rotation.x = Math.PI / 2;
-    boss.position.set(0, 0.015, 0.075);
-    boss.castShadow = true;
-    shield.add(boss);
-    return shield;
-  }
 
   update(deltaSeconds: number) {
     if (this.loaded && deltaSeconds > 0) this.mixer?.update(deltaSeconds);
