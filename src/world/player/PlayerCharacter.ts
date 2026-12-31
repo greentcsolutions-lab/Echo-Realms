@@ -21,6 +21,10 @@ export class PlayerCharacter {
   private attackLocked = false;
   private moving = false;
   private running = true;
+  private attackImpactTriggered = false;
+  private attackImpactHandler: (() => void) | null = null;
+  private swipeEffect: THREE.Mesh | null = null;
+  private swipeRemaining = 0;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -32,6 +36,14 @@ export class PlayerCharacter {
     // Generated floor tiles are 0.25 units thick, so their walkable top is y=0.25.
     this.root.position.set(x, 0.25, z);
     this.scene.add(this.root);
+    const swipeGeometry = new THREE.TorusGeometry(0.82, 0.055, 5, 28, Math.PI * 0.92);
+    const swipeMaterial = new THREE.MeshBasicMaterial({ color: '#e6f4ff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    this.swipeEffect = new THREE.Mesh(swipeGeometry, swipeMaterial);
+    this.swipeEffect.name = 'Sword_Swipe_Trail';
+    this.swipeEffect.position.set(0, 1.22, 0.82);
+    this.swipeEffect.rotation.z = -Math.PI * 0.42;
+    this.swipeEffect.visible = false;
+    this.root.add(this.swipeEffect);
     // A soft contact shadow keeps the Knight grounded even when the directional
     // shadow map misses a small character or loses precision at this zoom.
     const shadowCanvas=document.createElement('canvas');
@@ -141,11 +153,16 @@ export class PlayerCharacter {
     if (changed && !this.attackLocked) this.playLocomotion();
   }
 
+  setAttackImpactHandler(handler: (() => void) | null) {
+    this.attackImpactHandler = handler;
+  }
+
   /** Play the one-handed sword attack once; movement resumes when the clip finishes. */
   attack() {
     if (!this.loaded || !this.attackAction || this.attackLocked) return false;
     this.moving = false;
     this.attackLocked = true;
+    this.attackImpactTriggered = false;
     this.attackAction.reset();
     this.attackAction.setEffectiveTimeScale(this.stats.getSnapshot().attackSpeedMultiplier);
     this.attackAction.setLoop(THREE.LoopOnce, 1);
@@ -239,7 +256,28 @@ export class PlayerCharacter {
 
 
   update(deltaSeconds: number) {
-    if (this.loaded && deltaSeconds > 0) this.mixer?.update(deltaSeconds);
+    if (this.loaded && deltaSeconds > 0) {
+      this.mixer?.update(deltaSeconds);
+      if (this.attackLocked && !this.attackImpactTriggered && this.attackAction &&
+          this.attackAction.time >= this.attackAction.getClip().duration * 0.42) {
+        this.attackImpactTriggered = true;
+        this.swipeRemaining = 0.24;
+        if (this.swipeEffect) {
+          this.swipeEffect.visible = true;
+          (this.swipeEffect.material as THREE.MeshBasicMaterial).opacity = 0.95;
+        }
+        this.attackImpactHandler?.();
+      }
+      if (this.swipeRemaining > 0) {
+        this.swipeRemaining = Math.max(0, this.swipeRemaining - deltaSeconds);
+        if (this.swipeEffect) {
+          const material = this.swipeEffect.material as THREE.MeshBasicMaterial;
+          material.opacity = 0.95 * (this.swipeRemaining / 0.24);
+          this.swipeEffect.rotation.z += deltaSeconds * 1.8;
+          if (this.swipeRemaining === 0) this.swipeEffect.visible = false;
+        }
+      }
+    }
   }
 
   get position() {
@@ -253,6 +291,10 @@ export class PlayerCharacter {
 
   setFacing(radians: number) {
     this.root.rotation.y = radians;
+  }
+
+  getFacing() {
+    return this.root.rotation.y;
   }
 
   private disposeObject(object: THREE.Object3D) {
@@ -275,6 +317,8 @@ export class PlayerCharacter {
     this.attackAction = null;
     this.activeAction = null;
     this.attackLocked = false;
+    this.attackImpactHandler = null;
+    this.swipeEffect = null;
     this.disposeObject(this.root);
     this.root.removeFromParent();
   }
