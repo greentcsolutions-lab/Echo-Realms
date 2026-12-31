@@ -1,1 +1,268 @@
-PLACEHOLDER_WILL_FAIL
+import {useEffect,useRef,useState} from 'react';
+import {GameScene, DEFAULT_GRAPHICS_SETTINGS, type GraphicsSettings} from '../world/GameScene';
+import type { AttributeName, CharacterStatsSnapshot } from '../world/combat/CharacterStats';
+
+type RealmId = 'shattered-reach' | 'hollow-march';
+type GameMode = 'developer' | 'playing';
+const DEVELOPER_MODE_ENABLED = true;
+type DebugStats = { fps:number; renderedTiles:number; renderedFloors:number; terrainPlanes:number; visibleDecorations:number; totalDecorations:number; drawCalls:number; triangles:number };
+
+function VirtualJoystick({onMove}:{onMove:(x:number,y:number)=>void}) {
+  const baseRef=useRef<HTMLDivElement>(null);
+  const pointerRef=useRef<number|null>(null);
+  const [offset,setOffset]=useState({x:0,y:0});
+  const update=(event:React.PointerEvent<HTMLDivElement>)=>{
+    const base=baseRef.current;
+    if(!base)return;
+    const rect=base.getBoundingClientRect();
+    const radius=rect.width*0.34;
+    const dx=event.clientX-(rect.left+rect.width/2);
+    const dy=event.clientY-(rect.top+rect.height/2);
+    const length=Math.hypot(dx,dy);
+    const scale=length>radius?radius/length:1;
+    const x=dx*scale;
+    const y=dy*scale;
+    setOffset({x,y});
+    onMove(x/radius,-y/radius);
+  };
+  const end=(event:React.PointerEvent<HTMLDivElement>)=>{
+    if(pointerRef.current!==event.pointerId)return;
+    pointerRef.current=null;
+    setOffset({x:0,y:0});
+    onMove(0,0);
+  };
+  return <div className="mobile-joystick" aria-label="Movement joystick">
+    <div
+      ref={baseRef}
+      className="joystick-base"
+      onPointerDown={event=>{pointerRef.current=event.pointerId;event.currentTarget.setPointerCapture(event.pointerId);update(event)}}
+      onPointerMove={event=>{if(pointerRef.current===event.pointerId)update(event)}}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={()=>{pointerRef.current=null;setOffset({x:0,y:0});onMove(0,0)}}
+    >
+      <div className="joystick-ring"/>
+      <div className="joystick-knob" style={{transform:`translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px))`}}/>
+    </div>
+    <span className="joystick-caption">MOVE</span>
+  </div>;
+}
+
+function MobileZoomControls({onZoomIn,onZoomOut,onReset}:{onZoomIn:()=>void;onZoomOut:()=>void;onReset:()=>void}) {
+  return <div className="mobile-zoom-controls" aria-label="Camera zoom controls">
+    <button className="zoom-button zoom-in" type="button" aria-label="Zoom in" onClick={onZoomIn}>+</button>
+    <button className="zoom-button zoom-reset" type="button" aria-label="Reset zoom" onClick={onReset}>1:1</button>
+    <button className="zoom-button zoom-out" type="button" aria-label="Zoom out" onClick={onZoomOut}>−</button>
+    <span className="zoom-caption">ZOOM</span>
+  </div>;
+}
+
+const realms:{id:RealmId;name:string;subtitle:string;description:string;character:string}[]=[
+  {id:'shattered-reach',name:'The Shattered Reach',subtitle:'THE BROKEN FRONTIER',description:'A weathered expanse of stone, dust, and forgotten paths. The old world has fractured, but its echoes remain.',character:'SHATTERED REACH'},
+  {id:'hollow-march',name:'The Hollow March',subtitle:'THE OVERGROWN WILDS',description:'Dark grasslands and quiet woodland reclaim the remnants of a world left untended.',character:'HOLLOW MARCH'}
+];
+
+export default function App(){
+  const hostRef=useRef<HTMLDivElement>(null);
+  const sceneRef=useRef<GameScene|null>(null);
+  const [activeRealm,setActiveRealm]=useState<RealmId|null>(null);
+  const [selectedRealm,setSelectedRealm]=useState<RealmId>('hollow-march');
+  const [ready,setReady]=useState(false);
+  const [gameMode,setGameMode]=useState<GameMode>('developer');
+  const [assetStatus,setAssetStatus]=useState('Preparing environment…');
+  const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,terrainPlanes:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
+  const [graphicsOpen,setGraphicsOpen]=useState(false);
+  const [characterOpen,setCharacterOpen]=useState(false);
+  const [characterStats,setCharacterStats]=useState<CharacterStatsSnapshot|null>(null);
+  const [graphicsSettings,setGraphicsSettings]=useState<GraphicsSettings>(()=>{
+    try {
+      const saved=window.localStorage.getItem('echo-realms-graphics');
+      return saved ? {...DEFAULT_GRAPHICS_SETTINGS,...JSON.parse(saved)} : {...DEFAULT_GRAPHICS_SETTINGS};
+    } catch { return {...DEFAULT_GRAPHICS_SETTINGS}; }
+  });
+  const realm=realms.find(item=>item.id===activeRealm);
+
+  useEffect(()=>{
+    if(!activeRealm)return;
+    const host=hostRef.current;
+    if(!host)return;
+    const scene=new GameScene(host,setAssetStatus,activeRealm==='shattered-reach'?0:1,graphicsSettings);
+    sceneRef.current=scene;
+    scene.setDeveloperMode(gameMode==='developer');
+    setReady(true);
+    const statsTimer=window.setInterval(()=>{setDebugStats(scene.getDebugStats());setCharacterStats(scene.getPlayerStats());},250);
+    setCharacterStats(scene.getPlayerStats());
+    return()=>{
+      window.clearInterval(statsTimer);
+      sceneRef.current=null;
+      scene.dispose();
+      setReady(false);
+      setCharacterStats(null);
+    };
+  },[activeRealm]);
+
+
+  useEffect(()=>{
+    if(!DEVELOPER_MODE_ENABLED) { setGameMode('playing'); sceneRef.current?.setDeveloperMode(false); return; }
+    const onKeyDown=(event:KeyboardEvent)=>{
+      if(event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target=event.target as HTMLElement|null;
+      if(target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return;
+      if(event.code==='KeyC') { event.preventDefault(); setCharacterOpen(open=>!open); setGraphicsOpen(false); return; }
+      if(event.code!=='Backquote') return;
+      event.preventDefault();
+      setGameMode(current=>{ const next=current==='developer'?'playing':'developer'; sceneRef.current?.setDeveloperMode(next==='developer'); return next; });
+    };
+    window.addEventListener('keydown',onKeyDown);
+    return ()=>window.removeEventListener('keydown',onKeyDown);
+  },[]);
+
+  useEffect(()=>{
+    try { window.localStorage.setItem('echo-realms-graphics',JSON.stringify(graphicsSettings)); } catch { /* Storage may be unavailable in private browsing. */ }
+    sceneRef.current?.applyGraphicsSettings(graphicsSettings);
+  },[graphicsSettings]);
+
+  const updateGraphics=<K extends keyof GraphicsSettings>(key:K,value:GraphicsSettings[K])=>{
+    setGraphicsSettings(current=>({...current,[key]:value}));
+  };
+
+  if(!activeRealm){
+    return <main className="shell realm-select-shell">
+      <header className="topbar">
+        <div className="brand"><span className="sigil">E</span><div><strong>ECHO REALMS</strong><small>REALM ACCESS TERMINAL</small></div></div>
+        <div className="top-actions"><span className="build-tag">FOUNDATION BUILD</span></div>
+      </header>
+      <section className="realm-select-screen">
+        <div className="realm-select-heading">
+          <span className="eyebrow">THE PATHS ARE OPEN</span>
+          <h1>Choose Your Realm</h1>
+          <p>Each passage leads to a newly formed instance. No two journeys are quite the same.</p>
+        </div>
+        <div className="realm-choice-grid">
+          {realms.map(item=><button
+            type="button"
+            key={item.id}
+            className={`realm-choice ${selectedRealm===item.id?'selected':''} realm-choice-${item.id}`}
+            onClick={()=>setSelectedRealm(item.id)}
+            aria-pressed={selectedRealm===item.id}
+          >
+            <span className="realm-choice-glow"/>
+            <span className="realm-choice-content">
+              <span className="realm-choice-kicker">{item.subtitle}</span>
+              <span className="realm-choice-name">{item.name}</span>
+              <span className="realm-choice-description">{item.description}</span>
+              <span className="realm-choice-select">{selectedRealm===item.id?'SELECTED':'SELECT REALM'} <span>↗</span></span>
+            </span>
+          </button>)}
+        </div>
+        <button className="enter-realm-button" type="button" onClick={()=>setActiveRealm(selectedRealm)}>
+          ENTER REALM <span>↗</span>
+        </button>
+        <p className="instance-note">A fresh procedural instance is generated every time you enter.</p>
+      </section>
+      <footer className="bottombar">
+        <div className="footer-mark"><span className="status-dot"/> CLIENT RUNTIME READY</div>
+        <div className="footer-center">THE REALMS ARE NOT YET MAPPED</div>
+        <span className="build-tag">INSTANCE GATE · ONLINE</span>
+      </footer>
+    </main>;
+  }
+
+  return <main className="shell">
+    <header className="topbar">
+      <div className="brand"><span className="sigil">E</span><div><strong>ECHO REALMS</strong><small>PROCEDURAL INSTANCE</small></div></div>
+      <div className="realm-label"><span className="status-dot"/> {realm?.name}</div>
+      <div className="top-actions"><button className="character-toggle" type="button" onClick={()=>{setCharacterOpen(open=>!open);setGraphicsOpen(false);}} aria-expanded={characterOpen}>CHARACTER <span>[C]</span></button><button className="graphics-toggle" type="button" onClick={()=>{setGraphicsOpen(open=>!open);setCharacterOpen(false);}} aria-expanded={graphicsOpen}>GRAPHICS <span>⚙</span></button><span className="build-tag">FOUNDATION BUILD</span></div>
+    </header>
+    <section className="viewport-wrap">
+      <div className="scene-host" ref={hostRef}/>
+      <div className={"mode-indicator "+gameMode} role="status"><span className="mode-indicator-dot"/>{gameMode==="developer"?"DEVELOPER MODE":"PLAYING MODE"}{DEVELOPER_MODE_ENABLED&&<span className="mode-shortcut">` TOGGLE</span>}</div>
+      {DEVELOPER_MODE_ENABLED&&<button className="mode-toggle-mobile" type="button" onClick={()=>setGameMode(current=>{const next=current==="developer"?"playing":"developer";sceneRef.current?.setDeveloperMode(next==="developer");return next;})}>{gameMode==="developer"?"ENTER PLAYING MODE":"ENTER DEVELOPER MODE"}</button>}
+      <div className="vignette"/>
+      <div className="location-card"><span className="eyebrow">CURRENT REALM</span><h1>{realm?.name}</h1><p>A newly formed instance awaits.</p></div>
+      {gameMode==="developer"&&<div className="scene-status"><span>{ready?'WORLD ONLINE':'INITIALIZING WORLD'}</span><div className="debug-panel" aria-label="Developer rendering diagnostics">
+        <div className="debug-panel-heading">RENDER DIAGNOSTICS</div>
+        <div className="debug-metrics">
+          <div className="debug-metric debug-fps"><strong>{debugStats.fps.toFixed(0)}</strong><span>FPS</span></div>
+          <div className="debug-metric"><strong>{debugStats.renderedTiles.toLocaleString()}</strong><span>TILES VISIBLE</span></div>
+          <div className="debug-metric"><strong>{debugStats.renderedFloors.toLocaleString()}</strong><span>FLOORS VISIBLE</span></div>
+          <div className="debug-metric"><strong>{debugStats.terrainPlanes.toLocaleString()}</strong><span>TERRAIN PLANES</span></div>
+          <div className="debug-metric"><strong>{debugStats.visibleDecorations}/{debugStats.totalDecorations}</strong><span>DECORATIONS</span></div>
+          <div className="debug-metric"><strong>{debugStats.drawCalls.toLocaleString()}</strong><span>DRAW CALLS</span></div>
+          <div className="debug-metric"><strong>{debugStats.triangles.toLocaleString()}</strong><span>TRIANGLES</span></div>
+        </div>
+        <small className="asset-status">{assetStatus}</small>
+      </div></div>}
+      {gameMode==="developer"&&<div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>}
+      {gameMode==="developer"&&<><VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
+      <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/></>}
+      {gameMode==="playing"&&<>
+        <VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
+        <button className="mobile-attack-button" type="button" aria-label="Attack" onPointerDown={event=>{event.preventDefault();sceneRef.current?.requestAttack();}}>⚔</button>
+      </>}
+      {gameMode==='playing'&&<div className="combat-hud" aria-label="Combat status and equipped skills">
+        <section className="hud-health" aria-label="Player health">
+          <div className="hud-health-orb"><span>HP</span></div>
+          <div className="hud-health-info">
+            <div className="hud-health-heading"><strong>HEALTH</strong><b>{characterStats?Math.ceil(characterStats.currentHealth):'—'} <i>/</i> {characterStats?.maxHealth??'—'}</b></div>
+            <div className="hud-health-track"><i style={{width:`${characterStats?Math.max(0,Math.min(100,characterStats.currentHealth/Math.max(1,characterStats.maxHealth)*100)):100}%`}}/></div>
+          </div>
+        </section>
+        <section className="hud-experience" aria-label="Experience progress">
+          <div className="hud-xp-heading"><strong>LEVEL {characterStats?.level??1}</strong><span>{characterStats?.level===100?'MAX LEVEL':`${characterStats?.experience.toLocaleString()??0} / ${characterStats?.experienceToNextLevel.toLocaleString()??100} XP`}</span></div>
+          <div className="hud-xp-track"><i style={{width:`${Math.max(0,Math.min(100,(characterStats?.experienceProgress??0)*100))}%`}}/></div>
+        </section>
+        <section className="hud-skills" aria-label="Equipped skills">
+          <div className="hud-skill-placeholders" aria-label="Empty skill slots">
+            <div className="hud-skill-slot empty" aria-label="Empty skill slot"><span>＋</span></div>
+            <div className="hud-skill-slot empty" aria-label="Empty skill slot"><span>＋</span></div>
+            <div className="hud-skill-slot empty" aria-label="Empty skill slot"><span>＋</span></div>
+            <div className="hud-skill-slot empty" aria-label="Empty skill slot"><span>＋</span></div>
+          </div>
+          <div className="hud-basic-skill">
+            <div className="hud-skill-slot basic"><span className="hud-sword-mark">⚔</span></div>
+            <strong>BASIC ATTACK</strong>
+            <span className="hud-skill-key">[J]</span>
+          </div>
+        </section>
+      </div>}
+      {characterOpen&&<aside className="character-panel" aria-label="Character stats">
+        <div className="character-panel-header"><div><span className="eyebrow">PLAYER PROFILE</span><h2>The Knight</h2></div><button type="button" className="graphics-close" onClick={()=>setCharacterOpen(false)} aria-label="Close character menu">×</button></div>
+        {characterStats?<>
+          <div className="character-level-row"><strong>LEVEL {characterStats.level}</strong><span>{characterStats.unspentAttributePoints} ATTRIBUTE POINTS</span></div>
+          <div className="character-xp"><div><span>EXPERIENCE</span><strong>{characterStats.level>=100?'MAX LEVEL':`${characterStats.experience.toLocaleString()} / ${characterStats.experienceToNextLevel.toLocaleString()} XP`}</strong></div><div className="character-xp-track"><i style={{width:`${Math.max(0,Math.min(100,characterStats.experienceProgress*100))}%`}}/></div></div>
+          <div className="character-health"><div><span>MAX HEALTH</span><strong>{Math.round(characterStats.currentHealth)} / {characterStats.maxHealth}</strong></div><div className="character-health-track"><i style={{width:`${Math.max(0,Math.min(100,characterStats.currentHealth/Math.max(1,characterStats.maxHealth)*100))}%`}}/></div></div>
+          <section className="character-stat-section"><h3>ATTRIBUTES</h3>
+            {([{key:'power',label:'Power',description:'Physical damage'},{key:'toughness',label:'Toughness',description:'Max HP and defense'},{key:'agility',label:'Agility',description:'Attack speed and evasion'}] as {key:AttributeName;label:string;description:string}[]).map(item=><div className="character-attribute" key={item.key}><div><strong>{item.label}</strong><small>{item.description}</small></div><b>{characterStats.attributes[item.key]}</b><button type="button" disabled={characterStats.unspentAttributePoints<=0} aria-label={`Increase ${item.label}`} onClick={()=>{sceneRef.current?.allocatePlayerAttribute(item.key);setCharacterStats(sceneRef.current?.getPlayerStats()??null);}}>+</button></div>)}
+          </section>
+          <section className="character-stat-section"><h3>COMBAT</h3><div className="character-detail-grid">
+            <div><span>PHYSICAL DAMAGE</span><strong>+{Math.round((characterStats.physicalDamageMultiplier-1)*100)}%</strong></div>
+            <div><span>ATTACK SPEED</span><strong>{characterStats.attackSpeedMultiplier.toFixed(2)}×</strong></div>
+            <div><span>ARMOR</span><strong>{characterStats.armor}</strong></div>
+            <div><span>DAMAGE REDUCTION</span><strong>{(characterStats.armor/(characterStats.armor+100)*100).toFixed(1)}%</strong></div>
+            <div><span>EVADE CHANCE</span><strong>{(characterStats.evadeChance*100).toFixed(1)}%</strong></div>
+          </div></section>
+          <section className="character-stat-section"><h3>SURVIVAL <small>ITEM BONUSES ONLY</small></h3><div className="character-detail-grid">
+            <div><span>HP REGEN</span><strong>{characterStats.hpRegen.toFixed(1)} / SEC</strong></div>
+            <div><span>COOLDOWN REDUCTION</span><strong>{(characterStats.cooldownReduction*100).toFixed(0)}%</strong></div>
+            <div><span>MOVE SPEED</span><strong>{characterStats.moveSpeedMultiplier.toFixed(2)}×</strong></div>
+          </div></section>
+        </>:<p className="character-loading">Loading character statistics…</p>}
+        <p className="character-menu-hint">Press C to close · Attribute points are earned through leveling.</p>
+      </aside>}
+      {graphicsOpen&&<aside className="graphics-panel" aria-label="Graphics options">
+        <div className="graphics-panel-header"><div><span className="eyebrow">PLAYER SETTINGS</span><h2>Graphics Options</h2></div><button type="button" className="graphics-close" onClick={()=>setGraphicsOpen(false)} aria-label="Close graphics options">×</button></div>
+        <div className="graphics-options">
+          <label className="graphics-option"><span><strong>Render Scale</strong><small>Lower values improve performance.</small></span><output>{graphicsSettings.pixelRatio.toFixed(2)}×</output><input type="range" min="0.5" max="2" step="0.25" value={graphicsSettings.pixelRatio} onChange={event=>updateGraphics('pixelRatio',Number(event.target.value))}/></label>
+          <label className="graphics-option graphics-check"><span><strong>Antialiasing</strong><small>Smoother edges; may cost performance.</small></span><input type="checkbox" checked={graphicsSettings.antialias} onChange={event=>updateGraphics('antialias',event.target.checked)}/></label>
+          <label className="graphics-option graphics-check"><span><strong>Dynamic Shadows</strong><small>Disable to reduce GPU workload.</small></span><input type="checkbox" checked={graphicsSettings.shadows} onChange={event=>updateGraphics('shadows',event.target.checked)}/></label>
+        </div>
+      </aside>}
+    </section>
+    <footer className="bottombar">
+      <div className="footer-mark"><span className="status-dot"/> {ready?'WORLD ONLINE':'LOADING'}</div>
+      <div className="footer-center">INSTANCE GENERATED · EXPLORE THE REALM</div>
+      <button className="realm-button" onClick={()=>setActiveRealm(null)}>RETURN TO GATE <span>↗</span></button>
+    </footer>
+  </main>;
+}
