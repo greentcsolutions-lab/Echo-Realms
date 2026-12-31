@@ -148,3 +148,55 @@
   .character-panel-header h2{font-size:22px}
   .character-attribute{padding:7px 0}
 }
+
+
+/* Always-on ARPG combat HUD, shown while actively playing. */
+.combat-hud{position:absolute;z-index:4;left:0;right:0;bottom:18px;display:grid;grid-template-columns:minmax(220px,1fr) minmax(210px,340px) minmax(300px,1fr);align-items:end;gap:22px;padding:0 28px;pointer-events:none;text-shadow:0 2px 8px #000}
+.hud-health{display:flex;align-items:center;gap:13px;justify-self:start;width:min(100%,330px);min-width:0;padding:10px 14px 10px 10px;border:1px solid #9d6257aa;background:linear-gradient(100deg,#190f12ed,#101820e8 80%);box-shadow:0 8px 28px #0009,inset 0 1px #ffffff12}
+.hud-health-orb{flex:0 0 54px;width:54px;height:54px;display:grid;place-items:center;border:2px solid #c48a70;border-radius:50%;background:radial-gradient(circle at 35% 28%,#e36d55 0%,#9f292b 48%,#45151d 78%,#1c1118 100%);box-shadow:0 0 16px #b43c3266,inset 0 0 12px #1a080b;color:#ffe3d2;font:600 10px 'DM Mono',monospace}
+.hud-health-info{flex:1;min-width:0}
+.hud-health-heading,.hud-xp-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.hud-health-heading strong,.hud-xp-heading strong{color:#e7c8a4;font:600 10px 'DM Mono',monospace;letter-spacing:1.2px}
+.hud-health-heading b{color:#f1e9df;font:600 11px 'DM Mono',monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hud-health-heading b i{color:#8d9692;font-style:normal}
+.hud-health-track,.hud-xp-track{height:9px;overflow:hidden;border:1px solid #68534c;background:#211d20;box-shadow:inset 0 1px 4px #000}
+.hud-health-track i,.hud-xp-track i{display:block;height:100%;background:linear-gradient(90deg,#7e2027,#cf5140 70%,#e28b63);transition:width .2s}
+.hud-experience{width:100%;align-self:end;padding:9px 12px 10px;border:1px solid #7e704f;background:linear-gradient(180deg,#101a20ed,#0b1219ed);box-shadow:0 8px 28px #0009}
+.hud-xp-heading strong{color:#d8c092}
+.hud-xp-heading span{color:#c6c6b6;font:9px 'DM Mono',monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hud-xp-track{height:6px;border-color:#62583f;background:#25251e}
+.hud-xp-track i{background:linear-gradient(90deg,#81703a,#c8a957 70%,#e6d18b)}
+.hud-skills{display:flex;align-items:flex-end;justify-self:end;gap:13px}
+.hud-skill-placeholders{display:flex;align-items:flex-end;gap:7px;padding-bottom:28px}
+.hud-skill-slot{width:48px;height:48px;display:grid;place-items:center;border:1px solid #9c876c;background:linear-gradient(145deg,#27343a,#10171d 70%);box-shadow:0 5px 16px #000a,inset 0 1px #ffffff1a}
+.hud-skill-slot.empty{border-color:#68717488;background:linear-gradient(145deg,#1d282dcc,#0b1117e8);color:#9ba6a0}
+.hud-skill-slot.empty span{font:20px Manrope,sans-serif;opacity:.5}
+.hud-basic-skill{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:104px}
+.hud-skill-slot.basic{width:72px;height:72px;border:2px solid #d0a66f;background:radial-gradient(circle at 35% 25%,#65513a,#24201b 68%,#0d1217);box-shadow:0 0 0 2px #211b15,0 0 20px #d2a36f44,inset 0 1px #ffffff30}
+.hud-sword-mark{color:#f0d6a9;font-size:31px;text-shadow:0 0 12px #d7ad70}
+.hud-basic-skill>strong{color:#f0dfc6;font:600 10px 'DM Mono',monospace;letter-spacing:1px;white-space:nowrap}
+.hud-skill-key{min-width:30px;padding:3px 7px;border:1px solid #9b8668;background:#10171ddd;color:#e9d4b5;font:600 10px 'DM Mono',monospace;text-align:center}
+@media(max-width:900px){
+  .combat-hud{grid-template-columns:minmax(175px,1fr) minmax(150px,.9fr) minmax(250px,1.2fr);gap:10px;padding:0 14px;bottom:12px}
+  .hud-health{gap:8px;padding:8px}.hud-health-orb{flex-basis:44px;width:44px;height:44px}
+  .hud-skill-slot{width:40px;height:40px}.hud-skill-slot.basic{width:62px;height:62px}.hud-skill-placeholders{gap:5px}
+}
+@media(max-width:650px){
+  .combat-hud{grid-template-columns:1fr 1fr;grid-template-areas:"health skills" "xp xp";align-items:end;gap:8px 10px;padding:0 10px;bottom:max(10px,env(safe-area-inset-bottom))}
+  .hud-health{grid-area:health;width:100%;gap:7px;padding:7px}
+  .hud-health-orb{flex-basis:38px;width:38px;height:38px;font-size:8px}
+  .hud-health-heading strong{font-size:8px}.hud-health-heading b{font-size:9px}.hud-health-track{height:7px}
+  .hud-skills{grid-area:skills;gap:6px;justify-self:end}
+  .hud-skill-placeholders{gap:4px;padding-bottom:22px}
+  .hud-skill-slot{width:32px;height:32px}.hud-skill-slot.empty span{font-size:15px}
+  .hud-basic-skill{min-width:70px;gap:3px}.hud-skill-slot.basic{width:48px;height:48px}
+  .hud-sword-mark{font-size:22px}.hud-basic-skill>strong{font-size:7px;letter-spacing:.4px}.hud-skill-key{font-size:8px;padding:2px 5px}
+  .hud-experience{grid-area:xp;padding:6px 9px 7px}
+  .hud-xp-heading{margin-bottom:5px}.hud-xp-heading strong{font-size:8px}.hud-xp-heading span{font-size:8px}
+}
+@media(max-width:380px){
+  .combat-hud{padding:0 7px;gap:7px}
+  .hud-skill-placeholders{gap:3px}.hud-skill-slot{width:27px;height:29px}
+  .hud-skill-slot.basic{width:43px;height:43px}.hud-basic-skill{min-width:63px}
+  .hud-basic-skill>strong{font-size:6px}
+}
