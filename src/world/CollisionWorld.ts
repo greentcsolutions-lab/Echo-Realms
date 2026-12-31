@@ -1,3 +1,5 @@
+import type { LevelCollisionData } from './level/LevelDefinition';
+
 export type CollisionRect = { x: number; z: number; halfWidth: number; halfDepth: number; tag?: string };
 
 /** 2D X/Z collision map. Visual meshes are deliberately independent from collision data. */
@@ -67,5 +69,21 @@ export class CollisionWorld {
       }
     }
     return { x, z };
+  }
+
+  /** Export runtime collision rectangles to the serializable level-definition format. */
+  toLevelCollisionData(): LevelCollisionData {
+    const serialize = (rectangles: CollisionRect[], prefix: string) => rectangles.map((rect, index) => ({
+      id: `${prefix}-${index}`,
+      x: rect.x,
+      z: rect.z,
+      width: rect.halfWidth * 2,
+      depth: rect.halfDepth * 2,
+      ...(rect.tag ? { tag: rect.tag } : {})
+    }));
+    return {
+      walkable: serialize(this.walkable, 'walkable'),
+      solids: serialize(this.solids, 'solid')
+    };
   }
 }
