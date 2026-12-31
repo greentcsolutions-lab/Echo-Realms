@@ -68,7 +68,7 @@ export function generateTileMap(seed: number, options: {
   const cellSize = options.cellSize ?? 4;
   const pathWidth = options.pathWidth ?? 12;
   const corridorRadius = Math.max(1, Math.floor((pathWidth / cellSize) / 2));
-  const branchCount = Math.max(0, Math.min(16, Math.floor(options.branchCount ?? 12)));
+  const branchCount = Math.max(3, Math.min(16, Math.floor(options.branchCount ?? 12)));
   const segmentLength = options.segmentLength ?? 26;
   const mainSteps = Math.max(48, Math.round((8 + random() * 2) * segmentLength / cellSize));
   const startZ = Math.floor(random() * 11) - 5;
@@ -93,8 +93,12 @@ export function generateTileMap(seed: number, options: {
   const branchPaths: GridCell[][] = [];
   const roomCells = new Map<string, GridCell>();
   const interior = mainPath.slice(6, Math.max(7, mainPath.length - 18));
+  // Use distinct attachment points so the guaranteed bonus-room branches
+  // don't all originate from the same stretch of the main route.
+  const availableStarts = [...interior];
   for (let branchIndex = 0; branchIndex < branchCount; branchIndex++) {
-    const startCell = choose(interior, random);
+    const startIndex = Math.floor(random() * availableStarts.length);
+    const [startCell] = availableStarts.splice(startIndex, 1);
     const mainStartIndex = mainPath.findIndex(cell => cell.x === startCell.x && cell.z === startCell.z);
     const remaining = mainPath.length - mainStartIndex - 10;
     if (remaining < 6) continue;
@@ -102,8 +106,9 @@ export function generateTileMap(seed: number, options: {
     // Branches have three valid outcomes: reconnect to the main route,
     // terminate as a dead end, or open into a separate room.
     const outcomeRoll = random();
-    const outcome: 'loop' | 'dead-end' | 'room' =
-      outcomeRoll < 0.42 ? 'loop' : outcomeRoll < 0.78 ? 'dead-end' : 'room';
+    const outcome: 'loop' | 'dead-end' | 'room' = branchIndex < 3
+      ? 'room'
+      : outcomeRoll < 0.42 ? 'loop' : outcomeRoll < 0.78 ? 'dead-end' : 'room';
     const direction = random() < 0.5 ? -1 : 1;
     const path: GridCell[] = [{ x: startCell.x, z: startCell.z }];
     let bx = startCell.x;
@@ -251,6 +256,14 @@ export function validateTileMap(map: TileMap): void {
     }
     // Branches may reconnect, terminate naturally, or finish in a room.
     // Only the main route is required to reach the exit.
+  }
+  const roomKeys = new Set(map.roomCells.map(cell => cellKey(cell.x, cell.z)));
+  const bonusRoomBranches = map.branchPaths.filter(branch => {
+    const end = branch[branch.length - 1];
+    return roomKeys.has(cellKey(end.x, end.z));
+  });
+  if (bonusRoomBranches.length < 3) {
+    throw new Error('Generated map must contain at least three bonus-room branches.');
   }
   const walkable = new Set(map.walkableCells.map(cell => cellKey(cell.x, cell.z)));
   const entryKey = cellKey(map.entrance.x, map.entrance.z);
