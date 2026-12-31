@@ -49,7 +49,10 @@ export class CharacterStats {
   private itemBonuses: ItemStatBonuses = { ...EMPTY_ITEM_BONUSES };
   private currentHealth = 0;
 
-  constructor(attributes: Partial<Record<AttributeName, number>> = {}) {
+  constructor(
+    attributes: Partial<Record<AttributeName, number>> = {},
+    readonly infiniteHealth = false
+  ) {
     this.attributes = { ...STARTING_ATTRIBUTES, ...attributes };
     this.currentHealth = this.calculateMaxHealth();
   }
@@ -62,7 +65,7 @@ export class CharacterStats {
   }
 
   private calculateMaxHealth() {
-    return 100 + this.attributes.toughness * 10 + this.itemBonuses.maxHealth;
+    return this.infiniteHealth ? Number.POSITIVE_INFINITY : 100 + this.attributes.toughness * 10 + this.itemBonuses.maxHealth;
   }
 
   getSnapshot(): CharacterStatsSnapshot {
