@@ -253,7 +253,7 @@ export class GameScene {
     // Keep a visible practice target close to the entrance for upcoming combat work.
     const trainingDummy=createTrainingDummy();
     this.trainingDummy = trainingDummy;
-    this.trainingDummyStats = new CharacterStats({ power: 0, toughness: 0, agility: 0 });
+    this.trainingDummyStats = new CharacterStats({ power: 0, toughness: 0, agility: 0 }, true);
     trainingDummy.userData.characterStats = this.trainingDummyStats;
     trainingDummy.userData.characterName = 'Training Dummy';
     trainingDummy.userData.infiniteHealth = true;
