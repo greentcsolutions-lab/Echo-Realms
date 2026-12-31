@@ -225,6 +225,22 @@ function createStump() {
   return g;
 }
 
+/** A simple wooden training dummy for early combat and hit-reaction testing. */
+export function createTrainingDummy(): THREE.Group {
+  const g=new THREE.Group();g.name='echo-training-dummy';
+  const wood=mat('training-dummy-wood','#805638','bark');
+  const woodLight=mat('training-dummy-wood-light','#a4774e','bark');
+  const dark=mat('training-dummy-joints','#493b30');
+  const target=mat('training-dummy-target','#a94f3e');
+  mesh(g,new THREE.CylinderGeometry(0.62,0.72,0.22,8),dark,0,0.11,0);
+  mesh(g,new THREE.CylinderGeometry(0.18,0.24,2.35,8),wood,0,1.28,0);
+  mesh(g,new THREE.BoxGeometry(1.75,0.2,0.2),woodLight,0,1.9,0);
+  mesh(g,new THREE.SphereGeometry(0.28,10,8),target,0,2.0,0.13).scale.set(1.15,1.1,0.55);
+  mesh(g,new THREE.BoxGeometry(0.72,0.72,0.12),wood,0,1.35,0.13);
+  mesh(g,new THREE.BoxGeometry(0.82,0.1,0.16),dark,0,1.35,0.22);
+  return g;
+}
+
 export function createStylizedAsset(key: StylizedAssetKey): THREE.Group {
   switch(key) {
     case 'treeOak': return createOak();
