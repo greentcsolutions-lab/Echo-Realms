@@ -359,8 +359,9 @@ export class GameScene {
           // InstancedMesh is submitted as a whole when its chunk bounds intersect
           // the frustum; count the full chunk rather than testing each instance.
           if (object instanceof THREE.InstancedMesh) {
-            if (object.geometry.boundingSphere) {
-              const sphere = object.geometry.boundingSphere.clone().applyMatrix4(object.matrixWorld);
+            if (!object.boundingSphere) object.computeBoundingSphere();
+            if (object.boundingSphere) {
+              const sphere = object.boundingSphere.clone().applyMatrix4(object.matrixWorld);
               if (frustum.intersectsSphere(sphere)) {
                 renderedTiles += object.count;
                 renderedFloors += object.count;
