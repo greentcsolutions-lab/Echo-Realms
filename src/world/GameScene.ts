@@ -177,6 +177,15 @@ export class GameScene {
   }
 
   private buildRealm(index: number) {
+    if (this.trainingDummy) {
+      this.scene.remove(this.trainingDummy);
+      this.trainingDummy.traverse(object => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach(material => material.dispose());
+      });
+    }
     this.playerCharacter?.dispose();
     this.playerCharacter = null;
     this.trainingDummyStats = null;
@@ -256,7 +265,7 @@ export class GameScene {
       this.dummyOriginalMaterials.push({ mesh: object, material: original });
       object.material = Array.isArray(original) ? original.map(material => material.clone()) : original.clone();
     });
-    this.playerCharacter.setAttackImpactHandler(() => this.resolvePlayerAttack());
+    this.playerCharacter?.setAttackImpactHandler(() => this.resolvePlayerAttack());
     trainingDummy.position.set(world.entrance.x+2.8,0,world.entrance.z);
     this.scene.add(trainingDummy);
     // Reserve the dummy's footprint in the same collision world used by player movement.
