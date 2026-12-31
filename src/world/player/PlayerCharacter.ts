@@ -178,11 +178,27 @@ export class PlayerCharacter {
       return name.endsWith('handl') || name.endsWith('lefthand') || name.includes('handleft');
     });
 
+    // Align equipment to the Knight's model axes rather than inheriting the
+    // hand bones' splayed bind-pose rotations. The items remain parented to the
+    // hands, so their positions still follow the animation.
+    model.updateMatrixWorld(true);
+    const modelWorldQuaternion = model.getWorldQuaternion(new THREE.Quaternion());
+    const modelWorldInverse = modelWorldQuaternion.clone().invert();
+    const alignToModel = (item: THREE.Object3D, hand: THREE.Bone, desiredModelRotation: THREE.Quaternion) => {
+      hand.updateWorldMatrix(true, false);
+      const handWorldQuaternion = hand.getWorldQuaternion(new THREE.Quaternion());
+      const handRelativeRotation = modelWorldInverse.clone().multiply(handWorldQuaternion);
+      item.quaternion.copy(handRelativeRotation.invert().multiply(desiredModelRotation));
+    };
+
     if (rightHand) {
       const sword = this.createSword();
       sword.name = 'Knight_Sword';
-      sword.position.set(0, 0, 0);
-      sword.rotation.x = Math.PI / 2;
+      sword.scale.setScalar(2);
+      // The sword is built along local +Y; rotate that axis to the Knight's
+      // forward (+Z) direction, compensating for the hand's bind-pose angle.
+      alignToModel(sword, rightHand, new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)));
+      sword.position.set(0, -0.035, 0.025);
       rightHand.add(sword);
     } else {
       console.warn('[Echo Realms] Could not find the Knight right-hand bone for sword attachment.', bones.map(bone => bone.name));
@@ -190,7 +206,11 @@ export class PlayerCharacter {
     if (leftHand) {
       const shield = this.createShield();
       shield.name = 'Knight_Shield';
-      shield.position.set(0, 0, 0);
+      shield.scale.setScalar(2);
+      // Face the shield forward and move it out from the palm so it sits over
+      // the hand instead of intersecting the Knight's fingers.
+      alignToModel(shield, leftHand, new THREE.Quaternion());
+      shield.position.set(0.035, 0.025, 0.12);
       leftHand.add(shield);
     } else {
       console.warn('[Echo Realms] Could not find the Knight left-hand bone for shield attachment.', bones.map(bone => bone.name));
