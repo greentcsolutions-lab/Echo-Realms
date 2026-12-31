@@ -169,6 +169,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   for(const cell of map.walkableCells){
     const floor=createFloorTile('plain',floorMaterials);
     floor.position.set(worldX(cell,cellSize),0,worldZ(cell,cellSize));
+    floor.userData.debugRenderKind='tile';
     root.add(floor);
     collision.addWalkableRect(worldX(cell,cellSize),worldZ(cell,cellSize),cellSize,cellSize,'tile-floor');
   }
@@ -328,6 +329,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
     map:groundTexture,color:biome==='hollow-march'?'#b4c49a':groundTexture?'#ffffff':'#303d42',roughness:1,metalness:0
   }));
   ground.name=biome==='shattered-reach'?'shattered-reach-ground-underlay':'hollow-march-ground-underlay';
+  ground.userData.debugRenderKind='floor';
   ground.rotation.x=-Math.PI/2;ground.position.set((minX+maxX)/2,-0.18,(minZ+maxZ)/2);
   ground.receiveShadow=true;ground.castShadow=false;root.add(ground);
 
