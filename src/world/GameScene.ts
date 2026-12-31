@@ -331,7 +331,7 @@ export class GameScene {
     const step = speed * deltaSeconds;
     player.setPosition(from.x + direction.x * step, from.z + direction.z * step);
     player.setFacing(Math.atan2(direction.x, direction.z));
-    this.updateSoftLock(player);
+    this.updateSoftLock();
   }
 
   setDeveloperMode(enabled: boolean) {
