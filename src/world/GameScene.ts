@@ -175,6 +175,7 @@ export class GameScene {
   private buildRealm(index: number) {
     this.playerCharacter?.dispose();
     this.playerCharacter = null;
+    this.trainingDummyStats = null;
     this.realmAssetPlacements = [];
     this.activeRealmAssets.clear();
     this.lastVisibleAssetCount = -1;
