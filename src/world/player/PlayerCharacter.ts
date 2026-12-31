@@ -13,8 +13,10 @@ export class PlayerCharacter {
   private loaded = false;
   private idleAction: THREE.AnimationAction | null = null;
   private walkAction: THREE.AnimationAction | null = null;
+  private runAction: THREE.AnimationAction | null = null;
   private activeAction: THREE.AnimationAction | null = null;
   private moving = false;
+  private running = true;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -65,12 +67,14 @@ export class PlayerCharacter {
 
         const idleClip = gltf.animations.find(clip => /idle/i.test(clip.name));
         const walkClip = gltf.animations.find(clip => /walk/i.test(clip.name));
+        const runClip = gltf.animations.find(clip => /run/i.test(clip.name));
         this.idleAction = idleClip ? this.mixer.clipAction(idleClip) : null;
         this.walkAction = walkClip ? this.mixer.clipAction(walkClip) : null;
-        this.activeAction = this.idleAction ?? this.walkAction;
+        this.runAction = runClip ? this.mixer.clipAction(runClip) : null;
+        this.activeAction = this.idleAction ?? this.walkAction ?? this.runAction;
         this.activeAction?.reset().fadeIn(0.18).play();
         this.loaded = true;
-        this.onStatus(`Player: Knight ready · ${idleClip ? 'idle' : 'no idle'} / ${walkClip ? 'walk' : 'no walk'} · ${gltf.animations.length} clips`);
+        this.onStatus(`Player: Knight ready · ${idleClip ? 'idle' : 'no idle'} / ${walkClip ? 'walk' : 'no walk'} / ${runClip ? 'run' : 'no run'} · ${gltf.animations.length} clips`);
       },
       undefined,
       error => {
@@ -81,11 +85,18 @@ export class PlayerCharacter {
     );
   }
 
-  /** Blend between the idle and walk loops only when the movement state changes. */
-  setMoving(moving: boolean) {
-    if (!this.loaded || this.moving === moving) return;
+  /** Blend between idle, walking, and running without restarting unchanged clips. */
+  setMoving(moving: boolean, running = true) {
+    if (!this.loaded) return;
+    const changed = this.moving !== moving || (moving && this.running !== running);
     this.moving = moving;
-    const nextAction = moving ? (this.walkAction ?? this.idleAction) : (this.idleAction ?? this.walkAction);
+    this.running = running;
+    if (!changed) return;
+    const nextAction = !moving
+      ? (this.idleAction ?? this.walkAction ?? this.runAction)
+      : running
+        ? (this.runAction ?? this.walkAction ?? this.idleAction)
+        : (this.walkAction ?? this.runAction ?? this.idleAction);
     if (!nextAction || nextAction === this.activeAction) return;
     nextAction.reset().fadeIn(0.2).play();
     this.activeAction?.fadeOut(0.2);
@@ -125,6 +136,7 @@ export class PlayerCharacter {
     this.mixer = null;
     this.idleAction = null;
     this.walkAction = null;
+    this.runAction = null;
     this.activeAction = null;
     this.disposeObject(this.root);
     this.root.removeFromParent();
