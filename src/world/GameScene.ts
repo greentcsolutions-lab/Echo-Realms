@@ -526,17 +526,13 @@ export class GameScene {
     }
   }
 
-  /** Smoothly keep the player near the center without changing the isometric camera angle. */
-  private updatePlayerCamera(deltaSeconds: number) {
+  /** Lock the camera target to the Knight in Playing Mode; preserve the isometric offset. */
+  private updatePlayerCamera() {
     if (this.developerMode || !this.playerCharacter) return;
     const position = this.playerCharacter.position;
-    const follow = 1 - Math.exp(-8 * deltaSeconds);
-    const nextX = THREE.MathUtils.lerp(this.cameraTarget.x, position.x, follow);
-    const nextZ = THREE.MathUtils.lerp(this.cameraTarget.z, position.z, follow);
-    const shiftX = nextX - this.cameraTarget.x;
-    const shiftZ = nextZ - this.cameraTarget.z;
-    this.cameraTarget.x = nextX;
-    this.cameraTarget.z = nextZ;
+    const shiftX = position.x - this.cameraTarget.x;
+    const shiftZ = position.z - this.cameraTarget.z;
+    this.cameraTarget.set(position.x, this.cameraTarget.y, position.z);
     this.camera.position.x += shiftX;
     this.camera.position.z += shiftZ;
     this.camera.lookAt(this.cameraTarget);
@@ -589,7 +585,7 @@ export class GameScene {
     }
     this.updatePan(deltaSeconds);
     this.updatePlayerMovement(deltaSeconds);
-    this.updatePlayerCamera(deltaSeconds);
+    this.updatePlayerCamera();
     this.playerCharacter?.update(deltaSeconds);
     // Asset placement/frustum checks are much heavier than the final render. Run them
     // at 10 Hz instead of every animation frame; the load margin hides the interval.
