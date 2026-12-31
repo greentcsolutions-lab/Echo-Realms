@@ -231,7 +231,7 @@ export class GameScene {
     );
     // Keep a visible practice target close to the entrance for upcoming combat work.
     const trainingDummy=createTrainingDummy();
-    trainingDummy.position.set(world.entrance.x+3.8,0,world.entrance.z+3.8);
+    trainingDummy.position.set(world.entrance.x+2.8,0,world.entrance.z);
     this.scene.add(trainingDummy);
     this.updateDebugStats(performance.now());
     console.info('[Echo Realms] Generated exploration map', {
@@ -447,6 +447,10 @@ export class GameScene {
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
+    if (key === 'shift') {
+      this.heldKeys.add('shift');
+      return;
+    }
     if (['w', 'a', 's', 'd'].includes(key)) {
       event.preventDefault();
       this.heldKeys.add(key);
