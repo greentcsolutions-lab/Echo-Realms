@@ -196,6 +196,32 @@ export default function App(){
       {gameMode==="developer"&&<div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>}
       {gameMode==="developer"&&<><VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
       <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/></>}
+      {gameMode==='playing'&&<div className="combat-hud" aria-label="Combat status and equipped skills">
+        <section className="hud-health" aria-label="Player health">
+          <div className="hud-health-orb"><span>HP</span></div>
+          <div className="hud-health-info">
+            <div className="hud-health-heading"><strong>HEALTH</strong><b>{characterStats?Math.ceil(characterStats.currentHealth):'—'} <i>/</i> {characterStats?.maxHealth??'—'}</b></div>
+            <div className="hud-health-track"><i style={{width:`${characterStats?Math.max(0,Math.min(100,characterStats.currentHealth/Math.max(1,characterStats.maxHealth)*100)):100}%`}}/></div>
+          </div>
+        </section>
+        <section className="hud-experience" aria-label="Experience progress">
+          <div className="hud-xp-heading"><strong>LEVEL {characterStats?.level??1}</strong><span>{characterStats?.level===100?'MAX LEVEL':`${characterStats?.experience.toLocaleString()??0} / ${characterStats?.experienceToNextLevel.toLocaleString()??100} XP`}</span></div>
+          <div className="hud-xp-track"><i style={{width:`${Math.max(0,Math.min(100,(characterStats?.experienceProgress??0)*100))}%`}}/></div>
+        </section>
+        <section className="hud-skills" aria-label="Equipped skills">
+          <div className="hud-skill-placeholders" aria-label="Empty skill slots">
+            <div className="hud-skill-slot empty" aria-label="Empty skill slot"><span>＋</span></div>
+            <div className="hud-skill-slot empty" aria-label="Empty skill slot"><span>＋</span></div>
+            <div className="hud-skill-slot empty" aria-label="Empty skill slot"><span>＋</span></div>
+            <div className="hud-skill-slot empty" aria-label="Empty skill slot"><span>＋</span></div>
+          </div>
+          <div className="hud-basic-skill">
+            <div className="hud-skill-slot basic"><span className="hud-sword-mark">⚔</span></div>
+            <strong>BASIC ATTACK</strong>
+            <span className="hud-skill-key">[J]</span>
+          </div>
+        </section>
+      </div>}
       {characterOpen&&<aside className="character-panel" aria-label="Character stats">
         <div className="character-panel-header"><div><span className="eyebrow">PLAYER PROFILE</span><h2>The Knight</h2></div><button type="button" className="graphics-close" onClick={()=>setCharacterOpen(false)} aria-label="Close character menu">×</button></div>
         {characterStats?<>
