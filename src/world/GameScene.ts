@@ -4,6 +4,32 @@ import { CollisionWorld } from './CollisionWorld';
 import { createStylizedAsset, type StylizedAssetKey } from './environment/StylizedAssets';
 import { createAssetLibraryWorld } from './environment/AssetLibrary';
 
+export type GraphicsSettings = {
+  pixelRatio: number;
+  antialias: boolean;
+  shadows: boolean;
+  shadowMapSize: 512 | 1024 | 2048;
+  shadowType: 'basic' | 'pcf' | 'soft';
+  toneMapping: 'none' | 'linear' | 'aces';
+  exposure: number;
+  fog: boolean;
+  renderDistance: number;
+  textureFiltering: 1 | 4 | 8 | 16;
+};
+
+export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
+  pixelRatio: 1,
+  antialias: false,
+  shadows: true,
+  shadowMapSize: 1024,
+  shadowType: 'soft',
+  toneMapping: 'aces',
+  exposure: 1.12,
+  fog: true,
+  renderDistance: 100,
+  textureFiltering: 4
+};
+
 export class GameScene {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
@@ -19,6 +45,8 @@ export class GameScene {
   private lastStatsUpdate = 0;
   private debugStats = { fps: 0, renderedTiles: 0, renderedFloors: 0, terrainPlanes: 0, visibleDecorations: 0, totalDecorations: 0, drawCalls: 0, triangles: 0 };
   private readonly host: HTMLElement;
+  private keyLight: THREE.DirectionalLight | null = null;
+  private graphicsSettings: GraphicsSettings;
   private worldGroup: THREE.Group | null = null;
   private collisionWorld: CollisionWorld | null = null;
   private realmIndex = 1;
@@ -30,24 +58,18 @@ export class GameScene {
   private readonly assetCreateBudget = 4;
   private lastVisibleAssetCount = -1;
 
-  constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined, initialRealmIndex = 1) {
+  constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined, initialRealmIndex = 1, graphicsSettings: GraphicsSettings = DEFAULT_GRAPHICS_SETTINGS) {
     this.host = host;
+    this.graphicsSettings = { ...graphicsSettings };
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#111a22');
-    this.scene.fog = new THREE.Fog('#111a22', 42, 100);
+    this.scene.fog = this.graphicsSettings.fog ? new THREE.Fog('#111a22', 42, this.graphicsSettings.renderDistance) : null;
     const aspect = Math.max(host.clientWidth, 1) / Math.max(host.clientHeight, 1);
     this.camera = new THREE.OrthographicCamera(-15 * aspect, 15 * aspect, 15, -15, 0.1, 180);
     this.camera.position.set(22, 25, 22);
     this.camera.lookAt(this.cameraTarget);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(host.clientWidth, host.clientHeight);
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer = this.createRenderer();
     host.appendChild(this.renderer.domElement);
 
     this.buildWorld(initialRealmIndex);
@@ -57,12 +79,73 @@ export class GameScene {
     this.animate(performance.now());
   }
 
+  private createRenderer() {
+    const renderer = new THREE.WebGLRenderer({ antialias: this.graphicsSettings.antialias, alpha: false, powerPreference: 'low-power' });
+    renderer.setPixelRatio(Math.min(this.graphicsSettings.pixelRatio, Math.max(window.devicePixelRatio, 1)));
+    renderer.setSize(this.host.clientWidth, this.host.clientHeight);
+    renderer.shadowMap.enabled = this.graphicsSettings.shadows;
+    renderer.shadowMap.type = this.graphicsSettings.shadowType === 'basic'
+      ? THREE.BasicShadowMap
+      : this.graphicsSettings.shadowType === 'pcf' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = this.graphicsSettings.toneMapping === 'none'
+      ? THREE.NoToneMapping
+      : this.graphicsSettings.toneMapping === 'linear' ? THREE.LinearToneMapping : THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = this.graphicsSettings.exposure;
+    return renderer;
+  }
+
+  /** Apply player graphics preferences immediately; antialiasing recreates the WebGL context. */
+  applyGraphicsSettings(settings: GraphicsSettings) {
+    const recreateContext = settings.antialias !== this.graphicsSettings.antialias;
+    this.graphicsSettings = { ...settings };
+    if (recreateContext) {
+      const oldCanvas = this.renderer.domElement;
+      oldCanvas.removeEventListener('wheel', this.wheel);
+      const nextRenderer = this.createRenderer();
+      this.host.replaceChild(nextRenderer.domElement, oldCanvas);
+      this.renderer.dispose();
+      this.renderer = nextRenderer;
+      this.renderer.domElement.addEventListener('wheel', this.wheel, { passive: false });
+    } else {
+      this.renderer.setPixelRatio(Math.min(settings.pixelRatio, Math.max(window.devicePixelRatio, 1)));
+      this.renderer.setSize(this.host.clientWidth, this.host.clientHeight);
+      this.renderer.shadowMap.enabled = settings.shadows;
+      this.renderer.shadowMap.type = settings.shadowType === 'basic'
+        ? THREE.BasicShadowMap : settings.shadowType === 'pcf' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+      this.renderer.toneMapping = settings.toneMapping === 'none'
+        ? THREE.NoToneMapping : settings.toneMapping === 'linear' ? THREE.LinearToneMapping : THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = settings.exposure;
+    }
+    if (this.keyLight) {
+      this.keyLight.castShadow = settings.shadows;
+      if (this.keyLight.shadow.mapSize.x !== settings.shadowMapSize || this.keyLight.shadow.mapSize.y !== settings.shadowMapSize) {
+        this.keyLight.shadow.map?.dispose();
+        this.keyLight.shadow.map = null;
+        this.keyLight.shadow.mapSize.set(settings.shadowMapSize, settings.shadowMapSize);
+      }
+      this.keyLight.shadow.needsUpdate = true;
+    }
+    this.scene.fog = settings.fog ? new THREE.Fog('#111a22', 42, settings.renderDistance) : null;
+    const anisotropy = Math.min(settings.textureFiltering, this.renderer.capabilities.getMaxAnisotropy());
+    this.scene.traverse(object => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        const map = (material as THREE.MeshStandardMaterial).map;
+        if (map && map.anisotropy !== anisotropy) { map.anisotropy = anisotropy; map.needsUpdate = true; }
+      }
+    });
+    this.updateFrustum();
+  }
+
   private buildWorld(initialRealmIndex: number) {
     this.scene.add(new THREE.HemisphereLight('#e1edf0', '#263238', 2.0));
     const key = new THREE.DirectionalLight('#fff0d8', 3.0);
     key.position.set(-15, 26, 13);
-    key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    key.castShadow = this.graphicsSettings.shadows;
+    key.shadow.mapSize.set(this.graphicsSettings.shadowMapSize, this.graphicsSettings.shadowMapSize);
+    this.keyLight = key;
     key.shadow.camera.left = -30;
     key.shadow.camera.right = 30;
     key.shadow.camera.top = 30;
@@ -272,6 +355,19 @@ export class GameScene {
         const kind = object.userData.debugRenderKind;
         if (kind !== 'tile' && kind !== 'floor' && kind !== 'terrain') return;
         if (kind === 'tile') {
+          if (object instanceof THREE.InstancedMesh) {
+            const instanceSphere = object.geometry.boundingSphere?.clone();
+            if (!instanceSphere) return;
+            const instanceMatrix = new THREE.Matrix4();
+            const worldMatrix = new THREE.Matrix4();
+            for (let index = 0; index < object.count; index++) {
+              object.getMatrixAt(index, instanceMatrix);
+              worldMatrix.multiplyMatrices(object.matrixWorld, instanceMatrix);
+              const sphere = instanceSphere.clone().applyMatrix4(worldMatrix);
+              if (frustum.intersectsSphere(sphere)) { renderedTiles++; renderedFloors++; }
+            }
+            return;
+          }
           const bounds = new THREE.Box3().setFromObject(object);
           if (!bounds.isEmpty() && frustum.intersectsBox(bounds)) renderedTiles++;
           return;
