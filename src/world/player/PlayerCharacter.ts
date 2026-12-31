@@ -25,6 +25,8 @@ export class PlayerCharacter {
   private attackImpactHandler: (() => void) | null = null;
   private swipeEffect: THREE.Mesh | null = null;
   private swipeRemaining = 0;
+  /** After the impact frame, movement input can cancel the remaining attack recovery. */
+  private attackCancelable = false;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -33,7 +35,6 @@ export class PlayerCharacter {
     private readonly onStatus: (message: string) => void = () => undefined
   ) {
     this.root.name = 'EchoRealms_Player';
-    // Generated floor tiles are 0.25 units thick, so their walkable top is y=0.25.
     this.root.position.set(x, 0.25, z);
     this.scene.add(this.root);
     const swipeGeometry = new THREE.TorusGeometry(0.82, 0.055, 5, 28, Math.PI * 0.92);
@@ -44,8 +45,6 @@ export class PlayerCharacter {
     this.swipeEffect.rotation.z = -Math.PI * 0.42;
     this.swipeEffect.visible = false;
     this.root.add(this.swipeEffect);
-    // A soft contact shadow keeps the Knight grounded even when the directional
-    // shadow map misses a small character or loses precision at this zoom.
     const shadowCanvas=document.createElement('canvas');
     shadowCanvas.width=128;shadowCanvas.height=128;
     const context=shadowCanvas.getContext('2d');
@@ -87,8 +86,6 @@ export class PlayerCharacter {
           return;
         }
 
-        // KayKit characters are authored at a consistent human scale. A
-        // 2.0-world-unit target keeps the player readable beside the props.
         model.scale.setScalar(2.0 / initialSize.y);
         model.updateMatrixWorld(true);
         const bounds = new THREE.Box3().setFromObject(model);
@@ -139,12 +136,11 @@ export class PlayerCharacter {
   private playLocomotion() {
     const nextAction = this.getLocomotionAction();
     if (!nextAction || nextAction === this.activeAction) return;
-    nextAction.reset().fadeIn(0.18).play();
-    this.activeAction?.fadeOut(0.18);
+    nextAction.reset().fadeIn(0.12).play();
+    this.activeAction?.fadeOut(0.12);
     this.activeAction = nextAction;
   }
 
-  /** Blend between idle, walking, and running without interrupting an attack. */
   setMoving(moving: boolean, running = true) {
     if (!this.loaded) return;
     const changed = this.moving !== moving || (moving && this.running !== running);
@@ -157,18 +153,23 @@ export class PlayerCharacter {
     this.attackImpactHandler = handler;
   }
 
-  /** Play the one-handed sword attack once; movement resumes when the clip finishes. */
+  /**
+   * Play the one-handed sword attack once.
+   * After the impact frame the attack becomes cancelable by movement input
+   * so the player never feels stuck in a hard lock.
+   */
   attack() {
     if (!this.loaded || !this.attackAction || this.attackLocked) return false;
     this.moving = false;
     this.attackLocked = true;
+    this.attackCancelable = false;
     this.attackImpactTriggered = false;
     this.attackAction.reset();
-    this.attackAction.setEffectiveTimeScale(this.stats.getSnapshot().attackSpeedMultiplier);
+    this.attackAction.setEffectiveTimeScale(this.stats.getSnapshot().attackSpeedMultiplier * 1.08);
     this.attackAction.setLoop(THREE.LoopOnce, 1);
     this.attackAction.clampWhenFinished = true;
-    this.attackAction.fadeIn(0.1).play();
-    this.activeAction?.fadeOut(0.1);
+    this.attackAction.fadeIn(0.06).play();
+    this.activeAction?.fadeOut(0.06);
     this.activeAction = this.attackAction;
     return true;
   }
@@ -177,10 +178,25 @@ export class PlayerCharacter {
     return this.attackLocked;
   }
 
+  get canCancelAttack() {
+    return this.attackLocked && this.attackCancelable;
+  }
+
+  cancelAttack() {
+    if (!this.attackLocked || !this.attackCancelable) return false;
+    this.attackLocked = false;
+    this.attackCancelable = false;
+    this.attackAction?.fadeOut(0.08);
+    this.activeAction = null;
+    this.playLocomotion();
+    return true;
+  }
+
   private onAnimationFinished = (event: { action: THREE.AnimationAction }) => {
     if (event.action !== this.attackAction) return;
     this.attackLocked = false;
-    this.attackAction?.fadeOut(0.1);
+    this.attackCancelable = false;
+    this.attackAction?.fadeOut(0.08);
     this.activeAction = null;
     this.playLocomotion();
   };
@@ -193,9 +209,6 @@ export class PlayerCharacter {
       const name = normalized(bone.name);
       return name.endsWith('handr') || name.endsWith('righthand') || name.includes('handright');
     });
-    // Align equipment to the Knight's model axes rather than inheriting the
-    // hand bones' splayed bind-pose rotations. The items remain parented to the
-    // hands, so their positions still follow the animation.
     model.updateMatrixWorld(true);
     const modelWorldQuaternion = model.getWorldQuaternion(new THREE.Quaternion());
     const modelWorldInverse = modelWorldQuaternion.clone().invert();
@@ -210,8 +223,6 @@ export class PlayerCharacter {
       const sword = this.createSword();
       sword.name = 'Knight_Sword';
       sword.scale.setScalar(2);
-      // The sword is built along local +Y; rotate that axis to the Knight's
-      // forward (+Z) direction, compensating for the hand's bind-pose angle.
       alignToModel(sword, rightHand, new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)));
       sword.position.set(0, -0.035, 0.025);
       rightHand.add(sword);
@@ -232,8 +243,6 @@ export class PlayerCharacter {
     sword.add(blade);
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.043, 0.12, 4), steel);
     tip.position.y = 0.585;
-    // ConeGeometry already points along +Y; keep its point facing away from
-    // the guard and toward the end of the blade.
     tip.castShadow = true;
     sword.add(tip);
     const guard = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.055, 0.065), gold);
@@ -254,14 +263,14 @@ export class PlayerCharacter {
     return sword;
   }
 
-
   update(deltaSeconds: number) {
     if (this.loaded && deltaSeconds > 0) {
       this.mixer?.update(deltaSeconds);
       if (this.attackLocked && !this.attackImpactTriggered && this.attackAction &&
-          this.attackAction.time >= this.attackAction.getClip().duration * 0.42) {
+          this.attackAction.time >= this.attackAction.getClip().duration * 0.38) {
         this.attackImpactTriggered = true;
-        this.swipeRemaining = 0.24;
+        this.attackCancelable = true;
+        this.swipeRemaining = 0.22;
         if (this.swipeEffect) {
           this.swipeEffect.visible = true;
           (this.swipeEffect.material as THREE.MeshBasicMaterial).opacity = 0.95;
@@ -272,8 +281,8 @@ export class PlayerCharacter {
         this.swipeRemaining = Math.max(0, this.swipeRemaining - deltaSeconds);
         if (this.swipeEffect) {
           const material = this.swipeEffect.material as THREE.MeshBasicMaterial;
-          material.opacity = 0.95 * (this.swipeRemaining / 0.24);
-          this.swipeEffect.rotation.z += deltaSeconds * 1.8;
+          material.opacity = 0.95 * (this.swipeRemaining / 0.22);
+          this.swipeEffect.rotation.z += deltaSeconds * 2.2;
           if (this.swipeRemaining === 0) this.swipeEffect.visible = false;
         }
       }
@@ -317,6 +326,7 @@ export class PlayerCharacter {
     this.attackAction = null;
     this.activeAction = null;
     this.attackLocked = false;
+    this.attackCancelable = false;
     this.attackImpactHandler = null;
     this.swipeEffect = null;
     this.disposeObject(this.root);
