@@ -478,7 +478,7 @@ export class GameScene {
     return this.playerCharacter?.stats.awardExperience(amount) ?? 0;
   }
 
-  private getCombatTargets() {
+  private getCombatTargets(): THREE.Object3D[] {
     if (this.realmIndex === 2 || !this.trainingDummy) return [];
     return [this.trainingDummy].filter(target => target.userData.combatTarget === true);
   }
@@ -505,7 +505,7 @@ export class GameScene {
     if (!player || this.realmIndex === 2) return;
     const target = this.selectedAttackTarget && this.getCombatTargets().includes(this.selectedAttackTarget)
       ? this.selectedAttackTarget : this.getNearestCombatTarget(3.9);
-    if (!target || this.targetDistance(target) > 3.9 || target !== this.trainingDummy) return;
+    if (!target || this.targetDistance(target) > 3.9 || target !== this.trainingDummy || !this.trainingDummy) return;
     const dummy = this.trainingDummy;
     const damage = Math.max(1, Math.round(20 * player.stats.getSnapshot().physicalDamageMultiplier));
     this.flashTrainingDummy();
