@@ -435,7 +435,8 @@ export class GameScene {
   }
 
   private keyDown = (event: KeyboardEvent) => {
-    if(!this.developerMode) return;
+    const target = event.target as HTMLElement | null;
+    if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
     if (['w', 'a', 's', 'd'].includes(key)) {
       event.preventDefault();
