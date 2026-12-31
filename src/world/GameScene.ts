@@ -15,6 +15,9 @@ export class GameScene {
   private readonly heldKeys = new Set<string>();
   private readonly virtualStick = new THREE.Vector2();
   private lastFrameTime = 0;
+  private fps = 0;
+  private lastStatsUpdate = 0;
+  private debugStats = { fps: 0, renderedTiles: 0, renderedFloors: 0, visibleDecorations: 0, totalDecorations: 0, drawCalls: 0, triangles: 0 };
   private readonly host: HTMLElement;
   private worldGroup: THREE.Group | null = null;
   private collisionWorld: CollisionWorld | null = null;
@@ -121,6 +124,7 @@ export class GameScene {
     this.collisionWorld = world.collision;
     this.scene.add(world.group);
     this.mountRealmAssets(world.group, world.assetPlacements, world.collision);
+    this.updateDebugStats(performance.now());
     console.info('[Echo Realms] Generated exploration map', {
       realm: index + 1, seed: world.seed, paths: world.pathCount,
       branches: world.branchCount, landmarks: world.landmarkCount,
@@ -246,6 +250,46 @@ export class GameScene {
     }
   }
 
+  /** Read-only performance and visibility counters for the developer HUD. */
+  getDebugStats() {
+    return { ...this.debugStats };
+  }
+
+  private updateDebugStats(time: number) {
+    if (time - this.lastStatsUpdate < 250) return;
+    this.lastStatsUpdate = time;
+    this.camera.updateMatrixWorld(true);
+    const frustum = new THREE.Frustum();
+    const projectionView = new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(projectionView);
+    let renderedTiles = 0;
+    let renderedFloors = 0;
+    if (this.worldGroup) {
+      this.worldGroup.traverse(object => {
+        if (!(object instanceof THREE.Mesh) || !object.visible) return;
+        const kind = object.userData.debugRenderKind;
+        if (kind !== 'tile' && kind !== 'floor') return;
+        if (!object.geometry.boundingSphere) object.geometry.computeBoundingSphere();
+        const sphere = object.geometry.boundingSphere?.clone();
+        if (!sphere) return;
+        sphere.applyMatrix4(object.matrixWorld);
+        if (!frustum.intersectsSphere(sphere)) return;
+        if (kind === 'tile') renderedTiles++;
+        else renderedFloors++;
+      });
+    }
+    const elapsed = this.lastFrameTime ? Math.max(1, time - this.lastFrameTime) : 0;
+    this.debugStats = {
+      fps: this.fps,
+      renderedTiles,
+      renderedFloors,
+      visibleDecorations: this.activeRealmAssets.size,
+      totalDecorations: this.realmAssetPlacements.length,
+      drawCalls: this.renderer.info.render.calls,
+      triangles: this.renderer.info.render.triangles
+    };
+  }
+
   /** True when a player-sized footprint fits on generated walkable ground and avoids solids. */
   canPlayerOccupy(x: number, z: number, radius = 0.35) {
     return this.collisionWorld?.canOccupy(x, z, radius) ?? false;
@@ -354,9 +398,14 @@ export class GameScene {
     this.frame = requestAnimationFrame(this.animate);
     const deltaSeconds = this.lastFrameTime ? Math.min((time - this.lastFrameTime) / 1000, 0.05) : 0;
     this.lastFrameTime = time;
+    if (deltaSeconds > 0) {
+      const instantaneousFps = 1 / deltaSeconds;
+      this.fps = this.fps ? this.fps * 0.85 + instantaneousFps * 0.15 : instantaneousFps;
+    }
     this.updatePan(deltaSeconds);
     if(this.realmIndex!==2) this.streamRealmAssets();
     this.renderer.render(this.scene, this.camera);
+    this.updateDebugStats(time);
   };
 
   dispose() {
