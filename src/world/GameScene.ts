@@ -234,7 +234,7 @@ export class GameScene {
     trainingDummy.position.set(world.entrance.x+2.8,0,world.entrance.z);
     this.scene.add(trainingDummy);
     // Reserve the dummy's footprint in the same collision world used by player movement.
-    world.collision.addSolidRect(trainingDummy.position.x,trainingDummy.position.z,1.35,1.0,'training-dummy');
+    world.collision.addProfile({ id:'training-dummy', x:trainingDummy.position.x, z:trainingDummy.position.z, shape:{type:'rect',width:1.35,depth:1.0}, behavior:'solid' });
     this.updateDebugStats(performance.now());
     console.info('[Echo Realms] Generated exploration map', {
       realm: index + 1, seed: world.seed, paths: world.pathCount,
@@ -265,7 +265,7 @@ export class GameScene {
         : placement.key==='stump' ? 0.72
         : 1.22;
       const diameter=Math.max(0.8,placement.height*footprint);
-      collision.addSolidRect(placement.x,placement.z,diameter,diameter,`stylized-${placement.key}-${index}`);
+      collision.addProfile({ id:`stylized-${placement.key}-${index}`, x:placement.x, z:placement.z, shape:{type:'circle',radius:diameter/2}, behavior:'solid' });
     }
     this.onAssetStatus(`Environment assets: 0/${placements.length} active · visibility streaming`);
     this.streamRealmAssets(target);
@@ -565,7 +565,8 @@ export class GameScene {
     if (!moving) return;
 
     direction.normalize();
-    const speed = running ? 9.0 : 4.2;
+    const environmentalEffects=this.collisionWorld?.getEffectsAt(from.x,from.z,0.38);
+    const speed = (running ? 9.0 : 4.2) * (environmentalEffects?.speedMultiplier ?? 1);
     const from = player.position;
     const stepDistance=speed*deltaSeconds;
     const destination = this.resolvePlayerMovement(
