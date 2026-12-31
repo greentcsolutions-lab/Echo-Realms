@@ -28,11 +28,6 @@ function seededRandom(seed:number) {
   let state=seed>>>0;
   return () => { state=(state+0x6D2B79F5)>>>0; let t=state; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; };
 }
-function addBox(g:THREE.Group,material:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number) {
-  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
-  mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; g.add(mesh); return mesh;
-}
-
 /** Create a calm, seamless Shattered Reach earth surface. Stones are painted into the texture only. */
 function createShatteredReachGroundTexture(seed:number) {
   const size=512,canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
@@ -117,15 +112,12 @@ function addWallRuns(
 
 export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld {
   const seed=options.seed??Math.floor(Math.random()*0x7fffffff);
-  const rand=seededRandom(seed);
   const map=generateTileMap(seed,{
     cellSize:4,pathWidth:options.pathWidth??12,segmentLength:options.segmentLength??26,
-    branchCount:options.branchCount??7,biome:options.biome
+    branchCount:options.branchCount??12,biome:options.biome
   });
   const cellSize=map.cellSize;
   const walkable=new Set(map.walkableCells.map(cell=>cellKey(cell.x,cell.z)));
-  const roomSet=new Set(map.roomCells.map(cell=>cellKey(cell.x,cell.z)));
-  const corridorSet=new Set(map.corridorCells.map(cell=>cellKey(cell.x,cell.z)));
   const root=new THREE.Group();root.name=`echo-realm-seed-${seed}`;
   const collision=new CollisionWorld();
   const floorMaterials=createStoneKitMaterials();
