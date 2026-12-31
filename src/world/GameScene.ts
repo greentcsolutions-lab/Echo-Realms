@@ -565,9 +565,9 @@ export class GameScene {
     if (!moving) return;
 
     direction.normalize();
+    const from = player.position;
     const environmentalEffects=this.collisionWorld?.getEffectsAt(from.x,from.z,0.38);
     const speed = (running ? 9.0 : 4.2) * (environmentalEffects?.speedMultiplier ?? 1);
-    const from = player.position;
     const stepDistance=speed*deltaSeconds;
     const destination = this.resolvePlayerMovement(
       from.x, from.z,
