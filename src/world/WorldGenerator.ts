@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { CollisionWorld } from './CollisionWorld';
 import { validateLevelDefinition, type LevelDefinition } from './level/LevelDefinition';
 import { generateTileMap, type GridCell, type TileLandmarkKind } from './TileMapGenerator';
-import { createFloorTile, createDoorway, createStoneKitMaterials } from './environment/ModularArchitecture';
-import { createBoulder, createCrate, createBarrel, createBrazier, createFallenLog } from './environment/EnvironmentalProps';
+import { createFloorTile, createStoneKitMaterials } from './environment/ModularArchitecture';
 import { createStoneWallRun } from './environment/StylizedAssets';
 
 export type LandmarkKind = TileLandmarkKind;
@@ -73,88 +72,6 @@ function worldX(cell:GridCell,size:number){return cell.x*size;}
 function worldZ(cell:GridCell,size:number){return cell.z*size;}
 function isWalkable(map:Set<string>,x:number,z:number){return map.has(cellKey(x,z));}
 
-function createAssetPlacements(
-  seed:number,
-  walkable:Set<string>,
-  minX:number,maxX:number,minZ:number,maxZ:number,
-  cellSize:number
-):EnvironmentAssetPlacement[] {
-  const rand=seededRandom(seed ^ 0x2c91a7);
-  const assets:EnvironmentAssetPlacement[]=[];
-  const occupied:Array<{x:number;z:number;r:number}>=[];
-  const target=Math.max(18,Math.floor((maxX-minX+1)/2));
-  for(let attempt=0;attempt<target*45 && assets.length<target;attempt++){
-    const gx=minX-7+Math.floor(rand()*(maxX-minX+15));
-    const gz=minZ-7+Math.floor(rand()*(maxZ-minZ+15));
-    if(walkable.has(cellKey(gx,gz)))continue;
-    let nearPath=false;
-    for(let dz=-2;dz<=2&&!nearPath;dz++)for(let dx=-2;dx<=2;dx++){
-      if(walkable.has(cellKey(gx+dx,gz+dz))){nearPath=true;break;}
-    }
-    if(nearPath)continue;
-    const x=(gx+(rand()-0.5)*0.7)*cellSize,z=(gz+(rand()-0.5)*0.7)*cellSize;
-    const roll=rand();
-    const key:EnvironmentAssetKey=roll<0.2?'treeOak':roll<0.36?'treePine':roll<0.57?'rockSmall':roll<0.74?'bush':roll<0.88?'stump':'cliffRock';
-    const height=key==='treeOak'?5.4:key==='treePine'?6.2:key==='rockSmall'?2:key==='bush'?2.5:key==='stump'?1.7:2.8;
-    const radius=key==='treeOak'?2.1:key==='treePine'?1.8:key==='rockSmall'?1.2:1.4;
-    if(occupied.some(p=>Math.hypot(x-p.x,z-p.z)<radius+p.r+2))continue;
-    occupied.push({x,z,r:radius});
-    assets.push({key,x,z,height,rotation:rand()*Math.PI*2});
-  }
-  return assets;
-}
-
-function addLandmarkProps(
-  root:THREE.Group,
-  collision:CollisionWorld,
-  kind:LandmarkKind,
-  cell:GridCell,
-  cellSize:number,
-  rand:()=>number,
-  assetPlacements:EnvironmentAssetPlacement[]
-) {
-  const x=worldX(cell,cellSize),z=worldZ(cell,cellSize);
-  const addAsset=(key:EnvironmentAssetKey,dx:number,dz:number,height:number)=>{
-    assetPlacements.push({key,x:x+dx,z:z+dz,height,rotation:rand()*Math.PI*2});
-    const diameter=key==='treeOak'?3.4:key==='treePine'?3.0:key==='rockLarge'?2.4:key==='bush'?2.0:1.6;
-    collision.addSolidRect(x+dx,z+dz,diameter,diameter,`landmark-${kind}-${key}`);
-  };
-  if(kind==='grove'){
-    addAsset('treeOak',-6,-6,5.2);addAsset('treePine',6,-6,6);
-    addAsset('treeOak',-6,6,4.8);addAsset('bush',6,6,2.4);
-  } else if(kind==='shrine'||kind==='sanctum'){
-    const altarX=x+6,altarZ=z+6;
-    addBox(root,new THREE.MeshStandardMaterial({color:kind==='sanctum'?'#c78b4e':'#91a7a3',roughness:0.72}),altarX,1.17,altarZ,2.4,1.8,2.4);
-    collision.addSolidRect(altarX,altarZ,2.4,2.4,'altar');
-    addBox(root,new THREE.MeshStandardMaterial({color:'#e0d7b9'}),altarX,2.12,altarZ,3,0.22,3);
-  } else if(kind==='storehouse'){
-    for(const [dx,dz] of [[-6,-6],[6,-6],[-6,6]]){
-      const crate=createCrate();crate.position.set(x+dx,0.27,z+dz);root.add(crate);
-      collision.addSolidRect(x+dx,z+dz,1.2,1.2,'crate');
-    }
-    const barrel=createBarrel();barrel.position.set(x+6,0.27,z+6);root.add(barrel);
-    collision.addSolidRect(x+6,z+6,1.2,1.2,'barrel');
-  } else if(kind==='ruin'){
-    const rock=createBoulder('large');rock.position.set(x-6,0.27,z-6);root.add(rock);
-    collision.addSolidRect(x-6,z-6,2.2,2.2,'ruin-boulder');
-    const log=createFallenLog();log.position.set(x+6,0.27,z-6);log.rotation.y=rand()*Math.PI;root.add(log);
-    collision.addSolidRect(x+6,z-6,3.4,1.1,'ruin-log');
-  } else if(kind==='treasure-room'){
-    const chest=createCrate();chest.position.set(x+5,0.27,z+5);root.add(chest);
-    addBox(root,new THREE.MeshStandardMaterial({color:'#b78a43',metalness:0.18,roughness:0.55}),x+5,1.02,z+5,0.92,0.16,0.92);
-    collision.addSolidRect(x+5,z+5,1.2,1.2,'treasure-cache');
-  }
-}
-
-function addExitPortal(root:THREE.Group,x:number,z:number) {
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(2.15,0.22,10,28),new THREE.MeshStandardMaterial({
-    color:'#e2b76b',emissive:'#8c4d16',emissiveIntensity:1.5,metalness:0.25,roughness:0.3
-  }));
-  ring.position.set(x,3,z);ring.castShadow=true;root.add(ring);
-  const core=new THREE.Mesh(new THREE.CircleGeometry(1.9,28),new THREE.MeshBasicMaterial({color:'#254c61',transparent:true,opacity:0.72,side:THREE.DoubleSide}));
-  core.position.set(x,3,z-0.04);root.add(core);
-  const light=new THREE.PointLight('#e5a95b',3,12);light.position.set(x,3,z+1);root.add(light);
-}
 
 /** Merge adjacent exposed tile edges into masonry runs to avoid one wall object per tile. */
 function addWallRuns(
@@ -236,53 +153,9 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   }
   addWallRuns(root,collision,wallEdges,cellSize,seed);
 
-  // Layer 3: braziers are attached to straight corridor wall edges only.
-  // Their offset is toward the walkable tile, never toward the outer field.
-  const wallEdgeCounts=new Map<string,number>();
-  for(const edge of wallEdges){
-    const k=cellKey(edge.cell.x,edge.cell.z);
-    wallEdgeCounts.set(k,(wallEdgeCounts.get(k)??0)+1);
-  }
-  const brazierCells=new Set<string>();
-  for(const edge of wallEdges){
-    const k=cellKey(edge.cell.x,edge.cell.z);
-    if(!corridorSet.has(k)||roomSet.has(k)||brazierCells.has(k)||wallEdgeCounts.get(k)!==1||rand()>0.055)continue;
-    const centerX=worldX(edge.cell,cellSize),centerZ=worldZ(edge.cell,cellSize);
-    const bx=centerX+edge.dx*(cellSize/2-1.05);
-    const bz=centerZ+edge.dz*(cellSize/2-1.05);
-    const brazier=createBrazier();brazier.position.set(bx,0.27,bz);root.add(brazier);
-    collision.addSolidRect(bx,bz,0.85,0.85,'inside-corridor-brazier');
-    brazierCells.add(k);
-  }
-
-  // Landmarks occupy room tiles, leaving the central route and all doorway cells clear.
+  // Architectural landmarks and decorative props are intentionally disabled.
+  // This milestone renders only the ground, walkable stone floor and boundary walls.
   const assetPlacements:EnvironmentAssetPlacement[]=[];
-  for(const landmark of map.landmarks){
-    const x=worldX(landmark.cell,cellSize),z=worldZ(landmark.cell,cellSize);
-    if(landmark.kind==='entry'){
-      const doorway=createDoorway();doorway.rotation.y=Math.PI/2;
-      doorway.position.set(x-2.5*cellSize,0.27,z);root.add(doorway);
-      collision.addSolidRect(doorway.position.x,z-1.5,0.8,1,'entry-doorway-post');
-      collision.addSolidRect(doorway.position.x,z+1.5,0.8,1,'entry-doorway-post');
-    } else if(landmark.kind==='sanctum'){
-      addExitPortal(root,x,z);
-    } else {
-      addLandmarkProps(root,collision,landmark.kind,landmark.cell,cellSize,rand,assetPlacements);
-    }
-  }
-
-  // Wilderness assets are selected only from cells outside the logical walkable map.
-  const minCellX=Math.min(...map.walkableCells.map(cell=>cell.x));
-  const maxCellX=Math.max(...map.walkableCells.map(cell=>cell.x));
-  const minCellZ=Math.min(...map.walkableCells.map(cell=>cell.z));
-  const maxCellZ=Math.max(...map.walkableCells.map(cell=>cell.z));
-  assetPlacements.push(...createAssetPlacements(seed,walkable,minCellX,maxCellX,minCellZ,maxCellZ,cellSize));
-  for(let index=0;index<assetPlacements.length;index++){
-    const placement=assetPlacements[index];
-    const footprint=placement.key==='treeOak'?0.62:placement.key==='treePine'?0.52:placement.key==='rockSmall'?1:placement.key==='bush'?0.96:placement.key==='stump'?0.72:1.22;
-    const diameter=Math.max(0.8,placement.height*footprint);
-    collision.addSolidRect(placement.x,placement.z,diameter,diameter,`environment-${placement.key}-${index}`);
-  }
 
   const nodeMap=new Map<string,{id:string;x:number;z:number;route:'main'|'branch';landmark?:LandmarkKind}>();
   const addNode=(cell:GridCell,route:'main'|'branch')=>{
