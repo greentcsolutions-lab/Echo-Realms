@@ -1,5 +1,5 @@
 /** Serializable, renderer-independent description of a single Echo Realms level. */
-export type LevelLandmarkKind = 'entry' | 'grove' | 'shrine' | 'storehouse' | 'ruin' | 'sanctum';
+export type LevelLandmarkKind = 'entry' | 'grove' | 'shrine' | 'storehouse' | 'ruin' | 'sanctum' | 'treasure-room';
 export type LevelNode = {
   id: string;
   x: number;
