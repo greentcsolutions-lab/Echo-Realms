@@ -71,27 +71,23 @@ export function generateTileMap(seed: number, options: {
   const branchCount = Math.max(0, Math.min(16, Math.floor(options.branchCount ?? 12)));
   const segmentLength = options.segmentLength ?? 26;
   const mainSteps = Math.max(48, Math.round((8 + random() * 2) * segmentLength / cellSize));
-  const mainPath: GridCell[] = [{ x: 0, z: 0 }];
+  const startZ = Math.floor(random() * 11) - 5;
+  const mainPath: GridCell[] = [{ x: 0, z: startZ }];
   let x = 0;
-  let z = 0;
-  const zLimit = 5;
+  let z = startZ;
+  const zLimit = 8;
 
-  // Advance one tile east at a time, with small north/south detours.
-  // Every vertical adjustment is also an explicit adjacent tile step.
+  // Build a continuous eastbound spine with a randomized starting row,
+  // ending row, and bounded north/south drift.
   for (let column = 1; column <= mainSteps; column++) {
     x = column;
     appendStep(mainPath, x, z);
-    const drift = random() < 0.62 ? Math.floor(random() * 3) - 1 : 0;
+    const drift = random() < 0.72 ? Math.floor(random() * 3) - 1 : 0;
     const targetZ = Math.max(-zLimit, Math.min(zLimit, z + drift));
     while (z !== targetZ) {
       z += Math.sign(targetZ - z);
       appendStep(mainPath, x, z);
     }
-  }
-  // Finish at a predictable exit row without teleporting across tiles.
-  while (z !== 0) {
-    z -= Math.sign(z);
-    appendStep(mainPath, x, z);
   }
 
   const branchPaths: GridCell[][] = [];
@@ -127,7 +123,7 @@ export function generateTileMap(seed: number, options: {
     for (let i = 0; i < travelLength; i++) {
       const turn = random();
       if (turn < 0.72) {
-        bx += forwardDirection;
+        bx = Math.max(1, Math.min(mainSteps - 1, bx + forwardDirection));
       } else {
         bz += random() < 0.5 ? -1 : 1;
       }
@@ -182,17 +178,33 @@ export function generateTileMap(seed: number, options: {
   const walkableCells = new Map<string, GridCell>(corridorCells);
   for (const [key, cell] of roomCells) walkableCells.set(key, cell);
 
+  // Rotate the complete layout into one of four cardinal orientations.
+  // The entrance and exit remain at opposite outer edges of the map footprint.
+  const rotation = Math.floor(random() * 4);
+  const transform = (cell: GridCell): GridCell => {
+    if (rotation === 1) return { x: -cell.z, z: cell.x };
+    if (rotation === 2) return { x: -cell.x, z: -cell.z };
+    if (rotation === 3) return { x: cell.z, z: -cell.x };
+    return { x: cell.x, z: cell.z };
+  };
+  const transformedMainPath = mainPath.map(transform);
+  const transformedBranches = branchPaths.map(path => path.map(transform));
+  const transformedCorridors = [...corridorCells.values()].map(transform);
+  const transformedRooms = [...roomCells.values()].map(transform);
+  const transformedWalkable = [...walkableCells.values()].map(transform);
+  const transformedLandmarks = landmarks.map(landmark => ({ ...landmark, cell: transform(landmark.cell) }));
+
   const result: TileMap = {
     cellSize,
     corridorRadius,
-    mainPath,
-    branchPaths,
-    corridorCells: [...corridorCells.values()],
-    roomCells: [...roomCells.values()],
-    walkableCells: [...walkableCells.values()],
-    landmarks,
-    entrance: mainPath[0],
-    exit: mainPath[mainPath.length - 1]
+    mainPath: transformedMainPath,
+    branchPaths: transformedBranches,
+    corridorCells: transformedCorridors,
+    roomCells: transformedRooms,
+    walkableCells: transformedWalkable,
+    landmarks: transformedLandmarks,
+    entrance: transform(mainPath[0]),
+    exit: transform(mainPath[mainPath.length - 1])
   };
   validateTileMap(result);
   return result;
