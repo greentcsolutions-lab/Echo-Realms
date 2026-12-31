@@ -209,7 +209,9 @@ export class PlayerCharacter {
       shield.scale.setScalar(2);
       // Face the shield forward and move it out from the palm so it sits over
       // the hand instead of intersecting the Knight's fingers.
-      alignToModel(shield, leftHand, new THREE.Quaternion());
+      // The shield mesh's local up axis is +Y. Rotate its outline around
+      // the forward axis so the pointed bottom hangs vertically downward.
+      alignToModel(shield, leftHand, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
       shield.position.set(0.035, 0.025, 0.12);
       leftHand.add(shield);
     } else {
@@ -229,7 +231,8 @@ export class PlayerCharacter {
     sword.add(blade);
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.043, 0.12, 4), steel);
     tip.position.y = 0.585;
-    tip.rotation.z = Math.PI;
+    // ConeGeometry already points along +Y; keep its point facing away from
+    // the guard and toward the end of the blade.
     tip.castShadow = true;
     sword.add(tip);
     const guard = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.055, 0.065), gold);
