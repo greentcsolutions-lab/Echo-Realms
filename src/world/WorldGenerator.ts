@@ -187,7 +187,20 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   const validationErrors=validateLevelDefinition(definition);
   if(validationErrors.length)throw new Error(`Invalid generated level: ${validationErrors.join('; ')}`);
 
-  const minX=minCellX*cellSize,maxX=maxCellX*cellSize,minZ=minCellZ*cellSize,maxZ=maxCellZ*cellSize;
+  // Size the ground underlay from the final walkable footprint, including branch rooms.
+  const cellBounds=map.walkableCells.reduce((bounds,cell)=>({
+    minX:Math.min(bounds.minX,cell.x),
+    maxX:Math.max(bounds.maxX,cell.x),
+    minZ:Math.min(bounds.minZ,cell.z),
+    maxZ:Math.max(bounds.maxZ,cell.z)
+  }),{
+    minX:Number.POSITIVE_INFINITY,
+    maxX:Number.NEGATIVE_INFINITY,
+    minZ:Number.POSITIVE_INFINITY,
+    maxZ:Number.NEGATIVE_INFINITY
+  });
+  const minX=cellBounds.minX*cellSize,maxX=cellBounds.maxX*cellSize;
+  const minZ=cellBounds.minZ*cellSize,maxZ=cellBounds.maxZ*cellSize;
   const groundWidth=maxX-minX+64,groundDepth=maxZ-minZ+64;
   const biome=options.biome??'shattered-reach';
   const groundTexture=biome==='shattered-reach'?createShatteredReachGroundTexture(seed):createHollowMarchGroundTexture();
