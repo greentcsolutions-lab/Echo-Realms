@@ -95,6 +95,7 @@ export function generateTileMap(seed: number, options: {
   }
 
   const branchPaths: GridCell[][] = [];
+  const roomCells = new Map<string, GridCell>();
   const interior = mainPath.slice(6, Math.max(7, mainPath.length - 18));
   for (let branchIndex = 0; branchIndex < branchCount; branchIndex++) {
     const startCell = choose(interior, random);
@@ -102,28 +103,55 @@ export function generateTileMap(seed: number, options: {
     const remaining = mainPath.length - mainStartIndex - 10;
     if (remaining < 6) continue;
 
-    // Every branch leaves the main route, advances toward the exit, and
-    // reconnects to a later main-route tile so it remains an exit route.
-    const targetOffset = 6 + Math.floor(random() * Math.max(1, Math.min(15, remaining - 5)));
-    const target = mainPath[Math.min(mainPath.length - 2, mainStartIndex + targetOffset)];
+    // Branches have three valid outcomes: reconnect to the main route,
+    // terminate as a dead end, or open into a separate room.
+    const outcomeRoll = random();
+    const outcome: 'loop' | 'dead-end' | 'room' =
+      outcomeRoll < 0.42 ? 'loop' : outcomeRoll < 0.78 ? 'dead-end' : 'room';
     const direction = random() < 0.5 ? -1 : 1;
-    const sideLength = 3 + Math.floor(random() * 5);
     const path: GridCell[] = [{ x: startCell.x, z: startCell.z }];
     let bx = startCell.x;
     let bz = startCell.z;
+    const sideLength = 3 + Math.floor(random() * 5);
 
+    // Leave the main route first, then make a few orthogonal turns so branches
+    // read as paths rather than identical straight spokes.
     for (let i = 0; i < sideLength; i++) {
       bz += direction;
       appendStep(path, bx, bz);
     }
-    while (bx !== target.x) {
-      bx += Math.sign(target.x - bx);
+    const travelLength = outcome === 'loop'
+      ? 4 + Math.floor(random() * 9)
+      : 5 + Math.floor(random() * 10);
+    const forwardDirection = random() < 0.78 ? 1 : -1;
+    for (let i = 0; i < travelLength; i++) {
+      const turn = random();
+      if (turn < 0.72) {
+        bx += forwardDirection;
+      } else {
+        bz += random() < 0.5 ? -1 : 1;
+      }
       appendStep(path, bx, bz);
     }
-    while (bz !== target.z) {
-      bz += Math.sign(target.z - bz);
-      appendStep(path, bx, bz);
+
+    if (outcome === 'loop') {
+      // Join a later main-route tile. The branch is optional, but reconnects.
+      const targetOffset = 6 + Math.floor(random() * Math.max(1, Math.min(15, remaining - 5)));
+      const target = mainPath[Math.min(mainPath.length - 2, mainStartIndex + targetOffset)];
+      while (bx !== target.x) {
+        bx += Math.sign(target.x - bx);
+        appendStep(path, bx, bz);
+      }
+      while (bz !== target.z) {
+        bz += Math.sign(target.z - bz);
+        appendStep(path, bx, bz);
+      }
+    } else if (outcome === 'room') {
+      // A room is a wider destination at the end of its own branch.
+      const roomRadius = 2 + Math.floor(random() * 2);
+      expandRoom({ x: bx, z: bz }, roomRadius, roomCells);
     }
+    // Dead-end branches intentionally stop without reconnecting or creating a room.
     branchPaths.push(path);
   }
   const landmarks: TileLandmark[] = [
@@ -144,7 +172,6 @@ export function generateTileMap(seed: number, options: {
     });
   }
 
-  const roomCells = new Map<string, GridCell>();
   // Entry, exit and landmark spaces are broad 5 x 5 tile rooms.
   for (const landmark of landmarks) expandRoom(landmark.cell, 2, roomCells);
 
@@ -187,12 +214,8 @@ export function validateTileMap(map: TileMap): void {
     if (!branch.length || !mainKeys.has(cellKey(branch[0].x, branch[0].z)) || !isAdjacentPath(branch)) {
       throw new Error('Generated branch is disconnected or contains a non-adjacent step.');
     }
-    const branchEnd = branch[branch.length - 1];
-    const startIndex = map.mainPath.findIndex(cell => cell.x === branch[0].x && cell.z === branch[0].z);
-    const endIndex = map.mainPath.findIndex(cell => cell.x === branchEnd.x && cell.z === branchEnd.z);
-    if (endIndex <= startIndex) {
-      throw new Error('Generated branch does not reconnect to a later main-route tile toward the exit.');
-    }
+    // Branches may reconnect, terminate naturally, or finish in a room.
+    // Only the main route is required to reach the exit.
   }
   const walkable = new Set(map.walkableCells.map(cell => cellKey(cell.x, cell.z)));
   const entryKey = cellKey(map.entrance.x, map.entrance.z);
