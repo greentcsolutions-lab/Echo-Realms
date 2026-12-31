@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {GameScene} from '../world/GameScene';
 
 type RealmId = 'shattered-reach' | 'hollow-march';
+type DebugStats = { fps:number; renderedTiles:number; renderedFloors:number; visibleDecorations:number; totalDecorations:number; drawCalls:number; triangles:number };
 
 function VirtualJoystick({onMove}:{onMove:(x:number,y:number)=>void}) {
   const baseRef=useRef<HTMLDivElement>(null);
@@ -65,6 +66,7 @@ export default function App(){
   const [selectedRealm,setSelectedRealm]=useState<RealmId>('hollow-march');
   const [ready,setReady]=useState(false);
   const [assetStatus,setAssetStatus]=useState('Preparing environment…');
+  const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
   const realm=realms.find(item=>item.id===activeRealm);
 
   useEffect(()=>{
@@ -74,7 +76,9 @@ export default function App(){
     const scene=new GameScene(host,setAssetStatus,activeRealm==='shattered-reach'?0:1);
     sceneRef.current=scene;
     setReady(true);
+    const statsTimer=window.setInterval(()=>setDebugStats(scene.getDebugStats()),250);
     return()=>{
+      window.clearInterval(statsTimer);
       sceneRef.current=null;
       scene.dispose();
       setReady(false);
@@ -133,7 +137,18 @@ export default function App(){
       <div className="scene-host" ref={hostRef}/>
       <div className="vignette"/>
       <div className="location-card"><span className="eyebrow">CURRENT REALM</span><h1>{realm?.name}</h1><p>A newly formed instance awaits.</p></div>
-      <div className="scene-status"><span>{ready?'WORLD ONLINE':'INITIALIZING WORLD'}</span><small className="asset-status">{assetStatus}</small></div>
+      <div className="scene-status"><span>{ready?'WORLD ONLINE':'INITIALIZING WORLD'}</span><div className="debug-panel" aria-label="Developer rendering diagnostics">
+        <div className="debug-panel-heading">RENDER DIAGNOSTICS</div>
+        <div className="debug-metrics">
+          <div className="debug-metric debug-fps"><strong>{debugStats.fps.toFixed(0)}</strong><span>FPS</span></div>
+          <div className="debug-metric"><strong>{debugStats.renderedTiles.toLocaleString()}</strong><span>TILES VISIBLE</span></div>
+          <div className="debug-metric"><strong>{debugStats.renderedFloors.toLocaleString()}</strong><span>FLOORS VISIBLE</span></div>
+          <div className="debug-metric"><strong>{debugStats.visibleDecorations}/{debugStats.totalDecorations}</strong><span>DECORATIONS</span></div>
+          <div className="debug-metric"><strong>{debugStats.drawCalls.toLocaleString()}</strong><span>DRAW CALLS</span></div>
+          <div className="debug-metric"><strong>{debugStats.triangles.toLocaleString()}</strong><span>TRIANGLES</span></div>
+        </div>
+        <small className="asset-status">{assetStatus}</small>
+      </div></div>
       <div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>
       <VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
       <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/>
