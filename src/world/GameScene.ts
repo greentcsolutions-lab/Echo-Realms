@@ -39,6 +39,8 @@ export class GameScene {
   private resizeObserver: ResizeObserver;
   private developerMode = true;
   private readonly cameraTarget = new THREE.Vector3(0, 1.2, 0);
+  private readonly cameraOffset = new THREE.Vector3(22, 23.8, 22);
+  private zoomLevel = 1;
   private readonly heldKeys = new Set<string>();
   private readonly virtualStick = new THREE.Vector2();
   private moveTarget: THREE.Vector3 | null = null;
@@ -65,8 +67,9 @@ export class GameScene {
     this.scene.fog = this.graphicsSettings.fog ? new THREE.Fog('#111a22', 42, this.graphicsSettings.renderDistance) : null;
     const aspect = Math.max(host.clientWidth, 1) / Math.max(host.clientHeight, 1);
     this.camera = new THREE.OrthographicCamera(-15 * aspect, 15 * aspect, 15, -15, 0.1, 180);
-    this.camera.position.set(22, 25, 22);
+    this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
     this.camera.lookAt(this.cameraTarget);
+    this.updateFrustum();
     this.renderer = this.createRenderer();
     host.appendChild(this.renderer.domElement);
     this.buildWorld(initialRealmIndex);
@@ -270,15 +273,28 @@ export class GameScene {
 
   private wheel = (event: WheelEvent) => {
     event.preventDefault();
+    this.adjustZoom(event.deltaY > 0 ? -0.1 : 0.1);
   };
 
-  private updateFrustum() {}
+  private updateFrustum() {
+    const aspect = Math.max(this.host.clientWidth, 1) / Math.max(this.host.clientHeight, 1);
+    const halfHeight = 15 / this.zoomLevel;
+    this.camera.left = -halfHeight * aspect;
+    this.camera.right = halfHeight * aspect;
+    this.camera.top = halfHeight;
+    this.camera.bottom = -halfHeight;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private updateCameraFollow() {
+    if (!this.playerCharacter || this.realmIndex === 2) return;
+    this.cameraTarget.set(this.playerCharacter.position.x, 1.2, this.playerCharacter.position.z);
+    this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
+    this.camera.lookAt(this.cameraTarget);
+  }
 
   private resize() {
-    const aspect = Math.max(this.host.clientWidth, 1) / Math.max(this.host.clientHeight, 1);
-    this.camera.left = -15 * aspect;
-    this.camera.right = 15 * aspect;
-    this.camera.updateProjectionMatrix();
+    this.updateFrustum();
     this.renderer.setSize(this.host.clientWidth, this.host.clientHeight);
   }
 
@@ -292,6 +308,7 @@ export class GameScene {
     this.lastFrameTime = now;
     this.playerCharacter?.update(delta);
     this.updatePlayerMovement(delta);
+    this.updateCameraFollow();
     this.renderer.render(this.scene, this.camera);
   };
 
@@ -354,8 +371,16 @@ export class GameScene {
     return this.playerCharacter?.stats.allocateAttribute(attribute) ?? false;
   }
 
-  adjustZoom(_delta: number) {}
-  resetZoom() {}
+  adjustZoom(delta: number) {
+    if (!Number.isFinite(delta) || delta === 0) return;
+    this.zoomLevel = THREE.MathUtils.clamp(this.zoomLevel + delta, 0.6, 2.5);
+    this.updateFrustum();
+  }
+
+  resetZoom() {
+    this.zoomLevel = 1;
+    this.updateFrustum();
+  }
 
   changeRealm() {
     this.buildRealm((this.realmIndex + 1) % 3);
