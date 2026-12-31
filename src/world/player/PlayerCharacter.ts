@@ -211,8 +211,14 @@ export class PlayerCharacter {
       // the hand instead of intersecting the Knight's fingers.
       // The shield mesh's local up axis is +Y. Rotate its outline around
       // the forward axis so the pointed bottom hangs vertically downward.
-      alignToModel(shield, leftHand, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
-      shield.position.set(0.035, 0.025, 0.12);
+      const shieldUpright = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+      // Cant the shield outward around the Knight's vertical axis. With the
+      // character facing +Z, +X is the Knight's left side; this keeps the
+      // shield riding the outside of the left forearm instead of folding
+      // across the chest toward the face during the locomotion swing.
+      const shieldOutward = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 5);
+      alignToModel(shield, leftHand, shieldOutward.multiply(shieldUpright));
+      shield.position.set(0.075, 0.025, 0.16);
       leftHand.add(shield);
     } else {
       console.warn('[Echo Realms] Could not find the Knight left-hand bone for shield attachment.', bones.map(bone => bone.name));
