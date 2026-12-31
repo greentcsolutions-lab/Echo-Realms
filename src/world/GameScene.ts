@@ -356,16 +356,15 @@ export class GameScene {
         const kind = object.userData.debugRenderKind;
         if (kind !== 'tile' && kind !== 'floor' && kind !== 'terrain') return;
         if (kind === 'tile') {
+          // InstancedMesh is submitted as a whole when its chunk bounds intersect
+          // the frustum; count the full chunk rather than testing each instance.
           if (object instanceof THREE.InstancedMesh) {
-            const instanceSphere = object.geometry.boundingSphere?.clone();
-            if (!instanceSphere) return;
-            const instanceMatrix = new THREE.Matrix4();
-            const worldMatrix = new THREE.Matrix4();
-            for (let index = 0; index < object.count; index++) {
-              object.getMatrixAt(index, instanceMatrix);
-              worldMatrix.multiplyMatrices(object.matrixWorld, instanceMatrix);
-              const sphere = instanceSphere.clone().applyMatrix4(worldMatrix);
-              if (frustum.intersectsSphere(sphere)) { renderedTiles++; renderedFloors++; }
+            if (object.geometry.boundingSphere) {
+              const sphere = object.geometry.boundingSphere.clone().applyMatrix4(object.matrixWorld);
+              if (frustum.intersectsSphere(sphere)) {
+                renderedTiles += object.count;
+                renderedFloors += object.count;
+              }
             }
             return;
           }
