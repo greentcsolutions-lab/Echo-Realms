@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {GameScene} from '../world/GameScene';
+import {GameScene, DEFAULT_GRAPHICS_SETTINGS, type GraphicsSettings} from '../world/GameScene';
 
 type RealmId = 'shattered-reach' | 'hollow-march';
 type DebugStats = { fps:number; renderedTiles:number; renderedFloors:number; terrainPlanes:number; visibleDecorations:number; totalDecorations:number; drawCalls:number; triangles:number };
@@ -67,13 +67,20 @@ export default function App(){
   const [ready,setReady]=useState(false);
   const [assetStatus,setAssetStatus]=useState('Preparing environment…');
   const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,terrainPlanes:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
+  const [graphicsOpen,setGraphicsOpen]=useState(false);
+  const [graphicsSettings,setGraphicsSettings]=useState<GraphicsSettings>(()=>{
+    try {
+      const saved=window.localStorage.getItem('echo-realms-graphics');
+      return saved ? {...DEFAULT_GRAPHICS_SETTINGS,...JSON.parse(saved)} : {...DEFAULT_GRAPHICS_SETTINGS};
+    } catch { return {...DEFAULT_GRAPHICS_SETTINGS}; }
+  });
   const realm=realms.find(item=>item.id===activeRealm);
 
   useEffect(()=>{
     if(!activeRealm)return;
     const host=hostRef.current;
     if(!host)return;
-    const scene=new GameScene(host,setAssetStatus,activeRealm==='shattered-reach'?0:1);
+    const scene=new GameScene(host,setAssetStatus,activeRealm==='shattered-reach'?0:1,graphicsSettings);
     sceneRef.current=scene;
     setReady(true);
     const statsTimer=window.setInterval(()=>setDebugStats(scene.getDebugStats()),250);
@@ -84,6 +91,15 @@ export default function App(){
       setReady(false);
     };
   },[activeRealm]);
+
+  useEffect(()=>{
+    try { window.localStorage.setItem('echo-realms-graphics',JSON.stringify(graphicsSettings)); } catch { /* Storage may be unavailable in private browsing. */ }
+    sceneRef.current?.applyGraphicsSettings(graphicsSettings);
+  },[graphicsSettings]);
+
+  const updateGraphics=<K extends keyof GraphicsSettings>(key:K,value:GraphicsSettings[K])=>{
+    setGraphicsSettings(current=>({...current,[key]:value}));
+  };
 
   if(!activeRealm){
     return <main className="shell realm-select-shell">
@@ -131,7 +147,7 @@ export default function App(){
     <header className="topbar">
       <div className="brand"><span className="sigil">E</span><div><strong>ECHO REALMS</strong><small>PROCEDURAL INSTANCE</small></div></div>
       <div className="realm-label"><span className="status-dot"/> {realm?.name}</div>
-      <div className="top-actions"><span className="build-tag">FOUNDATION BUILD</span></div>
+      <div className="top-actions"><button className="graphics-toggle" type="button" onClick={()=>setGraphicsOpen(open=>!open)} aria-expanded={graphicsOpen}>GRAPHICS <span>⚙</span></button><span className="build-tag">FOUNDATION BUILD</span></div>
     </header>
     <section className="viewport-wrap">
       <div className="scene-host" ref={hostRef}/>
@@ -153,6 +169,22 @@ export default function App(){
       <div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>
       <VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
       <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/>
+      {graphicsOpen&&<aside className="graphics-panel" aria-label="Graphics options">
+        <div className="graphics-panel-header"><div><span className="eyebrow">PLAYER SETTINGS</span><h2>Graphics Options</h2></div><button type="button" className="graphics-close" onClick={()=>setGraphicsOpen(false)} aria-label="Close graphics options">×</button></div>
+        <div className="graphics-options">
+          <label className="graphics-option"><span><strong>Render Scale</strong><small>Lower values improve performance.</small></span><output>{graphicsSettings.pixelRatio.toFixed(2)}×</output><input type="range" min="0.5" max="2" step="0.25" value={graphicsSettings.pixelRatio} onChange={event=>updateGraphics('pixelRatio',Number(event.target.value))}/></label>
+          <label className="graphics-option graphics-check"><span><strong>Antialiasing</strong><small>Smoother edges; may cost performance.</small></span><input type="checkbox" checked={graphicsSettings.antialias} onChange={event=>updateGraphics('antialias',event.target.checked)}/></label>
+          <label className="graphics-option graphics-check"><span><strong>Dynamic Shadows</strong><small>Disable to reduce GPU workload.</small></span><input type="checkbox" checked={graphicsSettings.shadows} onChange={event=>updateGraphics('shadows',event.target.checked)}/></label>
+          <label className="graphics-option"><span><strong>Shadow Resolution</strong><small>Higher resolution costs more memory.</small></span><select value={graphicsSettings.shadowMapSize} onChange={event=>updateGraphics('shadowMapSize',Number(event.target.value) as GraphicsSettings['shadowMapSize'])}><option value="512">512 (Low)</option><option value="1024">1024 (Medium)</option><option value="2048">2048 (High)</option></select></label>
+          <label className="graphics-option"><span><strong>Shadow Filtering</strong><small>Controls shadow edge softness.</small></span><select value={graphicsSettings.shadowType} onChange={event=>updateGraphics('shadowType',event.target.value as GraphicsSettings['shadowType'])}><option value="basic">Basic (Fast)</option><option value="pcf">PCF</option><option value="soft">Soft PCF</option></select></label>
+          <label className="graphics-option"><span><strong>Tone Mapping</strong><small>Controls scene brightness and contrast.</small></span><select value={graphicsSettings.toneMapping} onChange={event=>updateGraphics('toneMapping',event.target.value as GraphicsSettings['toneMapping'])}><option value="none">None</option><option value="linear">Linear</option><option value="aces">ACES Filmic</option></select></label>
+          <label className="graphics-option"><span><strong>Exposure</strong><small>Adjust overall rendered brightness.</small></span><output>{graphicsSettings.exposure.toFixed(2)}</output><input type="range" min="0.5" max="1.8" step="0.05" value={graphicsSettings.exposure} onChange={event=>updateGraphics('exposure',Number(event.target.value))}/></label>
+          <label className="graphics-option graphics-check"><span><strong>Distance Fog</strong><small>Atmospheric depth effect.</small></span><input type="checkbox" checked={graphicsSettings.fog} onChange={event=>updateGraphics('fog',event.target.checked)}/></label>
+          <label className="graphics-option"><span><strong>Fog Distance</strong><small>Maximum visible environment distance.</small></span><output>{graphicsSettings.renderDistance} m</output><input type="range" min="60" max="180" step="10" value={graphicsSettings.renderDistance} disabled={!graphicsSettings.fog} onChange={event=>updateGraphics('renderDistance',Number(event.target.value))}/></label>
+          <label className="graphics-option"><span><strong>Texture Filtering</strong><small>Higher values sharpen angled textures.</small></span><select value={graphicsSettings.textureFiltering} onChange={event=>updateGraphics('textureFiltering',Number(event.target.value) as GraphicsSettings['textureFiltering'])}><option value="1">Low · 1×</option><option value="4">Medium · 4×</option><option value="8">High · 8×</option><option value="16">Ultra · 16×</option></select></label>
+        </div>
+        <div className="graphics-panel-footer"><span>Changes apply immediately and save on this device.</span><button type="button" onClick={()=>setGraphicsSettings({...DEFAULT_GRAPHICS_SETTINGS})}>RESET DEFAULTS</button></div>
+      </aside>}
     </section>
     <footer className="bottombar">
       <div className="footer-mark"><span className="status-dot"/> CLIENT RUNTIME ACTIVE</div>
