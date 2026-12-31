@@ -483,6 +483,64 @@ export class GameScene {
     this.camera.lookAt(this.cameraTarget);
   }
 
+  /** Move the Knight using screen-relative WASD input while Playing Mode is active. */
+  private updatePlayerMovement(deltaSeconds: number) {
+    const player = this.playerCharacter;
+    if (this.developerMode || !player || deltaSeconds <= 0) return;
+
+    this.camera.updateMatrixWorld(true);
+    const screenRight = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    screenRight.y = 0;
+    screenRight.normalize();
+    const screenUp = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+    screenUp.y = 0;
+    screenUp.normalize();
+
+    const direction = new THREE.Vector3();
+    if (this.heldKeys.has('d')) direction.add(screenRight);
+    if (this.heldKeys.has('a')) direction.sub(screenRight);
+    if (this.heldKeys.has('w')) direction.add(screenUp);
+    if (this.heldKeys.has('s')) direction.sub(screenUp);
+
+    const moving = direction.lengthSq() > 0.0001;
+    player.setMoving(moving);
+    if (!moving) return;
+
+    direction.normalize();
+    const speed = 6.5;
+    const from = player.position;
+    const destination = this.resolvePlayerMovement(
+      from.x, from.z,
+      from.x + direction.x * speed * deltaSeconds,
+      from.z + direction.z * speed * deltaSeconds,
+      0.38
+    );
+    const movedX = destination.x - from.x;
+    const movedZ = destination.z - from.z;
+    if (movedX * movedX + movedZ * movedZ > 0.000001) {
+      player.setPosition(destination.x, destination.z);
+      player.setFacing(Math.atan2(movedX, movedZ));
+    } else {
+      player.setMoving(false);
+    }
+  }
+
+  /** Smoothly keep the player near the center without changing the isometric camera angle. */
+  private updatePlayerCamera(deltaSeconds: number) {
+    if (this.developerMode || !this.playerCharacter) return;
+    const position = this.playerCharacter.position;
+    const follow = 1 - Math.exp(-8 * deltaSeconds);
+    const nextX = THREE.MathUtils.lerp(this.cameraTarget.x, position.x, follow);
+    const nextZ = THREE.MathUtils.lerp(this.cameraTarget.z, position.z, follow);
+    const shiftX = nextX - this.cameraTarget.x;
+    const shiftZ = nextZ - this.cameraTarget.z;
+    this.cameraTarget.x = nextX;
+    this.cameraTarget.z = nextZ;
+    this.camera.position.x += shiftX;
+    this.camera.position.z += shiftZ;
+    this.camera.lookAt(this.cameraTarget);
+  }
+
   /** Adjust camera zoom from mouse wheel or touch controls. */
   adjustZoom(direction: number) {
     if (!Number.isFinite(direction) || direction === 0) return;
@@ -529,6 +587,8 @@ export class GameScene {
       this.fps = this.fps ? this.fps * 0.85 + instantaneousFps * 0.15 : instantaneousFps;
     }
     this.updatePan(deltaSeconds);
+    this.updatePlayerMovement(deltaSeconds);
+    this.updatePlayerCamera(deltaSeconds);
     this.playerCharacter?.update(deltaSeconds);
     // Asset placement/frustum checks are much heavier than the final render. Run them
     // at 10 Hz instead of every animation frame; the load margin hides the interval.
