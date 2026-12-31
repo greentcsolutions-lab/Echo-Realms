@@ -114,7 +114,9 @@ export class GameScene {
     this.cameraTarget.set(0, 1.2, 0);
     this.camera.position.set(22, 25, 22);
     this.camera.lookAt(this.cameraTarget);
-    // A fresh seed is generated for every realm entry, including re-entering the same realm.\n    const seed = Math.floor(Math.random() * 0x7fffffff);\n    const world = generateWorld({ seed, biome: index===0?'shattered-reach':'hollow-march' });
+    // A fresh seed is generated for every realm entry, including re-entering the same realm.
+    const seed = Math.floor(Math.random() * 0x7fffffff);
+    const world = generateWorld({ seed, biome: index===0?'shattered-reach':'hollow-march' });
     this.worldGroup = world.group;
     this.collisionWorld = world.collision;
     this.scene.add(world.group);
