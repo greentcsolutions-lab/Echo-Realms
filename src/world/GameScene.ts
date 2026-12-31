@@ -42,7 +42,6 @@ export class GameScene {
   private readonly heldKeys = new Set<string>();
   private readonly virtualStick = new THREE.Vector2();
   private moveTarget: THREE.Vector3 | null = null;
-  private moveTargetRunning = true;
   private lastFrameTime = 0;
   private debugStats = { fps: 0, renderedTiles: 0, renderedFloors: 0, terrainPlanes: 0, visibleDecorations: 0, totalDecorations: 0, drawCalls: 0, triangles: 0 };
   private readonly host: HTMLElement;
@@ -216,11 +215,10 @@ export class GameScene {
         0,
         this.selectedAttackTarget.position.z + dz / length * 2.1
       );
-      this.moveTargetRunning = true;
     }
   }
 
-  private updateSoftLock(player: PlayerCharacter) {
+  private updateSoftLock() {
     if (!this.selectedAttackTarget) return;
     if (!this.getCombatTargets().includes(this.selectedAttackTarget)) {
       this.selectedAttackTarget = null;
@@ -324,7 +322,7 @@ export class GameScene {
     const moving = direction.lengthSq() > 0.0001;
     player.setMoving(moving, !this.heldKeys.has('shift'));
     if (!moving) {
-      this.updateSoftLock(player);
+      this.updateSoftLock();
       return;
     }
     direction.normalize();
