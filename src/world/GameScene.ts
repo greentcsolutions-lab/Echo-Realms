@@ -453,6 +453,12 @@ export class GameScene {
       this.heldKeys.add('shift');
       return;
     }
+    if (key === 'j' && !this.developerMode) {
+      event.preventDefault();
+      this.moveTarget = null;
+      this.playerCharacter?.attack();
+      return;
+    }
     if (['w', 'a', 's', 'd'].includes(key)) {
       event.preventDefault();
       this.heldKeys.add(key);
@@ -533,6 +539,7 @@ export class GameScene {
   private updatePlayerMovement(deltaSeconds: number) {
     const player = this.playerCharacter;
     if (this.developerMode || !player || deltaSeconds <= 0) return;
+    if (player.isAttacking) return;
 
     this.camera.updateMatrixWorld(true);
     const screenRight = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
