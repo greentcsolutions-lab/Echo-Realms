@@ -35,7 +35,8 @@ export class CollisionWorld {
   }
 
   addSolidRect(x: number, z: number, width: number, depth: number, tag?: string) {
-    this.addProfile({ id: tag ?? `solid-${this.profiles.length}`, x, z, shape: { type: 'rect', width, depth }, behavior: 'solid' });
+    // Legacy rectangle registration remains supported for generated architecture.
+    this.solids.push({ x, z, halfWidth: width / 2, halfDepth: depth / 2, tag });
   }
 
   addProfile(profile: CollisionProfile) {
