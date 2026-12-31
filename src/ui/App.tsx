@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {GameScene} from '../world/GameScene';
 
 type RealmId = 'shattered-reach' | 'hollow-march';
-type DebugStats = { fps:number; renderedTiles:number; renderedFloors:number; visibleDecorations:number; totalDecorations:number; drawCalls:number; triangles:number };
+type DebugStats = { fps:number; renderedTiles:number; renderedFloors:number; terrainPlanes:number; visibleDecorations:number; totalDecorations:number; drawCalls:number; triangles:number };
 
 function VirtualJoystick({onMove}:{onMove:(x:number,y:number)=>void}) {
   const baseRef=useRef<HTMLDivElement>(null);
@@ -66,7 +66,7 @@ export default function App(){
   const [selectedRealm,setSelectedRealm]=useState<RealmId>('hollow-march');
   const [ready,setReady]=useState(false);
   const [assetStatus,setAssetStatus]=useState('Preparing environment…');
-  const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
+  const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,terrainPlanes:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
   const realm=realms.find(item=>item.id===activeRealm);
 
   useEffect(()=>{
@@ -142,7 +142,8 @@ export default function App(){
         <div className="debug-metrics">
           <div className="debug-metric debug-fps"><strong>{debugStats.fps.toFixed(0)}</strong><span>FPS</span></div>
           <div className="debug-metric"><strong>{debugStats.renderedTiles.toLocaleString()}</strong><span>TILES VISIBLE</span></div>
-          <div className="debug-metric"><strong>{debugStats.renderedFloors.toLocaleString()}</strong><span>FLOORS VISIBLE</span></div>
+          <div className="debug-metric"><strong>{debugStats.renderedFloors.toLocaleString()}</strong><span>FLOOR MESHES</span></div>
+          <div className="debug-metric"><strong>{debugStats.terrainPlanes.toLocaleString()}</strong><span>TERRAIN PLANES</span></div>
           <div className="debug-metric"><strong>{debugStats.visibleDecorations}/{debugStats.totalDecorations}</strong><span>DECORATIONS</span></div>
           <div className="debug-metric"><strong>{debugStats.drawCalls.toLocaleString()}</strong><span>DRAW CALLS</span></div>
           <div className="debug-metric"><strong>{debugStats.triangles.toLocaleString()}</strong><span>TRIANGLES</span></div>
