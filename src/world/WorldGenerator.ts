@@ -180,8 +180,23 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   for(const cell of map.walkableCells){
     for(const [dx,dz] of directions){
       if(isWalkable(walkable,cell.x+dx,cell.z+dz))continue;
-      const isEntryOpening=cell.x===map.entrance.x-2&&cell.z===map.entrance.z&&dx===-1;
-      const isExitOpening=cell.x===map.exit.x+2&&cell.z===map.exit.z&&dx===1;
+      const entryDirection = {
+        x: map.entrance.x - map.mainPath[1].x,
+        z: map.entrance.z - map.mainPath[1].z
+      };
+      const exitPrevious = map.mainPath[map.mainPath.length - 2];
+      const exitDirection = {
+        x: map.exit.x - exitPrevious.x,
+        z: map.exit.z - exitPrevious.z
+      };
+      const isEntryOpening =
+        cell.x === map.entrance.x + entryDirection.x * 2 &&
+        cell.z === map.entrance.z + entryDirection.z * 2 &&
+        dx === entryDirection.x && dz === entryDirection.z;
+      const isExitOpening =
+        cell.x === map.exit.x + exitDirection.x * 2 &&
+        cell.z === map.exit.z + exitDirection.z * 2 &&
+        dx === exitDirection.x && dz === exitDirection.z;
       if(isEntryOpening||isExitOpening)continue;
       wallEdges.push({cell,dx,dz});
     }
@@ -215,10 +230,25 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   for(const landmark of map.landmarks){
     const x=worldX(landmark.cell,cellSize),z=worldZ(landmark.cell,cellSize);
     if(landmark.kind==='entry'){
-      const doorway=createDoorway();doorway.rotation.y=Math.PI/2;
-      doorway.position.set(x-2.5*cellSize,0.27,z);root.add(doorway);
-      collision.addSolidRect(doorway.position.x,z-1.5,0.8,1,'entry-doorway-post');
-      collision.addSolidRect(doorway.position.x,z+1.5,0.8,1,'entry-doorway-post');
+      const next = map.mainPath[1];
+      const outwardX = map.entrance.x - next.x;
+      const outwardZ = map.entrance.z - next.z;
+      const tangentX = -outwardZ;
+      const tangentZ = outwardX;
+      const doorway=createDoorway();
+      doorway.rotation.y=Math.atan2(-outwardX,outwardZ);
+      doorway.position.set(
+        x+outwardX*2.5*cellSize,0.27,z+outwardZ*2.5*cellSize
+      );
+      root.add(doorway);
+      collision.addSolidRect(
+        doorway.position.x+tangentX*1.5,doorway.position.z+tangentZ*1.5,
+        0.8,1,'entry-doorway-post'
+      );
+      collision.addSolidRect(
+        doorway.position.x-tangentX*1.5,doorway.position.z-tangentZ*1.5,
+        0.8,1,'entry-doorway-post'
+      );
     } else if(landmark.kind==='sanctum'){
       addExitPortal(root,x,z);
     }
