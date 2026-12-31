@@ -59,6 +59,7 @@ export class GameScene {
   private playerCharacter: PlayerCharacter | null = null;
   private trainingDummyStats: CharacterStats | null = null;
   private trainingDummy: THREE.Group | null = null;
+  private selectedAttackTarget: THREE.Object3D | null = null;
   private dummyFlashRemaining = 0;
   private dummyOriginalMaterials: Array<{ mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }> = [];
   private readonly floatingDamageNumbers: Array<{ sprite: THREE.Sprite; age: number; duration: number; baseX: number }> = [];
@@ -190,6 +191,7 @@ export class GameScene {
     this.playerCharacter = null;
     this.trainingDummyStats = null;
     this.trainingDummy = null;
+    this.selectedAttackTarget = null;
     this.dummyFlashRemaining = 0;
     this.dummyOriginalMaterials = [];
     for (const entry of this.floatingDamageNumbers) { entry.sprite.material.map?.dispose(); entry.sprite.material.dispose(); entry.sprite.removeFromParent(); }
@@ -256,6 +258,7 @@ export class GameScene {
     this.trainingDummyStats = new CharacterStats({ power: 0, toughness: 0, agility: 0 }, true);
     trainingDummy.userData.characterStats = this.trainingDummyStats;
     trainingDummy.userData.characterName = 'Training Dummy';
+    trainingDummy.userData.combatTarget = true;
     trainingDummy.userData.infiniteHealth = true;
     trainingDummy.userData.armor = 0;
     trainingDummy.userData.evadeChance = 0;
@@ -475,18 +478,53 @@ export class GameScene {
     return this.playerCharacter?.stats.awardExperience(amount) ?? 0;
   }
 
+  private getCombatTargets() {
+    if (this.realmIndex === 2 || !this.trainingDummy) return [];
+    return [this.trainingDummy].filter(target => target.userData.combatTarget === true);
+  }
+
+  private getNearestCombatTarget(maxDistance = Number.POSITIVE_INFINITY) {
+    const player = this.playerCharacter;
+    if (!player) return null;
+    let nearest: THREE.Object3D | null = null;
+    let nearestDistance = maxDistance;
+    for (const target of this.getCombatTargets()) {
+      const distance = Math.hypot(target.position.x - player.position.x, target.position.z - player.position.z);
+      if (distance < nearestDistance) { nearest = target; nearestDistance = distance; }
+    }
+    return nearest;
+  }
+
+  private targetDistance(target: THREE.Object3D) {
+    const player = this.playerCharacter;
+    return player ? Math.hypot(target.position.x - player.position.x, target.position.z - player.position.z) : Number.POSITIVE_INFINITY;
+  }
+
   private resolvePlayerAttack() {
-    const player = this.playerCharacter, dummy = this.trainingDummy;
-    if (!player || !dummy || this.realmIndex === 2) return;
-    const dx = dummy.position.x - player.position.x, dz = dummy.position.z - player.position.z;
-    const distance = Math.hypot(dx, dz);
-    if (distance > 3.65 || distance < 0.001) return;
-    const facing = player.getFacing();
-    const dot = (dx / distance) * Math.sin(facing) + (dz / distance) * Math.cos(facing);
-    if (dot < 0.05) return;
+    const player = this.playerCharacter;
+    if (!player || this.realmIndex === 2) return;
+    const target = this.selectedAttackTarget && this.getCombatTargets().includes(this.selectedAttackTarget)
+      ? this.selectedAttackTarget : this.getNearestCombatTarget(3.9);
+    if (!target || this.targetDistance(target) > 3.9 || target !== this.trainingDummy) return;
+    const dummy = this.trainingDummy;
     const damage = Math.max(1, Math.round(20 * player.stats.getSnapshot().physicalDamageMultiplier));
     this.flashTrainingDummy();
     this.spawnDamageNumber(damage, dummy.position.x, dummy.position.z);
+  }
+
+  /** Turn toward a nearby combatant, with a selected mouse target taking priority. */
+  private updateTargetLockOn() {
+    const player = this.playerCharacter;
+    if (!player || this.developerMode || player.isAttacking) return;
+    const target = this.selectedAttackTarget && this.getCombatTargets().includes(this.selectedAttackTarget)
+      ? this.selectedAttackTarget : this.getNearestCombatTarget(5.5);
+    if (!target || this.targetDistance(target) > 5.5) return;
+    const dx = target.position.x - player.position.x, dz = target.position.z - player.position.z;
+    if (dx * dx + dz * dz < 0.0001) return;
+    const desired = Math.atan2(dx, dz);
+    const current = player.getFacing();
+    const difference = Math.atan2(Math.sin(desired - current), Math.cos(desired - current));
+    player.setFacing(current + difference * 0.22);
   }
 
   private flashTrainingDummy() {
@@ -588,7 +626,8 @@ export class GameScene {
     if (key === 'j' && !this.developerMode) {
       event.preventDefault();
       this.moveTarget = null;
-      this.playerCharacter?.attack();
+      this.selectedAttackTarget = this.getNearestCombatTarget(3.9);
+      if (this.selectedAttackTarget) this.playerCharacter?.attack();
       return;
     }
     if (['w', 'a', 's', 'd'].includes(key)) {
@@ -616,6 +655,28 @@ export class GameScene {
       -((event.clientY-rect.top)/rect.height)*2+1
     );
     this.raycaster.setFromCamera(this.pointerNdc,this.camera);
+    const targetHits = this.raycaster.intersectObjects(this.getCombatTargets(), true);
+    const clickedHit = targetHits[0];
+    if (clickedHit) {
+      let target: THREE.Object3D | null = clickedHit.object;
+      while (target && target.userData.combatTarget !== true) target = target.parent;
+      if (target) {
+        this.selectedAttackTarget = target;
+        this.heldKeys.clear();
+        if (this.targetDistance(target) <= 3.9) {
+          this.moveTarget = null;
+          this.playerCharacter.attack();
+        } else {
+          const dx = this.playerCharacter.position.x - target.position.x;
+          const dz = this.playerCharacter.position.z - target.position.z;
+          const length = Math.max(Math.hypot(dx, dz), 0.001);
+          this.moveTarget = new THREE.Vector3(target.position.x + dx / length * 2.1, 0, target.position.z + dz / length * 2.1);
+          this.moveTargetRunning = !event.shiftKey;
+        }
+        return;
+      }
+    }
+    this.selectedAttackTarget = null;
     const ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
     const point=new THREE.Vector3();
     if(!this.raycaster.ray.intersectPlane(ground,point))return;
@@ -629,6 +690,7 @@ export class GameScene {
     this.clearKeys();
     this.virtualStick.set(0,0);
     this.moveTarget=null;
+    this.selectedAttackTarget = null;
     // Playing Mode deliberately prevents zooming far enough out to lose the player.
     const minimumZoom=enabled?0.55:1.65;
     this.zoom=THREE.MathUtils.clamp(this.zoom,minimumZoom,5.0);
@@ -724,6 +786,10 @@ export class GameScene {
       if(clickMoving)this.moveTarget=null;
     }
     if(clickMoving&&this.moveTarget&&Math.hypot(this.moveTarget.x-player.position.x,this.moveTarget.z-player.position.z)<=0.22)this.moveTarget=null;
+    if (this.selectedAttackTarget && !player.isAttacking && this.targetDistance(this.selectedAttackTarget) <= 3.9) {
+      this.moveTarget = null;
+      player.attack();
+    }
   }
 
   /** Lock the camera target to the Knight in Playing Mode; preserve the isometric offset. */
@@ -786,6 +852,7 @@ export class GameScene {
     }
     this.updatePan(deltaSeconds);
     this.updatePlayerMovement(deltaSeconds);
+    this.updateTargetLockOn();
     this.updatePlayerCamera();
     this.playerCharacter?.update(deltaSeconds);
     this.updateCombatFeedback(deltaSeconds);
