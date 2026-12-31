@@ -184,28 +184,52 @@ function addWallRuns(
     const group=groups.get(key)??{axis,fixed,indices:[]};
     group.indices.push(index);groups.set(key,group);
   }
-  let runIndex=0;
+
+  // Resolve contiguous runs first so each endpoint can detect a perpendicular
+  // run meeting it. Trimming those ends creates a clean butt joint at corners.
+  const runs:Array<{axis:'x'|'z';fixed:number;first:number;last:number}>=[];
   for(const group of groups.values()){
     const indices=[...new Set(group.indices)].sort((a,b)=>a-b);
-    let start=indices[0],previous=indices[0];
-    const addRun=(first:number,last:number)=>{
-      const length=(last-first+1)*cellSize;
-      const along=(first+last)*cellSize/2;
-      const wall=createStoneWallRun(length,2.5,0.9,seed+runIndex*7919);
-      const x=group.axis==='x'?along:group.fixed;
-      const z=group.axis==='x'?group.fixed:along;
-      wall.rotation.y=group.axis==='z'?Math.PI/2:0;
-      wall.position.set(x,0,z);
-      wall.traverse(object => { if (object instanceof THREE.Mesh) object.userData.mergeStaticArchitecture = true; });
-      root.add(wall);
-      collision.addSolidRect(x,z,group.axis==='x'?length:0.9,group.axis==='x'?0.9:length,'tile-boundary-wall');
-      runIndex++;
-    };
+    if(!indices.length)continue;
+    let first=indices[0],previous=indices[0];
     for(let i=1;i<indices.length;i++){
-      if(indices[i]!==previous+1){addRun(start,previous);start=indices[i];}
+      if(indices[i]!==previous+1){
+        runs.push({axis:group.axis,fixed:group.fixed,first,last:previous});
+        first=indices[i];
+      }
       previous=indices[i];
     }
-    addRun(start,previous);
+    runs.push({axis:group.axis,fixed:group.fixed,first,last:previous});
+  }
+
+  const halfDepth=0.45;
+  for(let runIndex=0;runIndex<runs.length;runIndex++){
+    const run=runs[runIndex];
+    const rawStart=(run.first-0.5)*cellSize;
+    const rawEnd=(run.last+0.5)*cellSize;
+    const meetsPerpendicular=(coordinate:number)=>{
+      return runs.some(other=>{
+        if(other.axis===run.axis||Math.abs(other.fixed-coordinate)>0.001)return false;
+        const otherStart=(other.first-0.5)*cellSize;
+        const otherEnd=(other.last+0.5)*cellSize;
+        return run.fixed>=otherStart-0.001&&run.fixed<=otherEnd+0.001;
+      });
+    };
+    const trimStart=meetsPerpendicular(rawStart)?halfDepth:0;
+    const trimEnd=meetsPerpendicular(rawEnd)?halfDepth:0;
+    const start=rawStart+trimStart;
+    const end=rawEnd-trimEnd;
+    const length=end-start;
+    if(length<=0.1)continue;
+    const along=(start+end)/2;
+    const wall=createStoneWallRun(length,2.5,0.9,seed+runIndex*7919);
+    const x=run.axis==='x'?along:run.fixed;
+    const z=run.axis==='x'?run.fixed:along;
+    wall.rotation.y=run.axis==='z'?Math.PI/2:0;
+    wall.position.set(x,0,z);
+    wall.traverse(object=>{if(object instanceof THREE.Mesh)object.userData.mergeStaticArchitecture=true;});
+    root.add(wall);
+    collision.addSolidRect(x,z,run.axis==='x'?length:0.9,run.axis==='x'?0.9:length,'tile-boundary-wall');
   }
 }
 
