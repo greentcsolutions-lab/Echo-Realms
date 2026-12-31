@@ -233,6 +233,8 @@ export class GameScene {
     const trainingDummy=createTrainingDummy();
     trainingDummy.position.set(world.entrance.x+2.8,0,world.entrance.z);
     this.scene.add(trainingDummy);
+    // Reserve the dummy's footprint in the same collision world used by player movement.
+    world.collision.addSolidRect(trainingDummy.position.x,trainingDummy.position.z,1.35,1.0,'training-dummy');
     this.updateDebugStats(performance.now());
     console.info('[Echo Realms] Generated exploration map', {
       realm: index + 1, seed: world.seed, paths: world.pathCount,
