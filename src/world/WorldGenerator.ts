@@ -367,12 +367,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   const minCellZ=Math.min(...map.walkableCells.map(cell=>cell.z));
   const maxCellZ=Math.max(...map.walkableCells.map(cell=>cell.z));
   assetPlacements.push(...createAssetPlacements(seed,walkable,minCellX,maxCellX,minCellZ,maxCellZ,cellSize));
-  for(let index=0;index<assetPlacements.length;index++){
-    const placement=assetPlacements[index];
-    const footprint=placement.key==='treeOak'?0.62:placement.key==='treePine'?0.52:placement.key==='rockSmall'?1:placement.key==='bush'?0.96:placement.key==='stump'?0.72:1.22;
-    const diameter=Math.max(0.8,placement.height*footprint);
-    collision.addSolidRect(placement.x,placement.z,diameter,diameter,`environment-${placement.key}-${index}`);
-  }
+  // Per-asset circular collision profiles are registered by GameScene even while visuals stream in/out.
 
   const nodeMap=new Map<string,{id:string;x:number;z:number;route:'main'|'branch';landmark?:LandmarkKind}>();
   const addNode=(cell:GridCell,route:'main'|'branch')=>{
