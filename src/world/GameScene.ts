@@ -4,6 +4,7 @@ import { CollisionWorld } from './CollisionWorld';
 import { createStylizedAsset, createTrainingDummy, type StylizedAssetKey } from './environment/StylizedAssets';
 import { createAssetLibraryWorld } from './environment/AssetLibrary';
 import { PlayerCharacter } from './player/PlayerCharacter';
+import { CharacterStats, type AttributeName, type CharacterStatsSnapshot } from './combat/CharacterStats';
 
 export type GraphicsSettings = {
   pixelRatio: number;
@@ -56,6 +57,7 @@ export class GameScene {
   private worldGroup: THREE.Group | null = null;
   private collisionWorld: CollisionWorld | null = null;
   private playerCharacter: PlayerCharacter | null = null;
+  private trainingDummyStats: CharacterStats | null = null;
   private realmIndex = 1;
   private realmAssetPlacements: Array<{ key: StylizedAssetKey; x: number; z: number; height: number; rotation: number }> = [];
   private readonly activeRealmAssets = new Map<number, THREE.Group>();
@@ -231,6 +233,9 @@ export class GameScene {
     );
     // Keep a visible practice target close to the entrance for upcoming combat work.
     const trainingDummy=createTrainingDummy();
+    this.trainingDummyStats = new CharacterStats();
+    trainingDummy.userData.characterStats = this.trainingDummyStats;
+    trainingDummy.userData.characterName = 'Training Dummy';
     trainingDummy.position.set(world.entrance.x+2.8,0,world.entrance.z);
     this.scene.add(trainingDummy);
     // Reserve the dummy's footprint in the same collision world used by player movement.
@@ -422,6 +427,24 @@ export class GameScene {
     };
   }
 
+  /** Current player combat sheet, exposed to the UI without exposing mutable internals. */
+  getPlayerStats(): CharacterStatsSnapshot | null {
+    return this.playerCharacter?.stats.getSnapshot() ?? null;
+  }
+
+  /** Training dummy uses the same stat model as the player and future enemies. */
+  getTrainingDummyStats(): CharacterStatsSnapshot | null {
+    return this.trainingDummyStats?.getSnapshot() ?? null;
+  }
+
+  allocatePlayerAttribute(attribute: AttributeName) {
+    return this.playerCharacter?.stats.allocateAttribute(attribute) ?? false;
+  }
+
+  awardPlayerExperience(amount: number) {
+    return this.playerCharacter?.stats.awardExperience(amount) ?? 0;
+  }
+
   /** True when a player-sized footprint fits on generated walkable ground and avoids solids. */
   canPlayerOccupy(x: number, z: number, radius = 0.35) {
     return this.collisionWorld?.canOccupy(x, z, radius) ?? false;
@@ -574,7 +597,7 @@ export class GameScene {
     direction.normalize();
     const from = player.position;
     const environmentalEffects=this.collisionWorld?.getEffectsAt(from.x,from.z,0.38);
-    const speed = (running ? 9.0 : 4.2) * (environmentalEffects?.speedMultiplier ?? 1);
+    const speed = (running ? 9.0 : 4.2) * (environmentalEffects?.speedMultiplier ?? 1) * (player.stats.getSnapshot().moveSpeedMultiplier);
     const stepDistance=speed*deltaSeconds;
     const destination = this.resolvePlayerMovement(
       from.x, from.z,
