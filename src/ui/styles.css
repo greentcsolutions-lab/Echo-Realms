@@ -32,3 +32,40 @@
   .zoom-button{width:42px;height:42px;border-radius:12px}
   .zoom-reset{height:30px}
 }
+
+
+/* Temporary realm gate. This screen will later be replaced by the persistent town. */
+.realm-select-shell{background:radial-gradient(ellipse at 50% 43%,#1b2a30 0%,#101820 48%,#080d13 100%)}
+.realm-select-screen{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:34px 24px 28px;overflow:auto}
+.realm-select-heading{text-align:center;margin-bottom:34px}
+.realm-select-heading h1{font:400 clamp(34px,5vw,56px) Georgia,serif;color:#f1e6d4;margin:12px 0}
+.realm-select-heading p{font-size:12px;color:#9eaaab;letter-spacing:.2px;margin:0}
+.realm-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,360px));gap:20px;width:min(100%,740px)}
+.realm-choice{position:relative;display:flex;min-height:270px;overflow:hidden;text-align:left;padding:0;border:1px solid #465258;background:#172229;color:#e7e8e4;cursor:pointer;isolation:isolate;transition:border-color .2s,transform .2s,box-shadow .2s}
+.realm-choice:before{content:"";position:absolute;inset:0;z-index:-2;opacity:.8}
+.realm-choice-shattered-reach:before{background:linear-gradient(145deg,#8e7656 0%,#4b4a42 42%,#18242a 100%)}
+.realm-choice-hollow-march:before{background:linear-gradient(145deg,#405b43 0%,#253d35 45%,#111d22 100%)}
+.realm-choice:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#07101612 0%,#07101620 35%,#071016ed 100%)}
+.realm-choice:hover{transform:translateY(-3px);border-color:#a98b69}
+.realm-choice.selected{border:1px solid #d1ad7f;box-shadow:0 0 0 1px #d1ad7f55,0 14px 40px #0005}
+.realm-choice-glow{position:absolute;width:180px;height:180px;right:-35px;top:-55px;border-radius:50%;background:#e1c18b22;filter:blur(12px)}
+.realm-choice-content{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;min-height:270px;padding:24px;gap:10px}
+.realm-choice-kicker{font:9px 'DM Mono',monospace;letter-spacing:1.7px;color:#d5b58c}
+.realm-choice-name{font:400 clamp(24px,3vw,32px) Georgia,serif;color:#f5ebdc}
+.realm-choice-description{max-width:290px;font-size:11px;line-height:1.65;color:#c2c8c4}
+.realm-choice-select{margin-top:10px;font:9px 'DM Mono',monospace;letter-spacing:1.2px;color:#d9bd98}
+.realm-choice-select span{margin-left:8px}
+.enter-realm-button{margin-top:28px;min-width:210px;padding:15px 22px;border:1px solid #b28d64;background:#b28d64;color:#111820;font:600 10px 'DM Mono',monospace;letter-spacing:1.7px;cursor:pointer;transition:background .2s,transform .2s}
+.enter-realm-button:hover{background:#d0ad82;transform:translateY(-2px)}
+.enter-realm-button span{margin-left:16px}
+.instance-note{margin:14px 0 0;color:#75858a;font:9px 'DM Mono',monospace;letter-spacing:.5px;text-align:center}
+@media(max-width:650px){
+  .realm-select-screen{justify-content:flex-start;padding:42px 18px 30px}
+  .realm-select-heading{margin-bottom:24px}
+  .realm-select-heading p{max-width:320px;line-height:1.6}
+  .realm-choice-grid{grid-template-columns:1fr;gap:12px;max-width:420px}
+  .realm-choice,.realm-choice-content{min-height:190px}
+  .realm-choice-content{padding:19px}
+  .realm-choice-description{max-width:100%}
+  .enter-realm-button{margin-top:20px}
+}
