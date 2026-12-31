@@ -1,6 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {GameScene} from '../world/GameScene';
 
+type RealmId = 'shattered-reach' | 'hollow-march';
+
 function VirtualJoystick({onMove}:{onMove:(x:number,y:number)=>void}) {
   const baseRef=useRef<HTMLDivElement>(null);
   const pointerRef=useRef<number|null>(null);
@@ -51,31 +53,86 @@ function MobileZoomControls({onZoomIn,onZoomOut,onReset}:{onZoomIn:()=>void;onZo
   </div>;
 }
 
+const realms:{id:RealmId;name:string;subtitle:string;description:string;character:string}[]=[
+  {id:'shattered-reach',name:'The Shattered Reach',subtitle:'THE BROKEN FRONTIER',description:'A weathered expanse of stone, dust, and forgotten paths. The old world has fractured, but its echoes remain.',character:'SHATTERED REACH'},
+  {id:'hollow-march',name:'The Hollow March',subtitle:'THE OVERGROWN WILDS',description:'Dark grasslands and quiet woodland reclaim the remnants of a world left untended.',character:'HOLLOW MARCH'}
+];
+
 export default function App(){
   const hostRef=useRef<HTMLDivElement>(null);
   const sceneRef=useRef<GameScene|null>(null);
-  const[ready,setReady]=useState(false);
-  const[assetStatus,setAssetStatus]=useState('Loading environment models…');
-  const[realm,setRealm]=useState('The Hollow March');
-  const realmNames=['The Shattered Reach','The Hollow March','The Archive of Forms'];
+  const [activeRealm,setActiveRealm]=useState<RealmId|null>(null);
+  const [selectedRealm,setSelectedRealm]=useState<RealmId>('hollow-march');
+  const [ready,setReady]=useState(false);
+  const [assetStatus,setAssetStatus]=useState('Preparing environment…');
+  const realm=realms.find(item=>item.id===activeRealm);
+
   useEffect(()=>{
+    if(!activeRealm)return;
     const host=hostRef.current;
     if(!host)return;
-    const scene=new GameScene(host,setAssetStatus);
+    const scene=new GameScene(host,setAssetStatus,activeRealm==='shattered-reach'?0:1);
     sceneRef.current=scene;
     setReady(true);
-    return()=>{sceneRef.current=null;scene.dispose();setReady(false)};
-  },[]);
+    return()=>{
+      sceneRef.current=null;
+      scene.dispose();
+      setReady(false);
+    };
+  },[activeRealm]);
+
+  if(!activeRealm){
+    return <main className="shell realm-select-shell">
+      <header className="topbar">
+        <div className="brand"><span className="sigil">E</span><div><strong>ECHO REALMS</strong><small>REALM ACCESS TERMINAL</small></div></div>
+        <div className="top-actions"><span className="build-tag">FOUNDATION BUILD</span></div>
+      </header>
+      <section className="realm-select-screen">
+        <div className="realm-select-heading">
+          <span className="eyebrow">THE PATHS ARE OPEN</span>
+          <h1>Choose Your Realm</h1>
+          <p>Each passage leads to a newly formed instance. No two journeys are quite the same.</p>
+        </div>
+        <div className="realm-choice-grid">
+          {realms.map(item=><button
+            type="button"
+            key={item.id}
+            className={`realm-choice ${selectedRealm===item.id?'selected':''} realm-choice-${item.id}`}
+            onClick={()=>setSelectedRealm(item.id)}
+            aria-pressed={selectedRealm===item.id}
+          >
+            <span className="realm-choice-glow"/>
+            <span className="realm-choice-content">
+              <span className="realm-choice-kicker">{item.subtitle}</span>
+              <span className="realm-choice-name">{item.name}</span>
+              <span className="realm-choice-description">{item.description}</span>
+              <span className="realm-choice-select">{selectedRealm===item.id?'SELECTED':'SELECT REALM'} <span>↗</span></span>
+            </span>
+          </button>)}
+        </div>
+        <button className="enter-realm-button" type="button" onClick={()=>setActiveRealm(selectedRealm)}>
+          ENTER REALM <span>↗</span>
+        </button>
+        <p className="instance-note">A fresh procedural instance is generated every time you enter.</p>
+      </section>
+      <footer className="bottombar">
+        <div className="footer-mark"><span className="status-dot"/> CLIENT RUNTIME READY</div>
+        <div className="footer-center">THE REALMS ARE NOT YET MAPPED</div>
+        <span className="build-tag">INSTANCE GATE · ONLINE</span>
+      </footer>
+    </main>;
+  }
+
   return <main className="shell">
     <header className="topbar">
-      <div className="brand"><span className="sigil">E</span><div><strong>ECHO REALMS</strong><small>WORLD INSTANCE 01</small></div></div>
-      <div className="realm-label"><span className="status-dot"/> {realm}</div>
+      <div className="brand"><span className="sigil">E</span><div><strong>ECHO REALMS</strong><small>PROCEDURAL INSTANCE</small></div></div>
+      <div className="realm-label"><span className="status-dot"/> {realm?.name}</div>
       <div className="top-actions"><span className="build-tag">FOUNDATION BUILD</span></div>
     </header>
     <section className="viewport-wrap">
       <div className="scene-host" ref={hostRef}/>
       <div className="vignette"/>
-      <div className="location-card"><span className="eyebrow">CURRENT REALM</span><h1>{realm}</h1><p>A quiet place before the worlds awaken.</p></div>
+      <div className="location-card"><span className="eyebrow">CURRENT REALM</span><h1>{realm?.name}</h1><p>A newly formed instance awaits.</p></div>
       <div className="scene-status"><span>{ready?'WORLD ONLINE':'INITIALIZING WORLD'}</span><small className="asset-status">{assetStatus}</small></div>
       <div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>
       <VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
@@ -83,8 +140,8 @@ export default function App(){
     </section>
     <footer className="bottombar">
       <div className="footer-mark"><span className="status-dot"/> CLIENT RUNTIME ACTIVE</div>
-      <div className="footer-center">THE REALMS ARE NOT YET MAPPED</div>
-      <button className="realm-button" onClick={()=>{sceneRef.current?.changeRealm();setRealm(v=>realmNames[(realmNames.indexOf(v)+1)%realmNames.length])}}>CHANGE REALM <span>↗</span></button>
+      <div className="footer-center">INSTANCE GENERATED · EXPLORE THE REALM</div>
+      <button className="realm-button" onClick={()=>setActiveRealm(null)}>RETURN TO GATE <span>↗</span></button>
     </footer>
   </main>;
 }
