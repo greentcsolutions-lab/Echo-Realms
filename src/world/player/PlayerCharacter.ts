@@ -147,6 +147,7 @@ export class PlayerCharacter {
     this.moving = false;
     this.attackLocked = true;
     this.attackAction.reset();
+    this.attackAction.setEffectiveTimeScale(this.stats.getSnapshot().attackSpeedMultiplier);
     this.attackAction.setLoop(THREE.LoopOnce, 1);
     this.attackAction.clampWhenFinished = true;
     this.attackAction.fadeIn(0.1).play();
