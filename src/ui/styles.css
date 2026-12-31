@@ -73,3 +73,34 @@
 
 /* Developer diagnostics HUD: readable at desktop and mobile sizes. */
 .scene-status{top:22px;right:24px;gap:10px;font-size:13px;letter-spacing:1.5px;z-index:2}.debug-panel{width:min(340px,48vw);padding:12px 14px;border:1px solid #b9a17b88;background:#081018d9;box-shadow:0 8px 28px #0008;backdrop-filter:blur(7px)}.debug-panel-heading{margin-bottom:9px;color:#d9bd98;font:600 11px 'DM Mono',monospace;letter-spacing:1.6px}.debug-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}.debug-metric{display:flex;flex-direction:column;gap:3px;min-width:0}.debug-metric strong{color:#f2eee6;font:600 20px 'DM Mono',monospace;font-variant-numeric:tabular-nums;white-space:nowrap}.debug-metric span{color:#b8c1c0;font:10px 'DM Mono',monospace;letter-spacing:.5px;white-space:nowrap}.debug-fps strong{color:#a9d69c}.debug-panel .asset-status{display:block;max-width:none;margin-top:10px;text-align:left;font-size:10px;line-height:1.45;letter-spacing:.25px;color:#d2c2a9}@media(max-width:650px){.scene-status{top:16px;right:12px;font-size:11px;gap:7px}.debug-panel{width:min(286px,64vw);padding:9px 10px}.debug-panel-heading{font-size:10px}.debug-metrics{gap:8px}.debug-metric strong{font-size:16px}.debug-metric span{font-size:8px}.debug-panel .asset-status{font-size:9px}}
+
+
+/* Player-facing graphics options. */
+.graphics-toggle{margin-right:10px;padding:8px 11px;border:1px solid #6a5b48;background:#18232a;color:#e4d2b8;font:600 9px 'DM Mono',monospace;letter-spacing:1px;cursor:pointer}
+.graphics-toggle:hover,.graphics-toggle[aria-expanded="true"]{background:#29383d;border-color:#b28d64}
+.graphics-toggle span{margin-left:6px;color:#cda77c}
+.graphics-panel{position:absolute;z-index:6;top:18px;right:24px;width:min(390px,calc(100vw - 32px));max-height:calc(100% - 36px);overflow:auto;padding:18px;border:1px solid #a88a6688;background:#0b141deF;box-shadow:0 18px 55px #000b;backdrop-filter:blur(12px);color:#e8e5dd}
+.graphics-panel-header{display:flex;align-items:flex-start;justify-content:space-between;padding-bottom:13px;border-bottom:1px solid #334047}
+.graphics-panel-header h2{margin:5px 0 0;font:400 25px Georgia,serif;color:#f1e6d4}
+.graphics-close{width:30px;height:30px;border:1px solid #46545a;background:#17232a;color:#e6d6c0;font-size:23px;line-height:1;cursor:pointer}
+.graphics-options{display:flex;flex-direction:column;gap:0}
+.graphics-option{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;align-items:center;padding:12px 0;border-bottom:1px solid #26343a}
+.graphics-option>span{display:flex;flex-direction:column;gap:3px}
+.graphics-option strong{font:600 12px Manrope,sans-serif;color:#e9e5dc}
+.graphics-option small{font:10px 'DM Mono',monospace;line-height:1.4;color:#9eabad}
+.graphics-option output{font:11px 'DM Mono',monospace;color:#d9bd98;font-variant-numeric:tabular-nums}
+.graphics-option input[type="range"]{grid-column:1/-1;width:100%;accent-color:#b28d64;cursor:pointer}
+.graphics-option input[type="checkbox"]{width:19px;height:19px;accent-color:#b28d64;cursor:pointer}
+.graphics-option select{max-width:145px;padding:7px 8px;border:1px solid #46565c;background:#17232a;color:#e8e5dd;font:10px 'DM Mono',monospace}
+.graphics-option input:disabled{opacity:.35;cursor:not-allowed}
+.graphics-panel-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px}
+.graphics-panel-footer span{max-width:190px;color:#93a0a2;font:9px 'DM Mono',monospace;line-height:1.5}
+.graphics-panel-footer button{flex:0 0 auto;padding:8px 9px;border:1px solid #80694f;background:#29251f;color:#e0c29a;font:9px 'DM Mono',monospace;letter-spacing:.5px;cursor:pointer}
+@media(max-width:650px){
+  .graphics-toggle{padding:7px 8px;margin-right:6px;font-size:8px}
+  .graphics-panel{top:10px;right:10px;width:min(360px,calc(100vw - 20px));max-height:calc(100% - 20px);padding:14px}
+  .graphics-panel-header h2{font-size:22px}
+  .graphics-option{padding:10px 0}
+  .graphics-option strong{font-size:11px}
+  .graphics-option small{font-size:9px}
+}
