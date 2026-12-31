@@ -278,7 +278,6 @@ export class GameScene {
         else renderedFloors++;
       });
     }
-    const elapsed = this.lastFrameTime ? Math.max(1, time - this.lastFrameTime) : 0;
     this.debugStats = {
       fps: this.fps,
       renderedTiles,
