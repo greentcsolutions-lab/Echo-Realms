@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { generateWorld } from './WorldGenerator';
 import { CollisionWorld } from './CollisionWorld';
-import { createStylizedAsset, type StylizedAssetKey } from './environment/StylizedAssets';
+import { createStylizedAsset, createTrainingDummy, type StylizedAssetKey } from './environment/StylizedAssets';
 import { createAssetLibraryWorld } from './environment/AssetLibrary';
 import { PlayerCharacter } from './player/PlayerCharacter';
 
@@ -42,6 +42,10 @@ export class GameScene {
   private readonly cameraTarget = new THREE.Vector3(0, 1.2, 0);
   private readonly heldKeys = new Set<string>();
   private readonly virtualStick = new THREE.Vector2();
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly pointerNdc = new THREE.Vector2();
+  private moveTarget: THREE.Vector3 | null = null;
+  private moveTargetRunning = true;
   private lastFrameTime = 0;
   private fps = 0;
   private lastStatsUpdate = 0;
@@ -225,6 +229,10 @@ export class GameScene {
       world.entrance.z,
       message => this.onAssetStatus(message)
     );
+    // Keep a visible practice target close to the entrance for upcoming combat work.
+    const trainingDummy=createTrainingDummy();
+    trainingDummy.position.set(world.entrance.x+3.8,0,world.entrance.z+3.8);
+    this.scene.add(trainingDummy);
     this.updateDebugStats(performance.now());
     console.info('[Echo Realms] Generated exploration map', {
       realm: index + 1, seed: world.seed, paths: world.pathCount,
@@ -429,6 +437,7 @@ export class GameScene {
 
   private bindControls() {
     this.renderer.domElement.addEventListener('wheel', this.wheel, { passive: false });
+    this.renderer.domElement.addEventListener('pointerdown', this.pointerDown);
     window.addEventListener('keydown', this.keyDown);
     window.addEventListener('keyup', this.keyUp);
     window.addEventListener('blur', this.clearKeys);
@@ -441,6 +450,7 @@ export class GameScene {
     if (['w', 'a', 's', 'd'].includes(key)) {
       event.preventDefault();
       this.heldKeys.add(key);
+      this.moveTarget=null;
     }
   };
 
@@ -448,12 +458,33 @@ export class GameScene {
     this.heldKeys.delete(event.key.toLowerCase());
   };
 
-  private clearKeys = () => this.heldKeys.clear();
+  private clearKeys = () => {
+    this.heldKeys.clear();
+    this.moveTarget=null;
+  };
+
+  /** Shift-click walks to a ground point; ordinary click runs there. */
+  private pointerDown = (event: PointerEvent) => {
+    if(this.developerMode||!this.playerCharacter||event.button!==0)return;
+    const rect=this.renderer.domElement.getBoundingClientRect();
+    this.pointerNdc.set(
+      ((event.clientX-rect.left)/rect.width)*2-1,
+      -((event.clientY-rect.top)/rect.height)*2+1
+    );
+    this.raycaster.setFromCamera(this.pointerNdc,this.camera);
+    const ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+    const point=new THREE.Vector3();
+    if(!this.raycaster.ray.intersectPlane(ground,point))return;
+    this.moveTarget=point;
+    this.moveTargetRunning=!event.shiftKey;
+    this.heldKeys.clear();
+  };
 
   setDeveloperMode(enabled:boolean) {
     this.developerMode=enabled;
     this.clearKeys();
     this.virtualStick.set(0,0);
+    this.moveTarget=null;
     // Playing Mode deliberately prevents zooming far enough out to lose the player.
     const minimumZoom=enabled?0.55:1.65;
     this.zoom=THREE.MathUtils.clamp(this.zoom,minimumZoom,5.0);
@@ -511,17 +542,30 @@ export class GameScene {
     if (this.heldKeys.has('w')) direction.add(screenUp);
     if (this.heldKeys.has('s')) direction.sub(screenUp);
 
+    let clickMoving=false;
+    let clickRunning=true;
+    if(direction.lengthSq()<=0.0001&&this.moveTarget){
+      const dx=this.moveTarget.x-player.position.x,dz=this.moveTarget.z-player.position.z;
+      const distance=Math.hypot(dx,dz);
+      if(distance>0.22){
+        direction.set(dx,0,dz);
+        clickMoving=true;
+        clickRunning=this.moveTargetRunning;
+      }else this.moveTarget=null;
+    }
     const moving = direction.lengthSq() > 0.0001;
-    player.setMoving(moving);
+    const running=clickMoving?clickRunning:!this.heldKeys.has('shift');
+    player.setMoving(moving,running);
     if (!moving) return;
 
     direction.normalize();
-    const speed = 6.5;
+    const speed = running ? 9.0 : 4.2;
     const from = player.position;
+    const stepDistance=speed*deltaSeconds;
     const destination = this.resolvePlayerMovement(
       from.x, from.z,
-      from.x + direction.x * speed * deltaSeconds,
-      from.z + direction.z * speed * deltaSeconds,
+      from.x + direction.x * Math.min(stepDistance,clickMoving?Math.hypot(this.moveTarget!.x-from.x,this.moveTarget!.z-from.z):stepDistance),
+      from.z + direction.z * Math.min(stepDistance,clickMoving?Math.hypot(this.moveTarget!.x-from.x,this.moveTarget!.z-from.z):stepDistance),
       0.38
     );
     const movedX = destination.x - from.x;
@@ -531,7 +575,9 @@ export class GameScene {
       player.setFacing(Math.atan2(movedX, movedZ));
     } else {
       player.setMoving(false);
+      if(clickMoving)this.moveTarget=null;
     }
+    if(clickMoving&&this.moveTarget&&Math.hypot(this.moveTarget.x-player.position.x,this.moveTarget.z-player.position.z)<=0.22)this.moveTarget=null;
   }
 
   /** Lock the camera target to the Knight in Playing Mode; preserve the isometric offset. */
@@ -611,6 +657,7 @@ export class GameScene {
     this.resizeObserver.disconnect();
     const canvas = this.renderer.domElement;
     canvas.removeEventListener('wheel', this.wheel);
+    canvas.removeEventListener('pointerdown', this.pointerDown);
     window.removeEventListener('keydown', this.keyDown);
     window.removeEventListener('keyup', this.keyUp);
     window.removeEventListener('blur', this.clearKeys);
