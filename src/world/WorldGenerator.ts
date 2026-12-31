@@ -228,7 +228,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
     const matrix = new THREE.Matrix4();
     for (let index = 0; index < cells.length; index++) {
       const cell = cells[index];
-      matrix.makeTranslation(worldX(cell,cellSize), 0, worldZ(cell,cellSize));
+      matrix.makeTranslation(worldX(cell,cellSize), 0.125, worldZ(cell,cellSize));
       instances.setMatrixAt(index, matrix);
     }
     instances.instanceMatrix.needsUpdate = true;
