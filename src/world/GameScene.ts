@@ -450,7 +450,15 @@ export class GameScene {
 
   private clearKeys = () => this.heldKeys.clear();
 
-  setDeveloperMode(enabled:boolean) { this.developerMode=enabled; this.clearKeys(); this.virtualStick.set(0,0); }
+  setDeveloperMode(enabled:boolean) {
+    this.developerMode=enabled;
+    this.clearKeys();
+    this.virtualStick.set(0,0);
+    // Playing Mode deliberately prevents zooming far enough out to lose the player.
+    const minimumZoom=enabled?0.55:1.65;
+    this.zoom=THREE.MathUtils.clamp(this.zoom,minimumZoom,5.0);
+    this.updateFrustum();
+  }
 
   setVirtualJoystick(x: number, y: number) {
     if(!this.developerMode) { this.virtualStick.set(0,0); return; }
@@ -542,13 +550,14 @@ export class GameScene {
   adjustZoom(direction: number) {
     if (!Number.isFinite(direction) || direction === 0) return;
     const step = direction > 0 ? 1.18 : 1 / 1.18;
-    this.zoom = THREE.MathUtils.clamp(this.zoom * step, 0.55, 2.4);
+    const minimumZoom=this.developerMode?0.55:1.65;
+    this.zoom = THREE.MathUtils.clamp(this.zoom * step, minimumZoom, 5.0);
     this.updateFrustum();
   }
 
   /** Restore the default view for the active realm. */
   resetZoom() {
-    this.zoom = this.realmIndex === 2 ? 0.56 : 1;
+    this.zoom = this.realmIndex === 2 ? 0.56 : this.developerMode ? 1 : 2;
     this.updateFrustum();
   }
 
