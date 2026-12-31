@@ -58,6 +58,10 @@ export class GameScene {
   private collisionWorld: CollisionWorld | null = null;
   private playerCharacter: PlayerCharacter | null = null;
   private trainingDummyStats: CharacterStats | null = null;
+  private trainingDummy: THREE.Group | null = null;
+  private dummyFlashRemaining = 0;
+  private dummyOriginalMaterials: Array<{ mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }> = [];
+  private readonly floatingDamageNumbers: Array<{ sprite: THREE.Sprite; age: number; duration: number; baseX: number }> = [];
   private realmIndex = 1;
   private realmAssetPlacements: Array<{ key: StylizedAssetKey; x: number; z: number; height: number; rotation: number }> = [];
   private readonly activeRealmAssets = new Map<number, THREE.Group>();
@@ -176,6 +180,11 @@ export class GameScene {
     this.playerCharacter?.dispose();
     this.playerCharacter = null;
     this.trainingDummyStats = null;
+    this.trainingDummy = null;
+    this.dummyFlashRemaining = 0;
+    this.dummyOriginalMaterials = [];
+    for (const entry of this.floatingDamageNumbers) { entry.sprite.material.map?.dispose(); entry.sprite.material.dispose(); entry.sprite.removeFromParent(); }
+    this.floatingDamageNumbers.length = 0;
     this.realmAssetPlacements = [];
     this.activeRealmAssets.clear();
     this.lastVisibleAssetCount = -1;
@@ -234,9 +243,20 @@ export class GameScene {
     );
     // Keep a visible practice target close to the entrance for upcoming combat work.
     const trainingDummy=createTrainingDummy();
-    this.trainingDummyStats = new CharacterStats();
+    this.trainingDummy = trainingDummy;
+    this.trainingDummyStats = new CharacterStats({ power: 0, toughness: 0, agility: 0 });
     trainingDummy.userData.characterStats = this.trainingDummyStats;
     trainingDummy.userData.characterName = 'Training Dummy';
+    trainingDummy.userData.infiniteHealth = true;
+    trainingDummy.userData.armor = 0;
+    trainingDummy.userData.evadeChance = 0;
+    trainingDummy.traverse(object => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const original = object.material;
+      this.dummyOriginalMaterials.push({ mesh: object, material: original });
+      object.material = Array.isArray(original) ? original.map(material => material.clone()) : original.clone();
+    });
+    this.playerCharacter.setAttackImpactHandler(() => this.resolvePlayerAttack());
     trainingDummy.position.set(world.entrance.x+2.8,0,world.entrance.z);
     this.scene.add(trainingDummy);
     // Reserve the dummy's footprint in the same collision world used by player movement.
@@ -444,6 +464,85 @@ export class GameScene {
 
   awardPlayerExperience(amount: number) {
     return this.playerCharacter?.stats.awardExperience(amount) ?? 0;
+  }
+
+  private resolvePlayerAttack() {
+    const player = this.playerCharacter, dummy = this.trainingDummy;
+    if (!player || !dummy || this.realmIndex === 2) return;
+    const dx = dummy.position.x - player.position.x, dz = dummy.position.z - player.position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > 3.65 || distance < 0.001) return;
+    const facing = player.getFacing();
+    const dot = (dx / distance) * Math.sin(facing) + (dz / distance) * Math.cos(facing);
+    if (dot < 0.05) return;
+    const damage = Math.max(1, Math.round(20 * player.stats.getSnapshot().physicalDamageMultiplier));
+    this.flashTrainingDummy();
+    this.spawnDamageNumber(damage, dummy.position.x, dummy.position.z);
+  }
+
+  private flashTrainingDummy() {
+    if (!this.trainingDummy) return;
+    this.dummyFlashRemaining = 0.11;
+    for (const entry of this.dummyOriginalMaterials) {
+      const materials = Array.isArray(entry.mesh.material) ? entry.mesh.material : [entry.mesh.material];
+      for (const material of materials) {
+        if (material instanceof THREE.MeshStandardMaterial) {
+          material.color.set('#ffffff'); material.emissive.set('#ffffff'); material.emissiveIntensity = 1.6;
+        } else if (material instanceof THREE.MeshBasicMaterial) material.color.set('#ffffff');
+        material.needsUpdate = true;
+      }
+    }
+  }
+
+  private restoreTrainingDummyMaterials() {
+    for (const entry of this.dummyOriginalMaterials) {
+      const current = Array.isArray(entry.mesh.material) ? entry.mesh.material : [entry.mesh.material];
+      const original = Array.isArray(entry.material) ? entry.material : [entry.material];
+      current.forEach((material, index) => {
+        const source = original[index];
+        if (material instanceof THREE.MeshStandardMaterial && source instanceof THREE.MeshStandardMaterial) {
+          material.color.copy(source.color); material.emissive.copy(source.emissive);
+          material.emissiveIntensity = source.emissiveIntensity; material.needsUpdate = true;
+        } else if (material instanceof THREE.MeshBasicMaterial && source instanceof THREE.MeshBasicMaterial) {
+          material.color.copy(source.color); material.needsUpdate = true;
+        }
+      });
+    }
+  }
+
+  private spawnDamageNumber(damage: number, x: number, z: number) {
+    const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 128;
+    const context = canvas.getContext('2d'); if (!context) return;
+    context.font = 'bold 54px Arial'; context.textAlign = 'center'; context.textBaseline = 'middle';
+    context.lineWidth = 8; context.strokeStyle = 'rgba(20,13,10,0.9)'; context.strokeText(String(damage), 128, 64);
+    context.fillStyle = '#fff1c9'; context.shadowColor = '#f3a64b'; context.shadowBlur = 12;
+    context.fillText(String(damage), 128, 64);
+    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false });
+    const sprite = new THREE.Sprite(material); sprite.position.set(x, 2.85, z);
+    sprite.scale.set(1.15, 0.58, 1); sprite.renderOrder = 20; this.scene.add(sprite);
+    this.floatingDamageNumbers.push({ sprite, age: 0, duration: 1.05, baseX: x });
+  }
+
+  private updateCombatFeedback(deltaSeconds: number) {
+    if (this.dummyFlashRemaining > 0) {
+      this.dummyFlashRemaining = Math.max(0, this.dummyFlashRemaining - deltaSeconds);
+      if (this.dummyFlashRemaining === 0) this.restoreTrainingDummyMaterials();
+    }
+    for (let i = this.floatingDamageNumbers.length - 1; i >= 0; i--) {
+      const entry = this.floatingDamageNumbers[i]; entry.age += deltaSeconds;
+      const t = Math.min(1, entry.age / entry.duration);
+      const points = [{ x: 0, y: 0 }, { x: -0.34, y: 0.55 }, { x: 0.34, y: 0.12 }, { x: 0.68, y: 0.68 }];
+      const scaled = t * (points.length - 1), segment = Math.min(points.length - 2, Math.floor(scaled));
+      const local = scaled - segment, a = points[segment], b = points[segment + 1];
+      const smooth = local * local * (3 - 2 * local);
+      entry.sprite.position.x = entry.baseX + a.x + (b.x - a.x) * smooth;
+      entry.sprite.position.y = 2.85 + a.y + (b.y - a.y) * smooth;
+      const material = entry.sprite.material as THREE.SpriteMaterial; material.opacity = Math.max(0, 1 - t * t);
+      if (t >= 1) {
+        entry.sprite.removeFromParent(); material.map?.dispose(); material.dispose(); this.floatingDamageNumbers.splice(i, 1);
+      }
+    }
   }
 
   /** True when a player-sized footprint fits on generated walkable ground and avoids solids. */
@@ -680,6 +779,7 @@ export class GameScene {
     this.updatePlayerMovement(deltaSeconds);
     this.updatePlayerCamera();
     this.playerCharacter?.update(deltaSeconds);
+    this.updateCombatFeedback(deltaSeconds);
     // Asset placement/frustum checks are much heavier than the final render. Run them
     // at 10 Hz instead of every animation frame; the load margin hides the interval.
     if(this.realmIndex!==2 && time-this.lastAssetStreamTime>=100) {
@@ -703,6 +803,9 @@ export class GameScene {
     this.virtualStick.set(0, 0);
     this.playerCharacter?.dispose();
     this.playerCharacter = null;
+    this.trainingDummy = null;
+    for (const entry of this.floatingDamageNumbers) { entry.sprite.material.map?.dispose(); entry.sprite.material.dispose(); entry.sprite.removeFromParent(); }
+    this.floatingDamageNumbers.length = 0;
     this.activeRealmAssets.clear();
     this.realmAssetPlacements = [];
     this.scene.traverse(object => {
