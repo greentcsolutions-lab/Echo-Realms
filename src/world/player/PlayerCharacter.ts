@@ -25,8 +25,31 @@ export class PlayerCharacter {
     private readonly onStatus: (message: string) => void = () => undefined
   ) {
     this.root.name = 'EchoRealms_Player';
-    this.root.position.set(x, 0, z);
+    // Generated floor tiles are 0.25 units thick, so their walkable top is y=0.25.
+    this.root.position.set(x, 0.25, z);
     this.scene.add(this.root);
+    // A soft contact shadow keeps the Knight grounded even when the directional
+    // shadow map misses a small character or loses precision at this zoom.
+    const shadowCanvas=document.createElement('canvas');
+    shadowCanvas.width=128;shadowCanvas.height=128;
+    const context=shadowCanvas.getContext('2d');
+    if(context){
+      const gradient=context.createRadialGradient(64,64,5,64,64,62);
+      gradient.addColorStop(0,'rgba(12,16,18,0.34)');
+      gradient.addColorStop(0.45,'rgba(12,16,18,0.19)');
+      gradient.addColorStop(1,'rgba(12,16,18,0)');
+      context.fillStyle=gradient;context.fillRect(0,0,128,128);
+      const texture=new THREE.CanvasTexture(shadowCanvas);
+      const shadow=new THREE.Mesh(
+        new THREE.PlaneGeometry(1.45,1.05),
+        new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,opacity:0.8})
+      );
+      shadow.name='Knight_Contact_Shadow';
+      shadow.rotation.x=-Math.PI/2;
+      shadow.position.y=0.008;
+      shadow.renderOrder=1;
+      this.root.add(shadow);
+    }
     this.onStatus('Player: loading Knight model…');
 
     const loader = new GLTFLoader();
