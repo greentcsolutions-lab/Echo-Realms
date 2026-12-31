@@ -17,7 +17,7 @@ export class GameScene {
   private lastFrameTime = 0;
   private fps = 0;
   private lastStatsUpdate = 0;
-  private debugStats = { fps: 0, renderedTiles: 0, renderedFloors: 0, visibleDecorations: 0, totalDecorations: 0, drawCalls: 0, triangles: 0 };
+  private debugStats = { fps: 0, renderedTiles: 0, renderedFloors: 0, terrainPlanes: 0, visibleDecorations: 0, totalDecorations: 0, drawCalls: 0, triangles: 0 };
   private readonly host: HTMLElement;
   private worldGroup: THREE.Group | null = null;
   private collisionWorld: CollisionWorld | null = null;
@@ -264,24 +264,33 @@ export class GameScene {
     frustum.setFromProjectionMatrix(projectionView);
     let renderedTiles = 0;
     let renderedFloors = 0;
+    let terrainPlanes = 0;
     if (this.worldGroup) {
+      this.worldGroup.updateMatrixWorld(true);
       this.worldGroup.traverse(object => {
-        if (!(object instanceof THREE.Mesh) || !object.visible) return;
+        if (!object.visible) return;
         const kind = object.userData.debugRenderKind;
-        if (kind !== 'tile' && kind !== 'floor') return;
+        if (kind !== 'tile' && kind !== 'floor' && kind !== 'terrain') return;
+        if (kind === 'tile') {
+          const bounds = new THREE.Box3().setFromObject(object);
+          if (!bounds.isEmpty() && frustum.intersectsBox(bounds)) renderedTiles++;
+          return;
+        }
+        if (!(object instanceof THREE.Mesh)) return;
         if (!object.geometry.boundingSphere) object.geometry.computeBoundingSphere();
         const sphere = object.geometry.boundingSphere?.clone();
         if (!sphere) return;
         sphere.applyMatrix4(object.matrixWorld);
         if (!frustum.intersectsSphere(sphere)) return;
-        if (kind === 'tile') renderedTiles++;
-        else renderedFloors++;
+        if (kind === 'floor') renderedFloors++;
+        else terrainPlanes++;
       });
     }
     this.debugStats = {
       fps: this.fps,
       renderedTiles,
       renderedFloors,
+      terrainPlanes,
       visibleDecorations: this.activeRealmAssets.size,
       totalDecorations: this.realmAssetPlacements.length,
       drawCalls: this.renderer.info.render.calls,
