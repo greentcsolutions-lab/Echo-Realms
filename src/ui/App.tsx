@@ -2,6 +2,8 @@ import {useEffect,useRef,useState} from 'react';
 import {GameScene, DEFAULT_GRAPHICS_SETTINGS, type GraphicsSettings} from '../world/GameScene';
 
 type RealmId = 'shattered-reach' | 'hollow-march';
+type GameMode = 'developer' | 'playing';
+const DEVELOPER_MODE_ENABLED = true;
 type DebugStats = { fps:number; renderedTiles:number; renderedFloors:number; terrainPlanes:number; visibleDecorations:number; totalDecorations:number; drawCalls:number; triangles:number };
 
 function VirtualJoystick({onMove}:{onMove:(x:number,y:number)=>void}) {
@@ -65,6 +67,7 @@ export default function App(){
   const [activeRealm,setActiveRealm]=useState<RealmId|null>(null);
   const [selectedRealm,setSelectedRealm]=useState<RealmId>('hollow-march');
   const [ready,setReady]=useState(false);
+  const [gameMode,setGameMode]=useState<GameMode>('developer');
   const [assetStatus,setAssetStatus]=useState('Preparing environment…');
   const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,terrainPlanes:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
   const [graphicsOpen,setGraphicsOpen]=useState(false);
@@ -82,6 +85,7 @@ export default function App(){
     if(!host)return;
     const scene=new GameScene(host,setAssetStatus,activeRealm==='shattered-reach'?0:1,graphicsSettings);
     sceneRef.current=scene;
+    scene.setDeveloperMode(gameMode==='developer');
     setReady(true);
     const statsTimer=window.setInterval(()=>setDebugStats(scene.getDebugStats()),250);
     return()=>{
@@ -91,6 +95,20 @@ export default function App(){
       setReady(false);
     };
   },[activeRealm]);
+
+
+  useEffect(()=>{
+    if(!DEVELOPER_MODE_ENABLED) { setGameMode('playing'); sceneRef.current?.setDeveloperMode(false); return; }
+    const onKeyDown=(event:KeyboardEvent)=>{
+      if(event.code!=='Backquote' || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target=event.target as HTMLElement|null;
+      if(target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return;
+      event.preventDefault();
+      setGameMode(current=>{ const next=current==='developer'?'playing':'developer'; sceneRef.current?.setDeveloperMode(next==='developer'); return next; });
+    };
+    window.addEventListener('keydown',onKeyDown);
+    return ()=>window.removeEventListener('keydown',onKeyDown);
+  },[]);
 
   useEffect(()=>{
     try { window.localStorage.setItem('echo-realms-graphics',JSON.stringify(graphicsSettings)); } catch { /* Storage may be unavailable in private browsing. */ }
@@ -151,9 +169,11 @@ export default function App(){
     </header>
     <section className="viewport-wrap">
       <div className="scene-host" ref={hostRef}/>
+      <div className={"mode-indicator "+gameMode} role="status"><span className="mode-indicator-dot"/>{gameMode==="developer"?"DEVELOPER MODE":"PLAYING MODE"}{DEVELOPER_MODE_ENABLED&&<span className="mode-shortcut">` TOGGLE</span>}</div>
+      {DEVELOPER_MODE_ENABLED&&<button className="mode-toggle-mobile" type="button" onClick={()=>setGameMode(current=>{const next=current==="developer"?"playing":"developer";sceneRef.current?.setDeveloperMode(next==="developer");return next;})}>{gameMode==="developer"?"ENTER PLAYING MODE":"ENTER DEVELOPER MODE"}</button>}
       <div className="vignette"/>
       <div className="location-card"><span className="eyebrow">CURRENT REALM</span><h1>{realm?.name}</h1><p>A newly formed instance awaits.</p></div>
-      <div className="scene-status"><span>{ready?'WORLD ONLINE':'INITIALIZING WORLD'}</span><div className="debug-panel" aria-label="Developer rendering diagnostics">
+      {gameMode==="developer"&&<div className="scene-status"><span>{ready?'WORLD ONLINE':'INITIALIZING WORLD'}</span><div className="debug-panel" aria-label="Developer rendering diagnostics">
         <div className="debug-panel-heading">RENDER DIAGNOSTICS</div>
         <div className="debug-metrics">
           <div className="debug-metric debug-fps"><strong>{debugStats.fps.toFixed(0)}</strong><span>FPS</span></div>
@@ -165,10 +185,10 @@ export default function App(){
           <div className="debug-metric"><strong>{debugStats.triangles.toLocaleString()}</strong><span>TRIANGLES</span></div>
         </div>
         <small className="asset-status">{assetStatus}</small>
-      </div></div>
-      <div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>
-      <VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
-      <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/>
+      </div></div>}
+      {gameMode==="developer"&&<div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>}
+      {gameMode==="developer"&&<><VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
+      <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/></>}
       {graphicsOpen&&<aside className="graphics-panel" aria-label="Graphics options">
         <div className="graphics-panel-header"><div><span className="eyebrow">PLAYER SETTINGS</span><h2>Graphics Options</h2></div><button type="button" className="graphics-close" onClick={()=>setGraphicsOpen(false)} aria-label="Close graphics options">×</button></div>
         <div className="graphics-options">
