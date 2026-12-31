@@ -14,7 +14,9 @@ export class PlayerCharacter {
   private idleAction: THREE.AnimationAction | null = null;
   private walkAction: THREE.AnimationAction | null = null;
   private runAction: THREE.AnimationAction | null = null;
+  private attackAction: THREE.AnimationAction | null = null;
   private activeAction: THREE.AnimationAction | null = null;
+  private attackLocked = false;
   private moving = false;
   private running = true;
 
@@ -86,18 +88,22 @@ export class PlayerCharacter {
         });
 
         this.root.add(model);
+        this.attachEquipment(model);
         this.mixer = new THREE.AnimationMixer(model);
+        this.mixer.addEventListener('finished', this.onAnimationFinished);
 
         const idleClip = gltf.animations.find(clip => /idle/i.test(clip.name));
         const walkClip = gltf.animations.find(clip => /walk/i.test(clip.name));
         const runClip = gltf.animations.find(clip => /run/i.test(clip.name));
+        const attackClip = gltf.animations.find(clip => /melee.*attack|attack.*slice/i.test(clip.name));
         this.idleAction = idleClip ? this.mixer.clipAction(idleClip) : null;
         this.walkAction = walkClip ? this.mixer.clipAction(walkClip) : null;
         this.runAction = runClip ? this.mixer.clipAction(runClip) : null;
+        this.attackAction = attackClip ? this.mixer.clipAction(attackClip) : null;
         this.activeAction = this.idleAction ?? this.walkAction ?? this.runAction;
         this.activeAction?.reset().fadeIn(0.18).play();
         this.loaded = true;
-        this.onStatus(`Player: Knight ready · ${idleClip ? 'idle' : 'no idle'} / ${walkClip ? 'walk' : 'no walk'} / ${runClip ? 'run' : 'no run'} · ${gltf.animations.length} clips`);
+        this.onStatus(`Player: Knight ready · ${idleClip ? 'idle' : 'no idle'} / ${walkClip ? 'walk' : 'no walk'} / ${runClip ? 'run' : 'no run'} / ${attackClip ? 'attack ready' : 'no attack clip'} · ${gltf.animations.length} clips`);
       },
       undefined,
       error => {
@@ -108,22 +114,153 @@ export class PlayerCharacter {
     );
   }
 
-  /** Blend between idle, walking, and running without restarting unchanged clips. */
+  private getLocomotionAction() {
+    return !this.moving
+      ? (this.idleAction ?? this.walkAction ?? this.runAction)
+      : this.running
+        ? (this.runAction ?? this.walkAction ?? this.idleAction)
+        : (this.walkAction ?? this.runAction ?? this.idleAction);
+  }
+
+  private playLocomotion() {
+    const nextAction = this.getLocomotionAction();
+    if (!nextAction || nextAction === this.activeAction) return;
+    nextAction.reset().fadeIn(0.18).play();
+    this.activeAction?.fadeOut(0.18);
+    this.activeAction = nextAction;
+  }
+
+  /** Blend between idle, walking, and running without interrupting an attack. */
   setMoving(moving: boolean, running = true) {
     if (!this.loaded) return;
     const changed = this.moving !== moving || (moving && this.running !== running);
     this.moving = moving;
     this.running = running;
-    if (!changed) return;
-    const nextAction = !moving
-      ? (this.idleAction ?? this.walkAction ?? this.runAction)
-      : running
-        ? (this.runAction ?? this.walkAction ?? this.idleAction)
-        : (this.walkAction ?? this.runAction ?? this.idleAction);
-    if (!nextAction || nextAction === this.activeAction) return;
-    nextAction.reset().fadeIn(0.2).play();
-    this.activeAction?.fadeOut(0.2);
-    this.activeAction = nextAction;
+    if (changed && !this.attackLocked) this.playLocomotion();
+  }
+
+  /** Play the one-handed sword attack once; movement resumes when the clip finishes. */
+  attack() {
+    if (!this.loaded || !this.attackAction || this.attackLocked) return false;
+    this.moving = false;
+    this.attackLocked = true;
+    this.attackAction.reset();
+    this.attackAction.setLoop(THREE.LoopOnce, 1);
+    this.attackAction.clampWhenFinished = true;
+    this.attackAction.fadeIn(0.1).play();
+    this.activeAction?.fadeOut(0.1);
+    this.activeAction = this.attackAction;
+    return true;
+  }
+
+  get isAttacking() {
+    return this.attackLocked;
+  }
+
+  private onAnimationFinished = (event: { action: THREE.AnimationAction }) => {
+    if (event.action !== this.attackAction) return;
+    this.attackLocked = false;
+    this.attackAction?.fadeOut(0.1);
+    this.activeAction = null;
+    this.playLocomotion();
+  };
+
+  private attachEquipment(model: THREE.Object3D) {
+    const bones: THREE.Bone[] = [];
+    model.traverse(object => { if (object instanceof THREE.Bone) bones.push(object); });
+    const normalized = (name: string) => name.toLowerCase().replace(/[^a-z]/g, '');
+    const rightHand = bones.find(bone => {
+      const name = normalized(bone.name);
+      return name.endsWith('handr') || name.endsWith('righthand') || name.includes('handright');
+    });
+    const leftHand = bones.find(bone => {
+      const name = normalized(bone.name);
+      return name.endsWith('handl') || name.endsWith('lefthand') || name.includes('handleft');
+    });
+
+    if (rightHand) {
+      const sword = this.createSword();
+      sword.name = 'Knight_Sword';
+      sword.position.set(0, 0, 0);
+      sword.rotation.x = Math.PI / 2;
+      rightHand.add(sword);
+    } else {
+      console.warn('[Echo Realms] Could not find the Knight right-hand bone for sword attachment.', bones.map(bone => bone.name));
+    }
+    if (leftHand) {
+      const shield = this.createShield();
+      shield.name = 'Knight_Shield';
+      shield.position.set(0, 0, 0);
+      leftHand.add(shield);
+    } else {
+      console.warn('[Echo Realms] Could not find the Knight left-hand bone for shield attachment.', bones.map(bone => bone.name));
+    }
+  }
+
+  private createSword() {
+    const sword = new THREE.Group();
+    const steel = new THREE.MeshStandardMaterial({ color: '#c7d5dc', metalness: 0.72, roughness: 0.32 });
+    const darkSteel = new THREE.MeshStandardMaterial({ color: '#596b78', metalness: 0.55, roughness: 0.42 });
+    const leather = new THREE.MeshStandardMaterial({ color: '#68452f', roughness: 0.82 });
+    const gold = new THREE.MeshStandardMaterial({ color: '#d2a64b', metalness: 0.55, roughness: 0.38 });
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.43, 0.025), steel);
+    blade.position.y = 0.31;
+    blade.castShadow = true;
+    sword.add(blade);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.043, 0.12, 4), steel);
+    tip.position.y = 0.585;
+    tip.rotation.z = Math.PI;
+    tip.castShadow = true;
+    sword.add(tip);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.055, 0.065), gold);
+    guard.position.y = 0.075;
+    guard.castShadow = true;
+    sword.add(guard);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.19, 6), leather);
+    grip.position.y = -0.045;
+    grip.castShadow = true;
+    sword.add(grip);
+    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.052, 6, 5), gold);
+    pommel.position.y = -0.16;
+    pommel.castShadow = true;
+    sword.add(pommel);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.045, 6), darkSteel);
+    collar.position.y = 0.105;
+    sword.add(collar);
+    return sword;
+  }
+
+  private createShield() {
+    const shield = new THREE.Group();
+    const shape = new THREE.Shape();
+    shape.moveTo(-0.2, 0.25);
+    shape.lineTo(0.2, 0.25);
+    shape.lineTo(0.19, -0.08);
+    shape.quadraticCurveTo(0.16, -0.25, 0, -0.34);
+    shape.quadraticCurveTo(-0.16, -0.25, -0.19, -0.08);
+    shape.closePath();
+    const bodyGeometry = new THREE.ExtrudeGeometry(shape, { depth: 0.055, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: 0.012, bevelThickness: 0.012 });
+    const body = new THREE.Mesh(bodyGeometry, new THREE.MeshStandardMaterial({ color: '#315b78', roughness: 0.62, metalness: 0.18 }));
+    body.castShadow = true;
+    body.receiveShadow = true;
+    shield.add(body);
+    const rimShape = new THREE.Shape();
+    rimShape.moveTo(-0.205, 0.255);
+    rimShape.lineTo(0.205, 0.255);
+    rimShape.lineTo(0.195, -0.08);
+    rimShape.quadraticCurveTo(0.16, -0.27, 0, -0.36);
+    rimShape.quadraticCurveTo(-0.16, -0.27, -0.195, -0.08);
+    rimShape.closePath();
+    const rim = new THREE.Mesh(new THREE.ExtrudeGeometry(rimShape, { depth: 0.025, bevelEnabled: false, steps: 1 }), new THREE.MeshStandardMaterial({ color: '#c39a4a', metalness: 0.62, roughness: 0.4 }));
+    rim.position.z = -0.012;
+    rim.castShadow = true;
+    shield.add(rim);
+    const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.035, 8), new THREE.MeshStandardMaterial({ color: '#d5dce0', metalness: 0.72, roughness: 0.3 }));
+    boss.rotation.x = Math.PI / 2;
+    boss.position.set(0, 0.015, 0.075);
+    boss.castShadow = true;
+    shield.add(boss);
+    return shield;
   }
 
   update(deltaSeconds: number) {
@@ -160,7 +297,9 @@ export class PlayerCharacter {
     this.idleAction = null;
     this.walkAction = null;
     this.runAction = null;
+    this.attackAction = null;
     this.activeAction = null;
+    this.attackLocked = false;
     this.disposeObject(this.root);
     this.root.removeFromParent();
   }
