@@ -29,7 +29,6 @@ function seededRandom(seed:number) {
   let state=seed>>>0;
   return () => { state=(state+0x6D2B79F5)>>>0; let t=state; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; };
 }
-function choose<T>(items:T[],rand:()=>number):T { return items[Math.floor(rand()*items.length)]; }
 function addBox(g:THREE.Group,material:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number) {
   const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
   mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; g.add(mesh); return mesh;
