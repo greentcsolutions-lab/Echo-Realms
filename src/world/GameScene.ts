@@ -37,6 +37,7 @@ export class GameScene {
   private frame = 0;
   private resizeObserver: ResizeObserver;
   private zoom = 1;
+  private developerMode = true;
   private readonly cameraTarget = new THREE.Vector3(0, 1.2, 0);
   private readonly heldKeys = new Set<string>();
   private readonly virtualStick = new THREE.Vector2();
@@ -417,6 +418,7 @@ export class GameScene {
   }
 
   private keyDown = (event: KeyboardEvent) => {
+    if(!this.developerMode) return;
     const key = event.key.toLowerCase();
     if (['w', 'a', 's', 'd'].includes(key)) {
       event.preventDefault();
@@ -430,12 +432,15 @@ export class GameScene {
 
   private clearKeys = () => this.heldKeys.clear();
 
+  setDeveloperMode(enabled:boolean) { this.developerMode=enabled; this.clearKeys(); this.virtualStick.set(0,0); }
+
   setVirtualJoystick(x: number, y: number) {
+    if(!this.developerMode) { this.virtualStick.set(0,0); return; }
     this.virtualStick.set(THREE.MathUtils.clamp(x, -1, 1), THREE.MathUtils.clamp(y, -1, 1));
   }
 
   private updatePan(deltaSeconds: number) {
-    if (!this.heldKeys.size && this.virtualStick.lengthSq() < 0.0001) return;
+    if (!this.developerMode || (!this.heldKeys.size && this.virtualStick.lengthSq() < 0.0001)) return;
     // Derive movement axes from the camera so WASD follows the screen,
     // not the world's X/Z grid. Project both camera axes onto the ground.
     this.camera.updateMatrixWorld();
