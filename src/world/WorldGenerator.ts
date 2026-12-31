@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CollisionWorld } from './CollisionWorld';
 import { validateLevelDefinition, type LevelDefinition } from './level/LevelDefinition';
 import { generateTileMap, type GridCell, type TileLandmarkKind } from './TileMapGenerator';
-import { createFloorTile, createDoorway, createStoneKitMaterials } from './environment/ModularArchitecture';
+import { createDoorway, createStoneKitMaterials } from './environment/ModularArchitecture';
 import { createBrazier } from './environment/EnvironmentalProps';
 import { createStoneWallRun } from './environment/StylizedAssets';
 
