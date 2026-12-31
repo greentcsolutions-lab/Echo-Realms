@@ -222,6 +222,29 @@ export function validateTileMap(map: TileMap): void {
     || !mainKeys.has(cellKey(map.exit.x, map.exit.z))) {
     throw new Error('Generated entrance or exit is missing from the main route.');
   }
+  const bounds = map.walkableCells.reduce((value, cell) => ({
+    minX: Math.min(value.minX, cell.x),
+    maxX: Math.max(value.maxX, cell.x),
+    minZ: Math.min(value.minZ, cell.z),
+    maxZ: Math.max(value.maxZ, cell.z)
+  }), {
+    minX: Number.POSITIVE_INFINITY,
+    maxX: Number.NEGATIVE_INFINITY,
+    minZ: Number.POSITIVE_INFINITY,
+    maxZ: Number.NEGATIVE_INFINITY
+  });
+  const horizontal = Math.abs(map.exit.x - map.entrance.x) >= Math.abs(map.exit.z - map.entrance.z);
+  const axisMin = horizontal ? bounds.minX : bounds.minZ;
+  const axisMax = horizontal ? bounds.maxX : bounds.maxZ;
+  const entryAxis = horizontal ? map.entrance.x : map.entrance.z;
+  const exitAxis = horizontal ? map.exit.x : map.exit.z;
+  const span = Math.max(1, axisMax - axisMin);
+  const entryFraction = (entryAxis - axisMin) / span;
+  const exitFraction = (exitAxis - axisMin) / span;
+  if (!(entryFraction <= 1 / 3 && exitFraction >= 2 / 3)
+    && !(exitFraction <= 1 / 3 && entryFraction >= 2 / 3)) {
+    throw new Error('Generated entrance and exit must remain in opposite outer thirds of the map.');
+  }
   for (const branch of map.branchPaths) {
     if (!branch.length || !mainKeys.has(cellKey(branch[0].x, branch[0].z)) || !isAdjacentPath(branch)) {
       throw new Error('Generated branch is disconnected or contains a non-adjacent step.');
