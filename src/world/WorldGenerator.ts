@@ -104,6 +104,7 @@ function createAssetPlacements(
 function mergeStaticArchitecture(root: THREE.Group) {
   root.updateMatrixWorld(true);
   const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const sharedMaterials = new Set<THREE.Material>();
   const sourceMeshes: THREE.Mesh[] = [];
   root.traverse(object => {
     if (!(object instanceof THREE.Mesh) || !object.userData.mergeStaticArchitecture) return;
@@ -113,6 +114,7 @@ function mergeStaticArchitecture(root: THREE.Group) {
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     // Marked architecture uses one material per source mesh.
     const material = materials[0];
+    if (object.userData.sharedAssetMaterial) sharedMaterials.add(material);
     const geometries = batches.get(material) ?? [];
     geometries.push(geometry);
     batches.set(material, geometries);
@@ -128,6 +130,7 @@ function mergeStaticArchitecture(root: THREE.Group) {
     merged.computeBoundingSphere();
     const mesh = new THREE.Mesh(merged, material);
     mesh.name = 'merged-static-architecture';
+    mesh.userData.sharedAssetMaterial = sharedMaterials.has(material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     root.add(mesh);
