@@ -68,7 +68,7 @@ export function generateTileMap(seed: number, options: {
   const cellSize = options.cellSize ?? 4;
   const pathWidth = options.pathWidth ?? 12;
   const corridorRadius = Math.max(1, Math.floor((pathWidth / cellSize) / 2));
-  const branchCount = Math.max(0, Math.min(12, Math.floor(options.branchCount ?? 7)));
+  const branchCount = Math.max(0, Math.min(16, Math.floor(options.branchCount ?? 12)));
   const segmentLength = options.segmentLength ?? 26;
   const mainSteps = Math.max(48, Math.round((8 + random() * 2) * segmentLength / cellSize));
   const mainPath: GridCell[] = [{ x: 0, z: 0 }];
@@ -95,56 +95,37 @@ export function generateTileMap(seed: number, options: {
   }
 
   const branchPaths: GridCell[][] = [];
-  const treasureRoomLeaves: GridCell[] = [];
-  const interior = mainPath.slice(6, Math.max(7, mainPath.length - 7));
+  const interior = mainPath.slice(6, Math.max(7, mainPath.length - 18));
   for (let branchIndex = 0; branchIndex < branchCount; branchIndex++) {
-    const start = choose(interior, random);
-    const direction = random() < 0.5 ? -1 : 1;
-    const sideLength = 3 + Math.floor(random() * 4);
-    const path: GridCell[] = [{ x: start.x, z: start.z }];
-    let bx = start.x;
-    let bz = start.z;
+    const startCell = choose(interior, random);
+    const mainStartIndex = mainPath.findIndex(cell => cell.x === startCell.x && cell.z === startCell.z);
+    const remaining = mainPath.length - mainStartIndex - 10;
+    if (remaining < 6) continue;
 
-    // Every branch first leaves its parent corridor by adjacent tile steps.
+    // Every branch leaves the main route, advances toward the exit, and
+    // reconnects to a later main-route tile so it remains an exit route.
+    const targetOffset = 6 + Math.floor(random() * Math.max(1, Math.min(15, remaining - 5)));
+    const target = mainPath[Math.min(mainPath.length - 2, mainStartIndex + targetOffset)];
+    const direction = random() < 0.5 ? -1 : 1;
+    const sideLength = 3 + Math.floor(random() * 5);
+    const path: GridCell[] = [{ x: startCell.x, z: startCell.z }];
+    let bx = startCell.x;
+    let bz = startCell.z;
+
     for (let i = 0; i < sideLength; i++) {
       bz += direction;
       appendStep(path, bx, bz);
     }
-
-    const kindRoll = random();
-    const loopsBack = kindRoll < 0.52;
-    const treasureRoom = !loopsBack && kindRoll < 0.78;
-    if (loopsBack) {
-      const startIndex = mainPath.findIndex(cell => cell.x === start.x && cell.z === start.z);
-      const forwardTargets = mainPath.filter((cell, index) => index > startIndex
-        && cell.x >= start.x + 5 && cell.x <= start.x + 12);
-      const target = forwardTargets.length
-        ? choose(forwardTargets, random)
-        : mainPath[Math.min(mainPath.length - 2, startIndex + 5)];
-      const targetX = target.x;
-      const targetZ = target.z;
-      const horizontalDirection = Math.sign(targetX - bx) || 1;
-      while (bx !== targetX) {
-        bx += horizontalDirection;
-        appendStep(path, bx, bz);
-      }
-      while (bz !== targetZ) {
-        bz += Math.sign(targetZ - bz);
-        appendStep(path, bx, bz);
-      }
-      // The final cell is an existing main-route tile: this branch forms a loop.
-    } else {
-      const deadLength = 3 + Math.floor(random() * 5);
-      const horizontalDirection = random() < 0.5 ? -1 : 1;
-      for (let i = 0; i < deadLength; i++) {
-        bx += horizontalDirection;
-        appendStep(path, bx, bz);
-      }
-      if (treasureRoom) treasureRoomLeaves.push(path[path.length - 1]);
+    while (bx !== target.x) {
+      bx += Math.sign(target.x - bx);
+      appendStep(path, bx, bz);
+    }
+    while (bz !== target.z) {
+      bz += Math.sign(target.z - bz);
+      appendStep(path, bx, bz);
     }
     branchPaths.push(path);
   }
-
   const landmarks: TileLandmark[] = [
     { kind: 'entry', cell: mainPath[0] },
     { kind: 'sanctum', cell: mainPath[mainPath.length - 1] },
@@ -208,6 +189,12 @@ export function validateTileMap(map: TileMap): void {
   for (const branch of map.branchPaths) {
     if (!branch.length || !mainKeys.has(cellKey(branch[0].x, branch[0].z)) || !isAdjacentPath(branch)) {
       throw new Error('Generated branch is disconnected or contains a non-adjacent step.');
+    }
+    const branchEnd = branch[branch.length - 1];
+    const startIndex = map.mainPath.findIndex(cell => cell.x === branch[0].x && cell.z === branch[0].z);
+    const endIndex = map.mainPath.findIndex(cell => cell.x === branchEnd.x && cell.z === branchEnd.z);
+    if (endIndex <= startIndex) {
+      throw new Error('Generated branch does not reconnect to a later main-route tile toward the exit.');
     }
   }
   const walkable = new Set(map.walkableCells.map(cell => cellKey(cell.x, cell.z)));
