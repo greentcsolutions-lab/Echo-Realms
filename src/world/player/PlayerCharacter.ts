@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CharacterStats } from '../combat/CharacterStats';
 
 /**
  * Owns the player model and its animation mixer. Movement is intentionally
@@ -7,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
  * them to the GLTF asset-loading lifecycle.
  */
 export class PlayerCharacter {
+  readonly stats = new CharacterStats();
   private readonly root = new THREE.Group();
   private mixer: THREE.AnimationMixer | null = null;
   private disposed = false;
