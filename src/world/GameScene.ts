@@ -19,7 +19,6 @@ export class GameScene {
   private worldGroup: THREE.Group | null = null;
   private collisionWorld: CollisionWorld | null = null;
   private realmIndex = 1;
-  private readonly realmSeeds = [1101, 2202] as const;
   private realmAssetPlacements: Array<{ key: StylizedAssetKey; x: number; z: number; height: number; rotation: number }> = [];
   private readonly activeRealmAssets = new Map<number, THREE.Group>();
   private readonly assetFrustum = new THREE.Frustum();
@@ -28,7 +27,7 @@ export class GameScene {
   private readonly assetCreateBudget = 4;
   private lastVisibleAssetCount = -1;
 
-  constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined) {
+  constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined, initialRealmIndex = 1) {
     this.host = host;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#111a22');
@@ -48,14 +47,14 @@ export class GameScene {
     this.renderer.toneMappingExposure = 1.12;
     host.appendChild(this.renderer.domElement);
 
-    this.buildWorld();
+    this.buildWorld(initialRealmIndex);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
     this.bindControls();
     this.animate(performance.now());
   }
 
-  private buildWorld() {
+  private buildWorld(initialRealmIndex: number) {
     this.scene.add(new THREE.HemisphereLight('#e1edf0', '#263238', 2.0));
     const key = new THREE.DirectionalLight('#fff0d8', 3.0);
     key.position.set(-15, 26, 13);
@@ -72,7 +71,7 @@ export class GameScene {
     fill.position.set(14, 12, -18);
     this.scene.add(fill);
 
-    this.buildRealm(1);
+    this.buildRealm(initialRealmIndex);
   }
 
   private buildRealm(index: number) {
@@ -115,7 +114,7 @@ export class GameScene {
     this.cameraTarget.set(0, 1.2, 0);
     this.camera.position.set(22, 25, 22);
     this.camera.lookAt(this.cameraTarget);
-    const world = generateWorld({ seed: this.realmSeeds[index], biome: index===0?'shattered-reach':'hollow-march' });
+    // A fresh seed is generated for every realm entry, including re-entering the same realm.\n    const seed = Math.floor(Math.random() * 0x7fffffff);\n    const world = generateWorld({ seed, biome: index===0?'shattered-reach':'hollow-march' });
     this.worldGroup = world.group;
     this.collisionWorld = world.collision;
     this.scene.add(world.group);
