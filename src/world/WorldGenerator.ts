@@ -106,7 +106,7 @@ function createAssetPlacements(
  * local allows Three.js frustum culling to reject distant wall sections.
  * 32 world units matches the previous 8 x 8 floor-tile chunk footprint.
  */
-function mergeStaticArchitecture(root: THREE.Group, chunkWorldSize = 32) {
+function mergeStaticArchitecture(root: THREE.Group, chunkWorldSize = 16) {
   root.updateMatrixWorld(true);
   type Batch = { material: THREE.Material; geometries: THREE.BufferGeometry[]; shared: boolean; chunkX: number; chunkZ: number };
   const batches = new Map<string, Batch>();
