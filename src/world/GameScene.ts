@@ -3,6 +3,7 @@ import { generateWorld } from './WorldGenerator';
 import { CollisionWorld } from './CollisionWorld';
 import { createStylizedAsset, type StylizedAssetKey } from './environment/StylizedAssets';
 import { createAssetLibraryWorld } from './environment/AssetLibrary';
+import { PlayerCharacter } from './player/PlayerCharacter';
 
 export type GraphicsSettings = {
   pixelRatio: number;
@@ -50,6 +51,7 @@ export class GameScene {
   private graphicsSettings: GraphicsSettings;
   private worldGroup: THREE.Group | null = null;
   private collisionWorld: CollisionWorld | null = null;
+  private playerCharacter: PlayerCharacter | null = null;
   private realmIndex = 1;
   private realmAssetPlacements: Array<{ key: StylizedAssetKey; x: number; z: number; height: number; rotation: number }> = [];
   private readonly activeRealmAssets = new Map<number, THREE.Group>();
@@ -165,6 +167,8 @@ export class GameScene {
   }
 
   private buildRealm(index: number) {
+    this.playerCharacter?.dispose();
+    this.playerCharacter = null;
     this.realmAssetPlacements = [];
     this.activeRealmAssets.clear();
     this.lastVisibleAssetCount = -1;
@@ -211,6 +215,12 @@ export class GameScene {
     this.collisionWorld = world.collision;
     this.scene.add(world.group);
     this.mountRealmAssets(world.group, world.assetPlacements, world.collision);
+    this.playerCharacter = new PlayerCharacter(
+      this.scene,
+      world.entrance.x,
+      world.entrance.z,
+      message => this.onAssetStatus(message)
+    );
     this.updateDebugStats(performance.now());
     console.info('[Echo Realms] Generated exploration map', {
       realm: index + 1, seed: world.seed, paths: world.pathCount,
@@ -515,6 +525,7 @@ export class GameScene {
       this.fps = this.fps ? this.fps * 0.85 + instantaneousFps * 0.15 : instantaneousFps;
     }
     this.updatePan(deltaSeconds);
+    this.playerCharacter?.update(deltaSeconds);
     // Asset placement/frustum checks are much heavier than the final render. Run them
     // at 10 Hz instead of every animation frame; the load margin hides the interval.
     if(this.realmIndex!==2 && time-this.lastAssetStreamTime>=100) {
@@ -535,6 +546,8 @@ export class GameScene {
     window.removeEventListener('blur', this.clearKeys);
     this.heldKeys.clear();
     this.virtualStick.set(0, 0);
+    this.playerCharacter?.dispose();
+    this.playerCharacter = null;
     this.activeRealmAssets.clear();
     this.realmAssetPlacements = [];
     this.scene.traverse(object => {
