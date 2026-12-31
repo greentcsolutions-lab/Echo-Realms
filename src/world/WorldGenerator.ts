@@ -101,36 +101,54 @@ function createAssetPlacements(
   return assets;
 }
 
-function mergeStaticArchitecture(root: THREE.Group) {
+/**
+ * Merge static architecture by material AND spatial cell. Keeping each batch
+ * local allows Three.js frustum culling to reject distant wall sections.
+ * 32 world units matches the previous 8 x 8 floor-tile chunk footprint.
+ */
+function mergeStaticArchitecture(root: THREE.Group, chunkWorldSize = 32) {
   root.updateMatrixWorld(true);
-  const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  const sharedMaterials = new Set<THREE.Material>();
+  type Batch = { material: THREE.Material; geometries: THREE.BufferGeometry[]; shared: boolean; chunkX: number; chunkZ: number };
+  const batches = new Map<string, Batch>();
   const sourceMeshes: THREE.Mesh[] = [];
+  const bounds = new THREE.Box3();
+  const center = new THREE.Vector3();
+
   root.traverse(object => {
     if (!(object instanceof THREE.Mesh) || !object.userData.mergeStaticArchitecture) return;
     sourceMeshes.push(object);
     const geometry = object.geometry.clone();
     geometry.applyMatrix4(object.matrixWorld);
-    const materials = Array.isArray(object.material) ? object.material : [object.material];
-    // Marked architecture uses one material per source mesh.
-    const material = materials[0];
-    if (object.userData.sharedAssetMaterial) sharedMaterials.add(material);
-    const geometries = batches.get(material) ?? [];
-    geometries.push(geometry);
-    batches.set(material, geometries);
+    geometry.computeBoundingBox();
+    bounds.copy(geometry.boundingBox ?? new THREE.Box3());
+    bounds.getCenter(center);
+    const chunkX = Math.floor(center.x / chunkWorldSize);
+    const chunkZ = Math.floor(center.z / chunkWorldSize);
+    const material = Array.isArray(object.material) ? object.material[0] : object.material;
+    const key = `${material.uuid}:${chunkX},${chunkZ}`;
+    let batch = batches.get(key);
+    if (!batch) {
+      batch = { material, geometries: [], shared: !!object.userData.sharedAssetMaterial, chunkX, chunkZ };
+      batches.set(key, batch);
+    }
+    batch.shared ||= !!object.userData.sharedAssetMaterial;
+    batch.geometries.push(geometry);
   });
-  for (const mesh of sourceMeshes) {
-    mesh.removeFromParent();
-    mesh.geometry.dispose();
+
+  for (const source of sourceMeshes) {
+    source.removeFromParent();
+    source.geometry.dispose();
   }
-  for (const [material, geometries] of batches) {
-    const merged = mergeGeometries(geometries, false);
-    geometries.forEach(geometry => geometry.dispose());
+
+  for (const batch of batches.values()) {
+    const merged = mergeGeometries(batch.geometries, false);
+    batch.geometries.forEach(geometry => geometry.dispose());
     if (!merged) continue;
     merged.computeBoundingSphere();
-    const mesh = new THREE.Mesh(merged, material);
-    mesh.name = 'merged-static-architecture';
-    mesh.userData.sharedAssetMaterial = sharedMaterials.has(material);
+    const mesh = new THREE.Mesh(merged, batch.material);
+    mesh.name = `merged-static-architecture-${batch.chunkX}-${batch.chunkZ}`;
+    mesh.userData.sharedAssetMaterial = batch.shared;
+    mesh.userData.debugRenderKind = 'architecture';
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     root.add(mesh);
@@ -205,9 +223,9 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   const floorMaterials=createStoneKitMaterials();
 
   // Layer 1: batch floor tiles into spatially chunked InstancedMesh objects.
-  // Each 8 x 8 tile chunk can be frustum-culled independently by Three.js.
+  // Each 4 x 4 tile chunk can be frustum-culled independently by Three.js.
   const floorChunks = new Map<string, GridCell[]>();
-  const chunkSize = 8;
+  const chunkSize = 4;
   for (const cell of map.walkableCells) {
     const chunkX = Math.floor(cell.x / chunkSize);
     const chunkZ = Math.floor(cell.z / chunkSize);
@@ -360,8 +378,8 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   };
   addConnections(map.mainPath,'main');
   for(const path of map.branchPaths)addConnections(path,'branch');
-  // Merge static wall and doorway meshes by material into a small number of
-  // world-space draw batches. Dynamic props and streamed assets stay separate.
+  // Merge static wall and doorway meshes by material within spatial chunks.
+  // Dynamic props and streamed assets stay separate.
   mergeStaticArchitecture(root);
 
   const nodes=[...nodeMap.values()];
