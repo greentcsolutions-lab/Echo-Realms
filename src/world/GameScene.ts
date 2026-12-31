@@ -213,6 +213,10 @@ export class GameScene {
     const world = generateWorld({ seed, biome: index===0?'shattered-reach':'hollow-march' });
     this.worldGroup = world.group;
     this.collisionWorld = world.collision;
+    // Start the first view at the player spawn so the newly loaded character is visible immediately.
+    this.cameraTarget.set(world.entrance.x, 1.2, world.entrance.z);
+    this.camera.position.set(world.entrance.x + 22, 25, world.entrance.z + 22);
+    this.camera.lookAt(this.cameraTarget);
     this.scene.add(world.group);
     this.mountRealmAssets(world.group, world.assetPlacements, world.collision);
     this.playerCharacter = new PlayerCharacter(
