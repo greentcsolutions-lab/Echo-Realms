@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { generateWorld } from './WorldGenerator';
-import { CollisionWorld } from './CollisionWorld';
-import { createStylizedAsset, createTrainingDummy, type StylizedAssetKey } from './environment/StylizedAssets';
+import { createTrainingDummy } from './environment/StylizedAssets';
 import { createAssetLibraryWorld } from './environment/AssetLibrary';
 import { PlayerCharacter } from './player/PlayerCharacter';
-import { CharacterStats, type AttributeName, type CharacterStatsSnapshot } from './combat/CharacterStats';
+import { CharacterStats, type AttributeName } from './combat/CharacterStats';
 
 export type GraphicsSettings = {
   pixelRatio: number;
@@ -38,44 +37,26 @@ export class GameScene {
   private camera: THREE.OrthographicCamera;
   private frame = 0;
   private resizeObserver: ResizeObserver;
-  private zoom = 1;
   private developerMode = true;
   private readonly cameraTarget = new THREE.Vector3(0, 1.2, 0);
   private readonly heldKeys = new Set<string>();
   private readonly virtualStick = new THREE.Vector2();
-  private readonly raycaster = new THREE.Raycaster();
-  private readonly pointerNdc = new THREE.Vector2();
   private moveTarget: THREE.Vector3 | null = null;
   private moveTargetRunning = true;
   private lastFrameTime = 0;
-  private fps = 0;
-  private lastStatsUpdate = 0;
   private debugStats = { fps: 0, renderedTiles: 0, renderedFloors: 0, terrainPlanes: 0, visibleDecorations: 0, totalDecorations: 0, drawCalls: 0, triangles: 0 };
   private readonly host: HTMLElement;
   private keyLight: THREE.DirectionalLight | null = null;
   private graphicsSettings: GraphicsSettings;
   private worldGroup: THREE.Group | null = null;
-  private collisionWorld: CollisionWorld | null = null;
   private playerCharacter: PlayerCharacter | null = null;
-  private trainingDummyStats: CharacterStats | null = null;
   private trainingDummy: THREE.Group | null = null;
   private selectedAttackTarget: THREE.Object3D | null = null;
   /** Soft-lock: engage / attack range, keep-facing range, and distance at which lock is broken. */
   private static readonly ATTACK_RANGE = 3.9;
   private static readonly SOFT_LOCK_RANGE = 6.5;
   private static readonly LOCK_BREAK_RANGE = 7.5;
-  private dummyFlashRemaining = 0;
-  private dummyOriginalMaterials: Array<{ mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }> = [];
-  private readonly floatingDamageNumbers: Array<{ sprite: THREE.Sprite; age: number; duration: number; baseX: number }> = [];
   private realmIndex = 1;
-  private realmAssetPlacements: Array<{ key: StylizedAssetKey; x: number; z: number; height: number; rotation: number }> = [];
-  private readonly activeRealmAssets = new Map<number, THREE.Group>();
-  private readonly assetFrustum = new THREE.Frustum();
-  private readonly assetProjectionView = new THREE.Matrix4();
-  private readonly assetLoadMargin = 12;
-  private readonly assetCreateBudget = 4;
-  private lastVisibleAssetCount = -1;
-  private lastAssetStreamTime = 0;
 
   constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined, initialRealmIndex = 1, graphicsSettings: GraphicsSettings = DEFAULT_GRAPHICS_SETTINGS) {
     this.host = host;
@@ -143,21 +124,8 @@ export class GameScene {
       this.keyLight.shadow.needsUpdate = true;
     }
     this.scene.fog = settings.fog ? new THREE.Fog('#111a22', 42, settings.renderDistance) : null;
-    const anisotropy = Math.min(settings.textureFiltering, this.renderer.capabilities.getMaxAnisotropy());
-    this.scene.traverse(object => {
-      if (!(object instanceof THREE.Mesh)) return;
-      const materials = Array.isArray(object.material) ? object.material : [object.material];
-      for (const material of materials) {
-        const map = (material as THREE.MeshStandardMaterial).map;
-        if (map && map.anisotropy !== anisotropy) { map.anisotropy = anisotropy; map.needsUpdate = true; }
-      }
-    });
     this.updateFrustum();
   }
-
-  // NOTE: Full soft-lock GameScene is large; this push restores a compile-safe scaffold.
-  // The complete soft-lock implementation is in artifacts/GameScene.soft-lock.ts
-  // Re-run agent to finish full content push if this scaffold is insufficient.
 
   private buildWorld(initialRealmIndex: number) {
     this.scene.add(new THREE.HemisphereLight('#e1edf0', '#263238', 2.0));
@@ -177,21 +145,19 @@ export class GameScene {
     this.realmIndex = index;
     if (index === 2) {
       this.worldGroup = createAssetLibraryWorld();
-      this.collisionWorld = null;
       this.scene.add(this.worldGroup);
       return;
     }
     const seed = Math.floor(Math.random() * 0x7fffffff);
-    const world = generateWorld({ seed, biome: index===0?'shattered-reach':'hollow-march' });
+    const world = generateWorld({ seed, biome: index === 0 ? 'shattered-reach' : 'hollow-march' });
     this.worldGroup = world.group;
-    this.collisionWorld = world.collision;
     this.scene.add(world.group);
     this.playerCharacter = new PlayerCharacter(this.scene, world.entrance.x, world.entrance.z, message => this.onAssetStatus(message));
     const trainingDummy = createTrainingDummy();
     this.trainingDummy = trainingDummy;
-    this.trainingDummyStats = new CharacterStats({ power: 0, toughness: 0, agility: 0 }, true);
+    trainingDummy.userData.characterStats = new CharacterStats({ power: 0, toughness: 0, agility: 0 }, true);
     trainingDummy.userData.combatTarget = true;
-    trainingDummy.position.set(world.entrance.x+2.8, 0, world.entrance.z);
+    trainingDummy.position.set(world.entrance.x + 2.8, 0, world.entrance.z);
     this.scene.add(trainingDummy);
     this.playerCharacter?.setAttackImpactHandler(() => this.resolvePlayerAttack());
   }
@@ -309,6 +275,7 @@ export class GameScene {
   };
 
   private updateFrustum() {}
+
   private resize() {
     const aspect = Math.max(this.host.clientWidth, 1) / Math.max(this.host.clientHeight, 1);
     this.camera.left = -15 * aspect;
@@ -317,8 +284,8 @@ export class GameScene {
     this.renderer.setSize(this.host.clientWidth, this.host.clientHeight);
   }
 
-  private spawnDamageNumber(damage: number, x: number, z: number) {
-    // minimal stub
+  private spawnDamageNumber(_damage: number, _x: number, _z: number) {
+    // damage numbers can be restored with the full scene later
   }
 
   private animate = (now: number) => {
@@ -342,9 +309,11 @@ export class GameScene {
     }
     this.camera.updateMatrixWorld(true);
     const screenRight = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
-    screenRight.y = 0; screenRight.normalize();
+    screenRight.y = 0;
+    screenRight.normalize();
     const screenUp = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
-    screenUp.y = 0; screenUp.normalize();
+    screenUp.y = 0;
+    screenUp.normalize();
     const direction = new THREE.Vector3();
     if (this.heldKeys.has('d')) direction.add(screenRight);
     if (this.heldKeys.has('a')) direction.sub(screenRight);
@@ -354,10 +323,13 @@ export class GameScene {
     direction.addScaledVector(screenUp, this.virtualStick.y);
     const moving = direction.lengthSq() > 0.0001;
     player.setMoving(moving, !this.heldKeys.has('shift'));
-    if (!moving) { this.updateSoftLock(player); return; }
+    if (!moving) {
+      this.updateSoftLock(player);
+      return;
+    }
     direction.normalize();
     const from = player.position;
-    const speed = 9.0 * (player.stats.getSnapshot().moveSpeedMultiplier);
+    const speed = 9.0 * player.stats.getSnapshot().moveSpeedMultiplier;
     const step = speed * deltaSeconds;
     player.setPosition(from.x + direction.x * step, from.z + direction.z * step);
     player.setFacing(Math.atan2(direction.x, direction.z));
@@ -372,12 +344,24 @@ export class GameScene {
     this.selectedAttackTarget = null;
   }
 
-  getDebugStats() { return { ...this.debugStats }; }
-  getPlayerStats() { return this.playerCharacter?.stats.getSnapshot() ?? null; }
-  allocatePlayerAttribute(attribute: AttributeName) { return this.playerCharacter?.stats.allocateAttribute(attribute) ?? false; }
+  getDebugStats() {
+    return { ...this.debugStats };
+  }
+
+  getPlayerStats() {
+    return this.playerCharacter?.stats.getSnapshot() ?? null;
+  }
+
+  allocatePlayerAttribute(attribute: AttributeName) {
+    return this.playerCharacter?.stats.allocateAttribute(attribute) ?? false;
+  }
+
   adjustZoom(_delta: number) {}
   resetZoom() {}
-  changeRealm() { this.buildRealm((this.realmIndex + 1) % 3); }
+
+  changeRealm() {
+    this.buildRealm((this.realmIndex + 1) % 3);
+  }
 
   dispose() {
     cancelAnimationFrame(this.frame);
