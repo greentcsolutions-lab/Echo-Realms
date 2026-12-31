@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CollisionWorld } from './CollisionWorld';
 import { validateLevelDefinition, type LevelDefinition } from './level/LevelDefinition';
 import { generateTileMap, type GridCell, type TileLandmarkKind } from './TileMapGenerator';
@@ -100,6 +101,39 @@ function createAssetPlacements(
   return assets;
 }
 
+function mergeStaticArchitecture(root: THREE.Group) {
+  root.updateMatrixWorld(true);
+  const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const sourceMeshes: THREE.Mesh[] = [];
+  root.traverse(object => {
+    if (!(object instanceof THREE.Mesh) || !object.userData.mergeStaticArchitecture) return;
+    sourceMeshes.push(object);
+    const geometry = object.geometry.clone();
+    geometry.applyMatrix4(object.matrixWorld);
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    // Marked architecture uses one material per source mesh.
+    const material = materials[0];
+    const geometries = batches.get(material) ?? [];
+    geometries.push(geometry);
+    batches.set(material, geometries);
+  });
+  for (const mesh of sourceMeshes) {
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+  }
+  for (const [material, geometries] of batches) {
+    const merged = mergeGeometries(geometries, false);
+    geometries.forEach(geometry => geometry.dispose());
+    if (!merged) continue;
+    merged.computeBoundingSphere();
+    const mesh = new THREE.Mesh(merged, material);
+    mesh.name = 'merged-static-architecture';
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+}
+
 function addExitPortal(root:THREE.Group,x:number,z:number) {
   const ring=new THREE.Mesh(new THREE.TorusGeometry(2.15,0.22,10,28),new THREE.MeshStandardMaterial({
     color:'#e2b76b',emissive:'#8c4d16',emissiveIntensity:1.5,metalness:0.25,roughness:0.3
@@ -140,7 +174,9 @@ function addWallRuns(
       const x=group.axis==='x'?along:group.fixed;
       const z=group.axis==='x'?group.fixed:along;
       wall.rotation.y=group.axis==='z'?Math.PI/2:0;
-      wall.position.set(x,0,z);root.add(wall);
+      wall.position.set(x,0,z);
+      wall.traverse(object => { if (object instanceof THREE.Mesh) object.userData.mergeStaticArchitecture = true; });
+      root.add(wall);
       collision.addSolidRect(x,z,group.axis==='x'?length:0.9,group.axis==='x'?0.9:length,'tile-boundary-wall');
       runIndex++;
     };
@@ -165,16 +201,36 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   const collision=new CollisionWorld();
   const floorMaterials=createStoneKitMaterials();
 
-  // Layer 1: every walkable tile is created exactly once from the logical map.
-  for(const cell of map.walkableCells){
-    const floor=createFloorTile('plain',floorMaterials);
-    floor.position.set(worldX(cell,cellSize),0,worldZ(cell,cellSize));
-    floor.userData.debugRenderKind='tile';
-    floor.traverse(object=>{
-      if(object instanceof THREE.Mesh) object.userData.debugRenderKind='floor';
-    });
-    root.add(floor);
+  // Layer 1: batch floor tiles into spatially chunked InstancedMesh objects.
+  // Each 8 x 8 tile chunk can be frustum-culled independently by Three.js.
+  const floorChunks = new Map<string, GridCell[]>();
+  const chunkSize = 8;
+  for (const cell of map.walkableCells) {
+    const chunkX = Math.floor(cell.x / chunkSize);
+    const chunkZ = Math.floor(cell.z / chunkSize);
+    const key = `${chunkX},${chunkZ}`;
+    const chunk = floorChunks.get(key) ?? [];
+    chunk.push(cell);
+    floorChunks.set(key, chunk);
     collision.addWalkableRect(worldX(cell,cellSize),worldZ(cell,cellSize),cellSize,cellSize,'tile-floor');
+  }
+  const floorGeometry = new THREE.BoxGeometry(cellSize, 0.25, cellSize);
+  floorGeometry.computeBoundingSphere();
+  for (const cells of floorChunks.values()) {
+    const instances = new THREE.InstancedMesh(floorGeometry, floorMaterials.floor, cells.length);
+    instances.name = 'instanced-floor-tile-chunk';
+    instances.userData.debugRenderKind = 'tile';
+    instances.castShadow = false;
+    instances.receiveShadow = true;
+    const matrix = new THREE.Matrix4();
+    for (let index = 0; index < cells.length; index++) {
+      const cell = cells[index];
+      matrix.makeTranslation(worldX(cell,cellSize), 0, worldZ(cell,cellSize));
+      instances.setMatrixAt(index, matrix);
+    }
+    instances.instanceMatrix.needsUpdate = true;
+    instances.computeBoundingSphere();
+    root.add(instances);
   }
 
   // Layer 2: walls are derived exclusively from exposed tile edges.
@@ -240,6 +296,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
       const tangentX = -outwardZ;
       const tangentZ = outwardX;
       const doorway=createDoorway();
+      doorway.traverse(object => { if (object instanceof THREE.Mesh) object.userData.mergeStaticArchitecture = true; });
       doorway.rotation.y=Math.atan2(-outwardX,outwardZ);
       doorway.position.set(
         x+outwardX*2.5*cellSize,0.27,z+outwardZ*2.5*cellSize
@@ -300,6 +357,10 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   };
   addConnections(map.mainPath,'main');
   for(const path of map.branchPaths)addConnections(path,'branch');
+  // Merge static wall and doorway meshes by material into a small number of
+  // world-space draw batches. Dynamic props and streamed assets stay separate.
+  mergeStaticArchitecture(root);
+
   const nodes=[...nodeMap.values()];
   const definition:LevelDefinition={
     formatVersion:1,id:`procedural-${seed}`,name:`Echo Realm ${seed}`,seed,units:'meters',
