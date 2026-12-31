@@ -58,6 +58,9 @@ export class GameScene {
   private readonly assetLoadMargin = 12;
   private readonly assetCreateBudget = 4;
   private lastVisibleAssetCount = -1;
+  // Visibility checks and sorting are intentionally throttled; running them every RAF
+  // adds CPU work even when the camera and visible world have not changed.
+  private lastAssetStreamTime = 0;
 
   constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined, initialRealmIndex = 1, graphicsSettings: GraphicsSettings = DEFAULT_GRAPHICS_SETTINGS) {
     this.host = host;
@@ -512,7 +515,12 @@ export class GameScene {
       this.fps = this.fps ? this.fps * 0.85 + instantaneousFps * 0.15 : instantaneousFps;
     }
     this.updatePan(deltaSeconds);
-    if(this.realmIndex!==2) this.streamRealmAssets();
+    // Asset placement/frustum checks are much heavier than the final render. Run them
+    // at 10 Hz instead of every animation frame; the load margin hides the interval.
+    if(this.realmIndex!==2 && time-this.lastAssetStreamTime>=100) {
+      this.lastAssetStreamTime=time;
+      this.streamRealmAssets();
+    }
     this.renderer.render(this.scene, this.camera);
     this.updateDebugStats(time);
   };
