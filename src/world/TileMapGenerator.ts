@@ -129,7 +129,6 @@ export function generateTileMap(seed: number, options: {
   const landmarks: TileLandmark[] = [
     { kind: 'entry', cell: mainPath[0] },
     { kind: 'sanctum', cell: mainPath[mainPath.length - 1] },
-    ...treasureRoomLeaves.map(cell => ({ kind: 'treasure-room' as const, cell }))
   ];
   const landmarkIndices = [
     Math.floor(mainPath.length * 0.22),
@@ -148,8 +147,6 @@ export function generateTileMap(seed: number, options: {
   const roomCells = new Map<string, GridCell>();
   // Entry, exit and landmark spaces are broad 5 x 5 tile rooms.
   for (const landmark of landmarks) expandRoom(landmark.cell, 2, roomCells);
-  // Treasure branches receive a dedicated room at their actual branch leaf.
-  for (const leaf of treasureRoomLeaves) expandRoom(leaf, 2, roomCells);
 
   const corridorCells = new Map<string, GridCell>();
   expandPath(mainPath, corridorRadius, corridorCells);
