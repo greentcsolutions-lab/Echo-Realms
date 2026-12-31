@@ -11,6 +11,10 @@ export class PlayerCharacter {
   private mixer: THREE.AnimationMixer | null = null;
   private disposed = false;
   private loaded = false;
+  private idleAction: THREE.AnimationAction | null = null;
+  private walkAction: THREE.AnimationAction | null = null;
+  private activeAction: THREE.AnimationAction | null = null;
+  private moving = false;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -60,13 +64,13 @@ export class PlayerCharacter {
         this.mixer = new THREE.AnimationMixer(model);
 
         const idleClip = gltf.animations.find(clip => /idle/i.test(clip.name));
-        if (idleClip) {
-          this.mixer.clipAction(idleClip).reset().play();
-          this.onStatus(`Player: Knight ready · idle animation · ${gltf.animations.length} clips`);
-        } else {
-          this.onStatus(`Player: Knight ready · no idle clip found · ${gltf.animations.length} clips`);
-        }
+        const walkClip = gltf.animations.find(clip => /walk/i.test(clip.name));
+        this.idleAction = idleClip ? this.mixer.clipAction(idleClip) : null;
+        this.walkAction = walkClip ? this.mixer.clipAction(walkClip) : null;
+        this.activeAction = this.idleAction ?? this.walkAction;
+        this.activeAction?.reset().fadeIn(0.18).play();
         this.loaded = true;
+        this.onStatus(`Player: Knight ready · ${idleClip ? 'idle' : 'no idle'} / ${walkClip ? 'walk' : 'no walk'} · ${gltf.animations.length} clips`);
       },
       undefined,
       error => {
@@ -75,6 +79,17 @@ export class PlayerCharacter {
         this.onStatus('Player: failed to load Knight model. Check the character asset path.');
       }
     );
+  }
+
+  /** Blend between the idle and walk loops only when the movement state changes. */
+  setMoving(moving: boolean) {
+    if (!this.loaded || this.moving === moving) return;
+    this.moving = moving;
+    const nextAction = moving ? (this.walkAction ?? this.idleAction) : (this.idleAction ?? this.walkAction);
+    if (!nextAction || nextAction === this.activeAction) return;
+    nextAction.reset().fadeIn(0.2).play();
+    this.activeAction?.fadeOut(0.2);
+    this.activeAction = nextAction;
   }
 
   update(deltaSeconds: number) {
@@ -108,6 +123,9 @@ export class PlayerCharacter {
     this.disposed = true;
     this.mixer?.stopAllAction();
     this.mixer = null;
+    this.idleAction = null;
+    this.walkAction = null;
+    this.activeAction = null;
     this.disposeObject(this.root);
     this.root.removeFromParent();
   }
