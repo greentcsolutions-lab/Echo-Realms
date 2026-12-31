@@ -37,6 +37,7 @@ export class GameScene {
   private frame = 0;
   private resizeObserver: ResizeObserver;
   private zoom = 1;
+  private developerMode = true;
   private readonly cameraTarget = new THREE.Vector3(0, 1.2, 0);
   private readonly heldKeys = new Set<string>();
   private readonly virtualStick = new THREE.Vector2();
@@ -57,6 +58,9 @@ export class GameScene {
   private readonly assetLoadMargin = 12;
   private readonly assetCreateBudget = 4;
   private lastVisibleAssetCount = -1;
+  // Visibility checks and sorting are intentionally throttled; running them every RAF
+  // adds CPU work even when the camera and visible world have not changed.
+  private lastAssetStreamTime = 0;
 
   constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined, initialRealmIndex = 1, graphicsSettings: GraphicsSettings = DEFAULT_GRAPHICS_SETTINGS) {
     this.host = host;
@@ -355,16 +359,16 @@ export class GameScene {
         const kind = object.userData.debugRenderKind;
         if (kind !== 'tile' && kind !== 'floor' && kind !== 'terrain') return;
         if (kind === 'tile') {
+          // InstancedMesh is submitted as a whole when its chunk bounds intersect
+          // the frustum; count the full chunk rather than testing each instance.
           if (object instanceof THREE.InstancedMesh) {
-            const instanceSphere = object.geometry.boundingSphere?.clone();
-            if (!instanceSphere) return;
-            const instanceMatrix = new THREE.Matrix4();
-            const worldMatrix = new THREE.Matrix4();
-            for (let index = 0; index < object.count; index++) {
-              object.getMatrixAt(index, instanceMatrix);
-              worldMatrix.multiplyMatrices(object.matrixWorld, instanceMatrix);
-              const sphere = instanceSphere.clone().applyMatrix4(worldMatrix);
-              if (frustum.intersectsSphere(sphere)) { renderedTiles++; renderedFloors++; }
+            if (!object.boundingSphere) object.computeBoundingSphere();
+            if (object.boundingSphere) {
+              const sphere = object.boundingSphere.clone().applyMatrix4(object.matrixWorld);
+              if (frustum.intersectsSphere(sphere)) {
+                renderedTiles += object.count;
+                renderedFloors += object.count;
+              }
             }
             return;
           }
@@ -417,6 +421,7 @@ export class GameScene {
   }
 
   private keyDown = (event: KeyboardEvent) => {
+    if(!this.developerMode) return;
     const key = event.key.toLowerCase();
     if (['w', 'a', 's', 'd'].includes(key)) {
       event.preventDefault();
@@ -430,12 +435,15 @@ export class GameScene {
 
   private clearKeys = () => this.heldKeys.clear();
 
+  setDeveloperMode(enabled:boolean) { this.developerMode=enabled; this.clearKeys(); this.virtualStick.set(0,0); }
+
   setVirtualJoystick(x: number, y: number) {
+    if(!this.developerMode) { this.virtualStick.set(0,0); return; }
     this.virtualStick.set(THREE.MathUtils.clamp(x, -1, 1), THREE.MathUtils.clamp(y, -1, 1));
   }
 
   private updatePan(deltaSeconds: number) {
-    if (!this.heldKeys.size && this.virtualStick.lengthSq() < 0.0001) return;
+    if (!this.developerMode || (!this.heldKeys.size && this.virtualStick.lengthSq() < 0.0001)) return;
     // Derive movement axes from the camera so WASD follows the screen,
     // not the world's X/Z grid. Project both camera axes onto the ground.
     this.camera.updateMatrixWorld();
@@ -507,7 +515,12 @@ export class GameScene {
       this.fps = this.fps ? this.fps * 0.85 + instantaneousFps * 0.15 : instantaneousFps;
     }
     this.updatePan(deltaSeconds);
-    if(this.realmIndex!==2) this.streamRealmAssets();
+    // Asset placement/frustum checks are much heavier than the final render. Run them
+    // at 10 Hz instead of every animation frame; the load margin hides the interval.
+    if(this.realmIndex!==2 && time-this.lastAssetStreamTime>=100) {
+      this.lastAssetStreamTime=time;
+      this.streamRealmAssets();
+    }
     this.renderer.render(this.scene, this.camera);
     this.updateDebugStats(time);
   };
