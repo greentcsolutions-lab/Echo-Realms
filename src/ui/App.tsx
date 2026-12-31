@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {GameScene, DEFAULT_GRAPHICS_SETTINGS, type GraphicsSettings} from '../world/GameScene';
+import type { AttributeName, CharacterStatsSnapshot } from '../world/combat/CharacterStats';
 
 type RealmId = 'shattered-reach' | 'hollow-march';
 type GameMode = 'developer' | 'playing';
@@ -71,6 +72,8 @@ export default function App(){
   const [assetStatus,setAssetStatus]=useState('Preparing environment…');
   const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,terrainPlanes:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
   const [graphicsOpen,setGraphicsOpen]=useState(false);
+  const [characterOpen,setCharacterOpen]=useState(false);
+  const [characterStats,setCharacterStats]=useState<CharacterStatsSnapshot|null>(null);
   const [graphicsSettings,setGraphicsSettings]=useState<GraphicsSettings>(()=>{
     try {
       const saved=window.localStorage.getItem('echo-realms-graphics');
@@ -87,12 +90,14 @@ export default function App(){
     sceneRef.current=scene;
     scene.setDeveloperMode(gameMode==='developer');
     setReady(true);
-    const statsTimer=window.setInterval(()=>setDebugStats(scene.getDebugStats()),250);
+    const statsTimer=window.setInterval(()=>{setDebugStats(scene.getDebugStats());setCharacterStats(scene.getPlayerStats());},250);
+    setCharacterStats(scene.getPlayerStats());
     return()=>{
       window.clearInterval(statsTimer);
       sceneRef.current=null;
       scene.dispose();
       setReady(false);
+      setCharacterStats(null);
     };
   },[activeRealm]);
 
@@ -100,9 +105,11 @@ export default function App(){
   useEffect(()=>{
     if(!DEVELOPER_MODE_ENABLED) { setGameMode('playing'); sceneRef.current?.setDeveloperMode(false); return; }
     const onKeyDown=(event:KeyboardEvent)=>{
-      if(event.code!=='Backquote' || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      if(event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
       const target=event.target as HTMLElement|null;
       if(target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return;
+      if(event.code==='KeyC') { event.preventDefault(); setCharacterOpen(open=>!open); setGraphicsOpen(false); return; }
+      if(event.code!=='Backquote') return;
       event.preventDefault();
       setGameMode(current=>{ const next=current==='developer'?'playing':'developer'; sceneRef.current?.setDeveloperMode(next==='developer'); return next; });
     };
@@ -165,7 +172,7 @@ export default function App(){
     <header className="topbar">
       <div className="brand"><span className="sigil">E</span><div><strong>ECHO REALMS</strong><small>PROCEDURAL INSTANCE</small></div></div>
       <div className="realm-label"><span className="status-dot"/> {realm?.name}</div>
-      <div className="top-actions"><button className="graphics-toggle" type="button" onClick={()=>setGraphicsOpen(open=>!open)} aria-expanded={graphicsOpen}>GRAPHICS <span>⚙</span></button><span className="build-tag">FOUNDATION BUILD</span></div>
+      <div className="top-actions"><button className="character-toggle" type="button" onClick={()=>{setCharacterOpen(open=>!open);setGraphicsOpen(false);}} aria-expanded={characterOpen}>CHARACTER <span>[C]</span></button><button className="graphics-toggle" type="button" onClick={()=>{setGraphicsOpen(open=>!open);setCharacterOpen(false);}} aria-expanded={graphicsOpen}>GRAPHICS <span>⚙</span></button><span className="build-tag">FOUNDATION BUILD</span></div>
     </header>
     <section className="viewport-wrap">
       <div className="scene-host" ref={hostRef}/>
@@ -189,6 +196,30 @@ export default function App(){
       {gameMode==="developer"&&<div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>}
       {gameMode==="developer"&&<><VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
       <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/></>}
+      {characterOpen&&<aside className="character-panel" aria-label="Character stats">
+        <div className="character-panel-header"><div><span className="eyebrow">PLAYER PROFILE</span><h2>The Knight</h2></div><button type="button" className="graphics-close" onClick={()=>setCharacterOpen(false)} aria-label="Close character menu">×</button></div>
+        {characterStats?<>
+          <div className="character-level-row"><strong>LEVEL {characterStats.level}</strong><span>{characterStats.unspentAttributePoints} ATTRIBUTE POINTS</span></div>
+          <div className="character-xp"><div><span>EXPERIENCE</span><strong>{characterStats.level>=100?'MAX LEVEL':`${characterStats.experience.toLocaleString()} / ${characterStats.experienceToNextLevel.toLocaleString()} XP`}</strong></div><div className="character-xp-track"><i style={{width:`${Math.max(0,Math.min(100,characterStats.experienceProgress*100))}%`}}/></div></div>
+          <div className="character-health"><div><span>MAX HEALTH</span><strong>{Math.round(characterStats.currentHealth)} / {characterStats.maxHealth}</strong></div><div className="character-health-track"><i style={{width:`${Math.max(0,Math.min(100,characterStats.currentHealth/Math.max(1,characterStats.maxHealth)*100))}%`}}/></div></div>
+          <section className="character-stat-section"><h3>ATTRIBUTES</h3>
+            {([{key:'power',label:'Power',description:'Physical damage'},{key:'toughness',label:'Toughness',description:'Max HP and defense'},{key:'agility',label:'Agility',description:'Attack speed and evasion'}] as {key:AttributeName;label:string;description:string}[]).map(item=><div className="character-attribute" key={item.key}><div><strong>{item.label}</strong><small>{item.description}</small></div><b>{characterStats.attributes[item.key]}</b><button type="button" disabled={characterStats.unspentAttributePoints<=0} aria-label={`Increase ${item.label}`} onClick={()=>{sceneRef.current?.allocatePlayerAttribute(item.key);setCharacterStats(sceneRef.current?.getPlayerStats()??null);}}>+</button></div>)}
+          </section>
+          <section className="character-stat-section"><h3>COMBAT</h3><div className="character-detail-grid">
+            <div><span>PHYSICAL DAMAGE</span><strong>+{Math.round((characterStats.physicalDamageMultiplier-1)*100)}%</strong></div>
+            <div><span>ATTACK SPEED</span><strong>{characterStats.attackSpeedMultiplier.toFixed(2)}×</strong></div>
+            <div><span>ARMOR</span><strong>{characterStats.armor}</strong></div>
+            <div><span>DAMAGE REDUCTION</span><strong>{(characterStats.armor/(characterStats.armor+100)*100).toFixed(1)}%</strong></div>
+            <div><span>EVADE CHANCE</span><strong>{(characterStats.evadeChance*100).toFixed(1)}%</strong></div>
+          </div></section>
+          <section className="character-stat-section"><h3>SURVIVAL <small>ITEM BONUSES ONLY</small></h3><div className="character-detail-grid">
+            <div><span>HP REGEN</span><strong>{characterStats.hpRegen.toFixed(1)} / SEC</strong></div>
+            <div><span>COOLDOWN REDUCTION</span><strong>{(characterStats.cooldownReduction*100).toFixed(0)}%</strong></div>
+            <div><span>MOVE SPEED</span><strong>{characterStats.moveSpeedMultiplier.toFixed(2)}×</strong></div>
+          </div></section>
+        </>:<p className="character-loading">Loading character statistics…</p>}
+        <p className="character-menu-hint">Press C to close · Attribute points are earned through leveling.</p>
+      </aside>}
       {graphicsOpen&&<aside className="graphics-panel" aria-label="Graphics options">
         <div className="graphics-panel-header"><div><span className="eyebrow">PLAYER SETTINGS</span><h2>Graphics Options</h2></div><button type="button" className="graphics-close" onClick={()=>setGraphicsOpen(false)} aria-label="Close graphics options">×</button></div>
         <div className="graphics-options">
