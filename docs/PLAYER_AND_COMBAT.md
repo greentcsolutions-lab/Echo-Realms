@@ -2,7 +2,7 @@
 
 ## Responsibilities and boundaries
 
-- `PlayerCharacter` owns the player model, animation mixer, sword attachment, sword-trail effect, attack timing and the player's `CharacterStats`.
+- `PlayerCharacter` owns the player model, animation mixer, sword attachment, sword-trail effect, basic-attack and active-skill timing, the exclusive skill action lock and the player's `CharacterStats`.
 - `GameScene` owns movement input, collision-resolved world movement, camera follow, target selection, training-dummy combat resolution, hit feedback and the render loop.
 - `CharacterStats` owns attributes, derived stats, health, XP and developer/equipment-style bonus inputs.
 - `SkillCooldowns` is a reusable active-skill timer manager. Basic attacks deliberately use a separate timer owned by `PlayerCharacter`.
@@ -13,7 +13,7 @@ Keeping the model/animation lifecycle separate from input and movement allows al
 
 `src/world/player/PlayerCharacter.ts` loads `/assets/characters/player/knight.glb` with Three.js `GLTFLoader`. It measures the model bounds and normalizes its visual height to approximately 2 world units, then offsets the model so its feet meet the player root's ground plane.
 
-Animation clips are selected by name patterns for idle, walk, run and melee attack. Missing clips fall back to another available locomotion action where possible. The model is expected to contain a right-hand bone for sword attachment; if no matching bone is found, the sword cannot be attached and a warning is logged.
+Animation clips are selected by name patterns for idle, walk, run, melee attack and (when available) a dedicated Cleave/heavy swing. Cleave falls back to a slowed basic sword clip if no dedicated clip exists. Missing locomotion clips fall back to another available locomotion action where possible. The model is expected to contain a right-hand bone for sword attachment; if no matching bone is found, the sword cannot be attached and a warning is logged.
 
 The sword is currently constructed procedurally and attached to the right hand. A dynamic ribbon samples the sword tip during the attack animation to create the swing trail. Resources and the animation mixer are cleaned up when the player is disposed.
 
