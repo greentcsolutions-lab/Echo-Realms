@@ -42,7 +42,7 @@ The `GraphicsSettings` type also contains a legacy `textureFiltering` value; the
 
 ## Current limitations and future work
 
-- Mouse click-to-move is a direct ground destination, not navmesh pathfinding. Collision resolution prevents walking through solid objects, but a blocking obstacle can stop the player before the requested destination. A navigation/pathfinding layer is future work.
+- Mouse click-to-move first tries a direct ground route. If blocked, it searches the generated walkable tile graph and follows collision-checked tile-center waypoints. The graph is cardinal and tuned to the generated regular tile grid; it is not a general navmesh. Moving obstacles, weighted terrain and dynamic route replanning remain future work.
 - Mouse target detection currently covers the training dummy because it is the only combat target in the prototype. Expand target resolution when the real enemy framework is introduced.
 - The skill slots are still empty placeholders. Hotkeys are routed to the existing slot request extension point but do not activate abilities yet.
 - Browser fullscreen is subject to browser support and permission.
@@ -53,6 +53,7 @@ The `GraphicsSettings` type also contains a legacy `textureFiltering` value; the
 - [ ] Switch between both desktop profiles and verify the HUD labels update.
 - [ ] In Keyboard Only, verify WASD movement, I/O/J/K/L slot routing and Space basic attack; mouse clicks must not move or attack.
 - [ ] In Mouse & Keyboard, verify left-click ground movement and Q/W/E/R/T slot routing.
+- [ ] Click destinations around corridor corners and verify the knight follows the walkable route without crossing walls or stopping at the first blocked straight-line segment.
 - [ ] With click-to-attack enabled, verify holding left-click on the training dummy repeats basic attacks and releasing stops them.
 - [ ] With click-to-attack disabled, verify clicking the training dummy does not attack and instead requests movement.
 - [ ] Verify Space and the on-screen basic-attack button work in both desktop profiles.
