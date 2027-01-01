@@ -1,6 +1,10 @@
 /**
  * Reusable cooldown tracking for active skills.
- * Base durations may come from animation clips; modifiers are applied at cast time.
+ *
+ * Basic attacks deliberately do not use this manager: their timing and
+ * animation playback are both controlled by the character's Attack Speed.
+ * Active skills use their own base cooldown, optional per-skill scale, and
+ * the character's Cooldown Reduction stat.
  */
 export class SkillCooldowns {
   private readonly remaining = new Map<string, number>();
@@ -13,13 +17,17 @@ export class SkillCooldowns {
     this.cooldownScales.set(skillId, scale);
   }
 
-  start(skillId: string, baseDurationSeconds: number, speedMultiplier = 1, cooldownReduction = 0, minimumDurationSeconds = 0.05) {
+  /**
+   * Start an active-skill cooldown.
+   * CDR is a fraction: 0.15 means 15% shorter cooldown (85% remains).
+   * Skill animation speed is intentionally independent from this timer.
+   */
+  start(skillId: string, baseDurationSeconds: number, cooldownReduction = 0, minimumDurationSeconds = 0.05) {
     if (!skillId || !Number.isFinite(baseDurationSeconds) || baseDurationSeconds <= 0) return 0;
-    const speed = Math.max(0.05, Number.isFinite(speedMultiplier) ? speedMultiplier : 1);
-    const reduction = THREEClamp(cooldownReduction, 0, 0.75);
+    const reduction = clamp(cooldownReduction, 0, 0.75);
     const scale = this.cooldownScales.get(skillId) ?? 1;
     const minimumDuration = Math.max(0.05, Number.isFinite(minimumDurationSeconds) ? minimumDurationSeconds : 0.05);
-    const duration = Math.max(minimumDuration, (baseDurationSeconds / speed) * scale * (1 - reduction));
+    const duration = Math.max(minimumDuration, baseDurationSeconds * scale * (1 - reduction));
     this.remaining.set(skillId, duration);
     this.durations.set(skillId, duration);
     return duration;
@@ -47,6 +55,6 @@ export class SkillCooldowns {
   }
 }
 
-function THREEClamp(value: number, min: number, max: number) {
+function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, Number.isFinite(value) ? value : 0));
 }
