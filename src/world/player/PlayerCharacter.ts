@@ -177,7 +177,7 @@ export class PlayerCharacter {
 
   /** Keep the footstep cadence in sync with the actual movement-speed bonus. */
   private syncLocomotionTimeScale() {
-    if (!this.activeAction || this.activeAction === this.attackAction) return;
+    if (!this.activeAction || this.activeAction === this.attackAction || this.activeAction === this.activeSkillAction) return;
     const moveSpeed = this.stats.getSnapshot().moveSpeedMultiplier;
     this.activeAction.setEffectiveTimeScale(moveSpeed);
   }
