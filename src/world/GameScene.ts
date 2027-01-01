@@ -72,6 +72,7 @@ export class GameScene {
   private cameraShakeDuration = 0;
   private cameraShakeStrength = 0;
   private selectedAttackTarget: THREE.Object3D | null = null;
+  private attackHeld = false;
   /** Soft-lock: engage / attack range, keep-facing range, and distance at which lock is broken. */
   private static readonly ATTACK_RANGE = 3.9;
   private static readonly SOFT_LOCK_RANGE = 6.5;
@@ -257,6 +258,10 @@ export class GameScene {
     this.virtualStick.set(THREE.MathUtils.clamp(x, -1, 1), THREE.MathUtils.clamp(y, -1, 1));
   }
 
+  setAttackHeld(held: boolean) {
+    this.attackHeld = held && !this.developerMode;
+  }
+
   requestAttack() {
     if (this.developerMode || !this.playerCharacter) return;
     this.moveTarget = null;
@@ -304,7 +309,7 @@ export class GameScene {
     const key = event.key.toLowerCase();
     if (key === 'j' && !this.developerMode) {
       event.preventDefault();
-      this.requestAttack();
+      this.setAttackHeld(true);
       return;
     }
     if (['w', 'a', 's', 'd'].includes(key)) {
@@ -315,10 +320,13 @@ export class GameScene {
   };
 
   private keyUp = (event: KeyboardEvent) => {
-    this.heldKeys.delete(event.key.toLowerCase());
+    const key = event.key.toLowerCase();
+    this.heldKeys.delete(key);
+    if (key === 'j') this.setAttackHeld(false);
   };
 
   private clearKeys = () => {
+    this.setAttackHeld(false);
     this.heldKeys.clear();
     this.moveTarget = null;
   };
@@ -561,6 +569,7 @@ export class GameScene {
     this.lastFrameTime = now;
     this.playerCharacter?.update(delta);
     this.updatePlayerMovement(delta);
+    if (this.attackHeld && this.playerCharacter?.canStartAttack) this.requestAttack();
     this.updateDummyHit(delta);
     this.updateDamageNumbers(delta);
     if (this.cameraShakeElapsed < this.cameraShakeDuration) this.cameraShakeElapsed += delta;
@@ -617,6 +626,7 @@ export class GameScene {
 
   setDeveloperMode(enabled: boolean) {
     this.developerMode = enabled;
+    this.setAttackHeld(false);
     this.heldKeys.clear();
     this.virtualStick.set(0, 0);
     this.moveTarget = null;

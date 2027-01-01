@@ -4,6 +4,9 @@ export type ItemStatBonuses = {
   maxHealth: number;
   armor: number;
   hpRegen: number;
+  /** Fractional increase to basic-attack speed; 0.20 means +20%. */
+  attackSpeed: number;
+  /** Fractional reduction to active-skill cooldowns; 0.15 means 15% CDR. */
   cooldownReduction: number;
   moveSpeed: number;
 };
@@ -19,9 +22,11 @@ export type CharacterStatsSnapshot = {
   maxHealth: number;
   armor: number;
   physicalDamageMultiplier: number;
+  /** Final basic-attack speed multiplier. 1.0 = normal, 1.2 = 20% faster. */
   attackSpeedMultiplier: number;
   evadeChance: number;
   hpRegen: number;
+  /** Active-skill cooldown reduction as a fraction from 0 to 0.75. */
   cooldownReduction: number;
   moveSpeedMultiplier: number;
 };
@@ -36,6 +41,7 @@ const EMPTY_ITEM_BONUSES: ItemStatBonuses = {
   maxHealth: 0,
   armor: 0,
   hpRegen: 0,
+  attackSpeed: 0,
   cooldownReduction: 0,
   moveSpeed: 0
 };
@@ -82,10 +88,10 @@ export class CharacterStats {
       maxHealth,
       armor: this.attributes.toughness + this.itemBonuses.armor,
       physicalDamageMultiplier: Math.max(0.1, 1 + (this.attributes.power - 10) * 0.02),
-      attackSpeedMultiplier: Math.max(0.25, 1 + (this.attributes.agility - 10) * 0.01),
+      attackSpeedMultiplier: Math.max(0.25, 1 + (this.attributes.agility - 10) * 0.01 + this.itemBonuses.attackSpeed),
       evadeChance: Math.min(0.35, this.attributes.agility * 0.0025),
       hpRegen: this.itemBonuses.hpRegen,
-      cooldownReduction: Math.min(0.75, this.itemBonuses.cooldownReduction),
+      cooldownReduction: Math.min(0.75, Math.max(0, this.itemBonuses.cooldownReduction)),
       moveSpeedMultiplier: Math.max(0.25, 1 + this.itemBonuses.moveSpeed)
     };
   }

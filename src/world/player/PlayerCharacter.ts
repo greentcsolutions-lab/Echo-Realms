@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CharacterStats } from '../combat/CharacterStats';
+import { SkillCooldowns } from '../combat/SkillCooldowns';
 
 /**
  * Owns the player model and its animation mixer. Movement is intentionally
@@ -9,6 +10,9 @@ import { CharacterStats } from '../combat/CharacterStats';
  */
 export class PlayerCharacter {
   readonly stats = new CharacterStats();
+  private readonly skillCooldowns = new SkillCooldowns();
+  private basicAttackCooldownRemainingSeconds = 0;
+  private basicAttackCooldownDurationSeconds = 0;
   private readonly root = new THREE.Group();
   private mixer: THREE.AnimationMixer | null = null;
   private disposed = false;
@@ -173,11 +177,16 @@ export class PlayerCharacter {
 
   /**
    * Play the one-handed sword attack once.
-   * After the impact frame the attack becomes cancelable by movement input
-   * so the player never feels stuck in a hard lock.
+   * Attack Speed is the sole basic-attack timing modifier: it scales both
+   * animation playback and the interval before the next swing can begin.
    */
   attack() {
-    if (!this.loaded || !this.attackAction || this.attackLocked) return false;
+    if (!this.canStartAttack || !this.attackAction) return false;
+    const attackSpeed = this.stats.getSnapshot().attackSpeedMultiplier;
+    const baseAnimationDuration = this.attackAction.getClip().duration;
+    this.basicAttackCooldownDurationSeconds = baseAnimationDuration / attackSpeed;
+    this.basicAttackCooldownRemainingSeconds = this.basicAttackCooldownDurationSeconds;
+
     this.moving = false;
     this.attackLocked = true;
     this.attackCancelable = false;
@@ -185,7 +194,7 @@ export class PlayerCharacter {
     this.trailSamples.length = 0;
     this.updateTrailGeometry();
     this.attackAction.reset();
-    this.attackAction.setEffectiveTimeScale(this.stats.getSnapshot().attackSpeedMultiplier * 1.08);
+    this.attackAction.setEffectiveTimeScale(attackSpeed);
     this.attackAction.setLoop(THREE.LoopOnce, 1);
     this.attackAction.clampWhenFinished = true;
     this.attackAction.fadeIn(0.06).play();
@@ -196,6 +205,40 @@ export class PlayerCharacter {
 
   get isAttacking() {
     return this.attackLocked;
+  }
+
+  get canStartAttack() {
+    return this.loaded && Boolean(this.attackAction)
+      && this.basicAttackCooldownRemainingSeconds <= 0;
+  }
+
+  get attackCooldownRemaining() {
+    return this.basicAttackCooldownRemainingSeconds;
+  }
+
+  get attackCooldownDuration() {
+    return this.basicAttackCooldownDurationSeconds;
+  }
+
+  /** Remaining time for a named active skill; basic attacks use Attack Speed instead. */
+  getSkillCooldownRemaining(skillId: string) {
+    return this.skillCooldowns.getRemaining(skillId);
+  }
+
+  /** Last started duration for a named active skill. */
+  getSkillCooldownDuration(skillId: string) {
+    return this.skillCooldowns.getDuration(skillId);
+  }
+
+  /** Configure a skill-specific cooldown scale without changing its animation. */
+  setSkillCooldownScale(skillId: string, scale: number) {
+    this.skillCooldowns.setCooldownScale(skillId, scale);
+  }
+
+  /** Start an active skill cooldown. CDR applies here, never to the basic attack. */
+  startSkillCooldown(skillId: string, baseDurationSeconds: number, minimumDurationSeconds = 0.05) {
+    const cooldownReduction = this.stats.getSnapshot().cooldownReduction;
+    return this.skillCooldowns.start(skillId, baseDurationSeconds, cooldownReduction, minimumDurationSeconds);
   }
 
   get canCancelAttack() {
@@ -337,6 +380,8 @@ export class PlayerCharacter {
 
   update(deltaSeconds: number) {
     if (!this.loaded || deltaSeconds <= 0) return;
+    this.basicAttackCooldownRemainingSeconds = Math.max(0, this.basicAttackCooldownRemainingSeconds - deltaSeconds);
+    this.skillCooldowns.update(deltaSeconds);
     this.mixer?.update(deltaSeconds);
     // Sample continuously during the actual swing, not at the impact event.
     if (this.attackLocked && this.attackAction?.isRunning()) {
