@@ -1,0 +1,57 @@
+# Settings and input architecture
+
+## Purpose and player-facing behavior
+
+The Settings panel is the single entry point for player configuration. It is owned by the React UI and groups configuration into Controls, Graphics and Display sections. Graphics is intentionally a subsection of Settings rather than a separate top-level menu. Settings are saved in browser local storage on the current device.
+
+The Controls section exposes two desktop profiles:
+
+- **Mouse & Keyboard (default):** left-clicking walkable ground issues a move destination. The skill slots use Q, W, E, R and T. Left-clicking a combat target attacks only when **Left-click to attack** is enabled. Space and the on-screen attack control remain available as explicit basic-attack alternatives.
+- **Keyboard Only:** WASD moves the player; I, O, J, K and L activate skill slots 1–5. Space performs the basic attack. The player does not need a mouse for gameplay.
+
+The optional click-to-attack preference applies only to the Mouse & Keyboard profile. It defaults to enabled. Turning it off means a click on a target is treated as a ground-movement command rather than an attack.
+
+Mobile input remains touch-first: the virtual joystick moves the player and on-screen skill/basic-attack controls remain available. The desktop profile preference does not disable touch input.
+
+## Implementation structure and data flow
+
+- `src/world/input/ControlSettings.ts` defines the desktop profile, click-to-attack preference, defaults and safe local-storage loading under `echo-realms-controls`.
+- `src/world/combat/SkillSlots.ts` is the five-slot source of truth. It stores separate key maps and labels for each desktop profile; the React HUD reads the active profile to show the corresponding label.
+- `src/ui/App.tsx` owns the Settings panel, profile selection, graphics controls, display actions and persistence. React sends updated settings to the active scene.
+- `src/world/GameScene.ts` owns runtime input. It receives the control preferences at construction and through `setControlSettings`, clears stale held input when settings change, routes skill keys and basic-attack input, and processes mouse clicks.
+- The GameScene canvas pointer handler raycasts against the training dummy. If click-to-attack is enabled and the target is hit, it selects the target and requests a basic attack. Otherwise it raycasts to the ground plane and sets a movement destination.
+- `GameScene.updatePlayerMovement` follows that destination using the same speed multiplier and `CollisionWorld.move` resolver used by direct movement. WASD movement is active only in Keyboard Only mode. Virtual joystick movement remains supported for touch devices regardless of the selected desktop profile.
+- The existing `GraphicsSettings` model remains owned by GameScene. React persists the settings under `echo-realms-graphics` and applies them through `applyGraphicsSettings`.
+- Display actions include browser fullscreen request/exit and resetting the orthographic camera zoom.
+
+## Why the profiles are separate
+
+The profiles avoid overloaded keys. In Mouse & Keyboard mode, W is a skill key and must not simultaneously move the character. In Keyboard Only mode, WASD is reserved for movement and the I/O/J/K/L cluster is reserved for skills. Space is the consistent keyboard basic-attack fallback in both profiles; this also prevents J from colliding with the Keyboard Only skill map.
+
+The five slot bindings are centralized so the HUD and input router cannot silently drift apart. When real abilities are added, preserve the slot index as the stable identity and keep cooldown timing separate from animation playback.
+
+## Graphics settings currently exposed
+
+The Graphics tab exposes render scale, antialiasing, dynamic shadows, shadow-map resolution, shadow filtering, tone mapping, exposure, distance fog and render distance. Display exposes fullscreen and camera zoom reset. Graphics settings continue to use the existing renderer application path.
+
+The `GraphicsSettings` type also contains a legacy `textureFiltering` value; the inspected scene does not currently apply that value to loaded textures, so it is not presented as a working user-facing option.
+
+## Current limitations and future work
+
+- Mouse click-to-move is a direct ground destination, not navmesh pathfinding. Collision resolution prevents walking through solid objects, but a blocking obstacle can stop the player before the requested destination. A navigation/pathfinding layer is future work.
+- Mouse target detection currently covers the training dummy because it is the only combat target in the prototype. Expand target resolution when the real enemy framework is introduced.
+- The skill slots are still empty placeholders. Hotkeys are routed to the existing slot request extension point but do not activate abilities yet.
+- Browser fullscreen is subject to browser support and permission.
+- Real-device testing is still required for touch layouts, pointer cancellation, mobile joystick behavior and desktop mouse targeting.
+
+## Verification checklist
+
+- [ ] Switch between both desktop profiles and verify the HUD labels update.
+- [ ] In Keyboard Only, verify WASD movement, I/O/J/K/L slot routing and Space basic attack; mouse clicks must not move or attack.
+- [ ] In Mouse & Keyboard, verify left-click ground movement and Q/W/E/R/T slot routing.
+- [ ] With click-to-attack enabled, verify clicking the training dummy attacks it.
+- [ ] With click-to-attack disabled, verify clicking the training dummy does not attack and instead requests movement.
+- [ ] Verify Space and the on-screen basic-attack button work in both desktop profiles.
+- [ ] Reload and verify control and graphics preferences persist.
+- [ ] Verify graphics controls update the scene and fullscreen/zoom display actions work.
+- [ ] Verify mobile joystick, pinch zoom, skill buttons and attack hold still work after desktop profile changes.
