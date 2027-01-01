@@ -73,6 +73,11 @@ export class GameScene {
     this.renderer = this.createRenderer();
     host.appendChild(this.renderer.domElement);
     this.buildWorld(initialRealmIndex);
+    if (this.playerCharacter) {
+      this.cameraTarget.set(this.playerCharacter.position.x, 1.2, this.playerCharacter.position.z);
+      this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
+      this.camera.lookAt(this.cameraTarget);
+    }
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
     this.bindControls();
@@ -287,8 +292,31 @@ export class GameScene {
   }
 
   private updateCameraFollow() {
-    if (!this.playerCharacter || this.realmIndex === 2) return;
+    if (this.developerMode || !this.playerCharacter || this.realmIndex === 2) return;
     this.cameraTarget.set(this.playerCharacter.position.x, 1.2, this.playerCharacter.position.z);
+    this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
+    this.camera.lookAt(this.cameraTarget);
+  }
+
+  private updateDeveloperCameraPan(deltaSeconds: number) {
+    if (!this.developerMode || deltaSeconds <= 0 || this.realmIndex === 2) return;
+    this.camera.updateMatrixWorld(true);
+    const screenRight = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    screenRight.y = 0;
+    screenRight.normalize();
+    const screenUp = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+    screenUp.y = 0;
+    screenUp.normalize();
+    const direction = new THREE.Vector3();
+    if (this.heldKeys.has('d')) direction.add(screenRight);
+    if (this.heldKeys.has('a')) direction.sub(screenRight);
+    if (this.heldKeys.has('w')) direction.add(screenUp);
+    if (this.heldKeys.has('s')) direction.sub(screenUp);
+    direction.addScaledVector(screenRight, this.virtualStick.x);
+    direction.addScaledVector(screenUp, this.virtualStick.y);
+    if (direction.lengthSq() <= 0.0001) return;
+    direction.normalize();
+    this.cameraTarget.addScaledVector(direction, 12 * deltaSeconds);
     this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
     this.camera.lookAt(this.cameraTarget);
   }
@@ -308,7 +336,8 @@ export class GameScene {
     this.lastFrameTime = now;
     this.playerCharacter?.update(delta);
     this.updatePlayerMovement(delta);
-    this.updateCameraFollow();
+    if (this.developerMode) this.updateDeveloperCameraPan(delta);
+    else this.updateCameraFollow();
     this.renderer.render(this.scene, this.camera);
   };
 
@@ -357,6 +386,11 @@ export class GameScene {
     this.virtualStick.set(0, 0);
     this.moveTarget = null;
     this.selectedAttackTarget = null;
+    if (enabled && this.playerCharacter) {
+      this.cameraTarget.set(this.playerCharacter.position.x, 1.2, this.playerCharacter.position.z);
+      this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
+      this.camera.lookAt(this.cameraTarget);
+    }
   }
 
   getDebugStats() {
