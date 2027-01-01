@@ -73,6 +73,7 @@ export default function App(){
   const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,terrainPlanes:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
   const [graphicsOpen,setGraphicsOpen]=useState(false);
   const [characterOpen,setCharacterOpen]=useState(false);
+  const [fullscreen,setFullscreen]=useState(false);
   const [characterStats,setCharacterStats]=useState<CharacterStatsSnapshot|null>(null);
   const [graphicsSettings,setGraphicsSettings]=useState<GraphicsSettings>(()=>{
     try {
@@ -122,6 +123,19 @@ export default function App(){
     sceneRef.current?.applyGraphicsSettings(graphicsSettings);
   },[graphicsSettings]);
 
+  useEffect(()=>{
+    const syncFullscreen=()=>setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange',syncFullscreen);
+    return ()=>document.removeEventListener('fullscreenchange',syncFullscreen);
+  },[]);
+
+  const toggleFullscreen=async()=>{
+    try {
+      if(document.fullscreenElement) await document.exitFullscreen();
+      else if(document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+    } catch { /* Fullscreen is optional and browser-controlled. */ }
+  };
+
   const updateGraphics=<K extends keyof GraphicsSettings>(key:K,value:GraphicsSettings[K])=>{
     setGraphicsSettings(current=>({...current,[key]:value}));
   };
@@ -168,11 +182,11 @@ export default function App(){
     </main>;
   }
 
-  return <main className="shell">
+  return <main className="shell game-shell">
     <header className="topbar">
       <div className="brand"><span className="sigil">E</span><div><strong>ECHO REALMS</strong><small>PROCEDURAL INSTANCE</small></div></div>
       <div className="realm-label"><span className="status-dot"/> {realm?.name}</div>
-      <div className="top-actions"><button className="character-toggle" type="button" onClick={()=>{setCharacterOpen(open=>!open);setGraphicsOpen(false);}} aria-expanded={characterOpen}>CHARACTER <span>[C]</span></button><button className="graphics-toggle" type="button" onClick={()=>{setGraphicsOpen(open=>!open);setCharacterOpen(false);}} aria-expanded={graphicsOpen}>GRAPHICS <span>⚙</span></button><span className="build-tag">FOUNDATION BUILD</span></div>
+      <div className="top-actions"><button className="character-toggle" type="button" onClick={()=>{setCharacterOpen(open=>!open);setGraphicsOpen(false);}} aria-expanded={characterOpen}>CHARACTER <span>[C]</span></button><button className="graphics-toggle" type="button" onClick={()=>{setGraphicsOpen(open=>!open);setCharacterOpen(false);}} aria-expanded={graphicsOpen}>GRAPHICS <span>⚙</span></button><button className="fullscreen-toggle" type="button" onClick={toggleFullscreen} aria-label={fullscreen?'Exit fullscreen':'Enter fullscreen'}>{fullscreen?'↙':'⛶'}</button><span className="build-tag">FOUNDATION BUILD</span></div>
     </header>
     <section className="viewport-wrap">
       <div className="scene-host" ref={hostRef}/>
