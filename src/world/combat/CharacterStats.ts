@@ -143,6 +143,34 @@ export class CharacterStats {
     return true;
   }
 
+  /**
+   * Developer-only override entry point, called through GameScene's mode gate.
+   * Attributes are absolute values; equipment-style bonuses replace the current
+   * bonus set so test values never accumulate across edits.
+   */
+  setDeveloperOverrides(
+    attributes: Partial<Record<AttributeName, number>>,
+    bonuses: Partial<ItemStatBonuses>
+  ) {
+    const oldMaxHealth = this.calculateMaxHealth();
+    for (const attribute of Object.keys(STARTING_ATTRIBUTES) as AttributeName[]) {
+      const value = attributes[attribute];
+      if (value !== undefined && Number.isFinite(value)) {
+        this.attributes[attribute] = Math.max(1, Math.min(999, Math.round(value)));
+      }
+    }
+    this.itemBonuses = {
+      maxHealth: finiteOrZero(bonuses.maxHealth),
+      armor: finiteOrZero(bonuses.armor),
+      hpRegen: Math.max(0, finiteOrZero(bonuses.hpRegen)),
+      attackSpeed: finiteOrZero(bonuses.attackSpeed),
+      cooldownReduction: Math.max(0, Math.min(0.75, finiteOrZero(bonuses.cooldownReduction))),
+      moveSpeed: finiteOrZero(bonuses.moveSpeed)
+    };
+    const newMaxHealth = this.calculateMaxHealth();
+    this.currentHealth = Math.min(newMaxHealth, this.currentHealth + Math.max(0, newMaxHealth - oldMaxHealth));
+  }
+
   /** Equipment is the only source of these secondary/survival bonuses. */
   setItemBonuses(bonuses: Partial<ItemStatBonuses>) {
     const oldMaxHealth = this.calculateMaxHealth();
