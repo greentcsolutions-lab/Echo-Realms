@@ -233,6 +233,33 @@ export class GameScene {
     if (critical) this.triggerCameraShake(0.62, 0.32);
   }
 
+  /** Cleave hits all current combat targets in a short forward-facing arc. */
+  private resolvePlayerCleave() {
+    const player = this.playerCharacter;
+    if (!player || this.realmIndex === 2) return;
+    const facing = player.getFacing();
+    const forward = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));
+    const range = 4.35;
+    const minimumDot = Math.cos(THREE.MathUtils.degToRad(62));
+    const baseDamage = Math.max(1, Math.round(20 * 1.3 * player.stats.getSnapshot().physicalDamageMultiplier));
+    for (const target of this.getCombatTargets()) {
+      const offset = new THREE.Vector3(target.position.x - player.position.x, 0, target.position.z - player.position.z);
+      const distance = offset.length();
+      if (distance > range || distance < 0.001) continue;
+      offset.divideScalar(distance);
+      if (forward.dot(offset) < minimumDot) continue;
+      const critical = Math.random() < 0.10;
+      const damage = critical ? Math.round(baseDamage * 2) : baseDamage;
+      const targetStats = target.userData.characterStats as CharacterStats | undefined;
+      if (!targetStats) continue;
+      const dealt = targetStats.takeDamage(damage);
+      if (targetStats.getSnapshot().currentHealth <= 0) targetStats.restoreFullHealth();
+      if (target === this.trainingDummy) this.triggerDummyHit();
+      this.spawnDamageNumber(dealt || damage, critical);
+      if (critical) this.triggerCameraShake(0.5, 0.24);
+    }
+  }
+
   private getCombatTargets(): THREE.Object3D[] {
     if (this.realmIndex === 2 || !this.trainingDummy) return [];
     return [this.trainingDummy].filter(target => target.userData.combatTarget === true);
@@ -260,7 +287,7 @@ export class GameScene {
   }
 
   setAttackHeld(held: boolean) {
-    this.attackHeld = held && !this.developerMode;
+    this.attackHeld = held && !this.developerMode && !this.playerCharacter?.isUsingExclusiveSkill;
   }
 
   /** Current cooldown presentation data for the four HUD slots. */
@@ -272,14 +299,29 @@ export class GameScene {
     }));
   }
 
-  /** Active-skill hotkey/button entry point. Slots remain empty until abilities are equipped. */
-  requestSkillSlot(_slotIndex: SkillSlotIndex) {
-    if (this.developerMode || !this.playerCharacter) return false;
-    return false;
+  /** Activate the equipped skill in a HUD slot. Exclusive skills interrupt ordinary actions. */
+  requestSkillSlot(slotIndex: SkillSlotIndex) {
+    const player = this.playerCharacter;
+    if (this.developerMode || !player) return false;
+    const slot = SKILL_SLOT_BINDINGS.find(entry => entry.index === slotIndex);
+    if (!slot?.skillId || slot.skillId !== 'cleave' || !player.canActivateExclusiveSkill(slot.id)) return false;
+
+    // Only consume movement/attack input after confirming the skill can start.
+    this.attackHeld = false;
+    this.heldKeys.clear();
+    this.virtualStick.set(0, 0);
+    this.moveTarget = null;
+    const target = this.getNearestCombatTarget(GameScene.SOFT_LOCK_RANGE);
+    if (target) {
+      const dx = target.position.x - player.position.x;
+      const dz = target.position.z - player.position.z;
+      player.setFacing(Math.atan2(dx, dz));
+    }
+    return player.activateCleave(slot.id, () => this.resolvePlayerCleave());
   }
 
   requestAttack() {
-    if (this.developerMode || !this.playerCharacter) return;
+    if (this.developerMode || !this.playerCharacter || this.playerCharacter.isUsingExclusiveSkill) return;
     this.moveTarget = null;
     if (!this.selectedAttackTarget || !this.getCombatTargets().includes(this.selectedAttackTarget)) {
       this.selectedAttackTarget = this.getNearestCombatTarget(GameScene.SOFT_LOCK_RANGE);
