@@ -13,12 +13,13 @@ export class SkillCooldowns {
     this.cooldownScales.set(skillId, scale);
   }
 
-  start(skillId: string, baseDurationSeconds: number, speedMultiplier = 1, cooldownReduction = 0) {
+  start(skillId: string, baseDurationSeconds: number, speedMultiplier = 1, cooldownReduction = 0, minimumDurationSeconds = 0.05) {
     if (!skillId || !Number.isFinite(baseDurationSeconds) || baseDurationSeconds <= 0) return 0;
     const speed = Math.max(0.05, Number.isFinite(speedMultiplier) ? speedMultiplier : 1);
     const reduction = THREEClamp(cooldownReduction, 0, 0.75);
     const scale = this.cooldownScales.get(skillId) ?? 1;
-    const duration = Math.max(0.05, (baseDurationSeconds / speed) * scale * (1 - reduction));
+    const minimumDuration = Math.max(0.05, Number.isFinite(minimumDurationSeconds) ? minimumDurationSeconds : 0.05);
+    const duration = Math.max(minimumDuration, (baseDurationSeconds / speed) * scale * (1 - reduction));
     this.remaining.set(skillId, duration);
     this.durations.set(skillId, duration);
     return duration;
