@@ -1,13 +1,13 @@
 # Developer player-stat controls
 
-The character sheet includes a developer-only section for freely changing player stats during testing.
+The unified Settings panel includes a Developer tab with a developer-only section for freely changing player stats during testing.
 
 ## Access
 
 1. Enter a realm.
 2. Switch to **Developer Mode** using the mode toggle (or the backtick key on desktop).
-3. Open the **Character** panel using the Character button or the C key.
-4. Use **Developer Stat Overrides** near the bottom of the panel.
+3. Open **Settings**.
+4. Select the **Developer** tab and use **Developer Stat Overrides**.
 
 The override section is not rendered in Playing Mode. The GameScene API also rejects stat-edit requests unless Developer Mode is active; hiding the controls is not the only protection.
 
@@ -38,7 +38,7 @@ This is a developer test override, not an inventory/equipment feature. It does n
 
 ## Implementation notes
 
-- UI: `src/ui/App.tsx`
+- UI: `src/ui/App.tsx` (Settings > Developer tab)
 - Mode enforcement: `GameScene.setDeveloperPlayerStats()`
 - Stat override application: `CharacterStats.setDeveloperOverrides()`
 - Styling: `src/ui/styles.css`
