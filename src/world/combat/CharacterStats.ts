@@ -113,6 +113,19 @@ export class CharacterStats {
     return levelsGained;
   }
 
+  /** Apply incoming damage and return the amount actually dealt. */
+  takeDamage(amount: number) {
+    if (!Number.isFinite(amount) || amount <= 0 || this.infiniteHealth) return 0;
+    const dealt = Math.min(this.currentHealth, Math.max(0, Math.floor(amount)));
+    this.currentHealth = Math.max(0, this.currentHealth - dealt);
+    return dealt;
+  }
+
+  /** Restore a training target after its health is depleted. */
+  restoreFullHealth() {
+    this.currentHealth = this.calculateMaxHealth();
+  }
+
   /** Spend one earned point on one of the three core attributes. */
   allocateAttribute(attribute: AttributeName) {
     if (this.unspentAttributePoints <= 0) return false;
