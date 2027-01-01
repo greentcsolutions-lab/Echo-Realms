@@ -179,3 +179,7 @@ export class CharacterStats {
     this.currentHealth = Math.min(newMaxHealth, this.currentHealth + Math.max(0, newMaxHealth - oldMaxHealth));
   }
 }
+
+function finiteOrZero(value: number | undefined) {
+  return value !== undefined && Number.isFinite(value) ? value : 0;
+}
