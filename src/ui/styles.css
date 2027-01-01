@@ -296,3 +296,14 @@
   .control-profile-options{grid-template-columns:1fr}
   .control-profile-options small{min-height:0}
 }
+
+@media(max-width:380px){
+  .game-shell .hud-skills{gap:6px}
+  .game-shell .hud-skill-placeholders{grid-template-columns:repeat(3,36px);grid-template-rows:repeat(2,39px);gap:3px}
+  .game-shell .hud-skill-slot.empty{width:33px;height:33px;font-size:14px}
+  .game-shell .hud-skill-slot.basic{width:58px;height:58px}
+  .game-shell .hud-sword-mark{font-size:25px}
+  .game-shell .mobile-joystick{width:100px}
+  .game-shell .joystick-base{width:88px;height:88px}
+  .game-shell .joystick-knob{width:36px;height:36px}
+}
