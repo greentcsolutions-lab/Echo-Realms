@@ -20,6 +20,7 @@ Start here when joining the project or picking up an existing task.
 | Collision | [COLLISION_SYSTEM.md](COLLISION_SYSTEM.md) | `src/world/CollisionWorld.ts` |
 | Camera and mobile controls | [CAMERA_AND_MOBILE_CONTROLS.md](CAMERA_AND_MOBILE_CONTROLS.md) | `src/world/GameScene.ts`, `src/ui/App.tsx` |
 | Developer stat controls | [DEVELOPER-STAT-CONTROLS.md](DEVELOPER-STAT-CONTROLS.md) | `src/ui/App.tsx`, `src/world/GameScene.ts` |
+| Runtime performance | [PERFORMANCE.md](PERFORMANCE.md) | `src/ui/App.tsx`, `src/world/GameScene.ts`, `src/world/WorldGenerator.ts` |
 | Environment scale | [ENVIRONMENT_SCALE.md](ENVIRONMENT_SCALE.md) | shared world-unit and clearance standard |
 | Asset production | [ASSET_PIPELINE.md](ASSET_PIPELINE.md), [PHASE_2_6_STYLIZED_ASSET_LIBRARY.md](PHASE_2_6_STYLIZED_ASSET_LIBRARY.md) | `src/world/environment/`, `src/assets/` |
 | Level data format | [PHASE_2_LEVEL_CONSTRUCTION_FORMAT.md](PHASE_2_LEVEL_CONSTRUCTION_FORMAT.md) | `src/world/level/LevelDefinition.ts` |
