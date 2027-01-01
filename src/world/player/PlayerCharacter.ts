@@ -180,7 +180,7 @@ export class PlayerCharacter {
    * so the player never feels stuck in a hard lock.
    */
   attack() {
-    if (!this.canStartAttack || !this.attackAction) return false;
+    if (!this.loaded || !this.attackAction || !this.skillCooldowns.isReady(PlayerCharacter.BASIC_ATTACK_SKILL_ID)) return false;
     const stats = this.stats.getSnapshot();
     const animationSpeed = stats.attackSpeedMultiplier * 1.08;
     this.skillCooldowns.start(PlayerCharacter.BASIC_ATTACK_SKILL_ID, this.attackAction.getClip().duration, animationSpeed, stats.cooldownReduction);
@@ -205,7 +205,9 @@ export class PlayerCharacter {
   }
 
   get canStartAttack() {
-    return this.loaded && Boolean(this.attackAction) && !this.attackLocked
+    // Cooldown is the authoritative gate. When it expires, a new swing may
+    // restart the attack clip during its remaining recovery frames.
+    return this.loaded && Boolean(this.attackAction)
       && this.skillCooldowns.isReady(PlayerCharacter.BASIC_ATTACK_SKILL_ID);
   }
 
