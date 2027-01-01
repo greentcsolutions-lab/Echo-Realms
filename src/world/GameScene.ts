@@ -387,6 +387,7 @@ export class GameScene {
     if (event.button !== 0 || event.pointerType !== 'mouse' || this.developerMode
       || this.controlSettings.desktopProfile !== 'mouse-keyboard') return;
     const canvas = this.renderer.domElement;
+    canvas.setPointerCapture(event.pointerId);
     const bounds = canvas.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
     this.pointerNdc.set(
@@ -413,7 +414,7 @@ export class GameScene {
   };
 
   private canvasPointerUp = (event: PointerEvent) => {
-    if (event.pointerType === 'mouse' && event.button === 0) this.setAttackHeld(false);
+    if (event.pointerType === 'mouse') this.setAttackHeld(false);
   };
 
   private wheel = (event: WheelEvent) => {
