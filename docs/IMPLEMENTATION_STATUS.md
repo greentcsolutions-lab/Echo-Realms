@@ -44,8 +44,10 @@ Status labels:
 | Basic attack against training dummy | Prototype | Damage, hit feedback, floating damage number, critical chance and camera shake exist for the training target. |
 | Character attributes and XP model | Implemented in source | Power, Toughness, Agility; level cap 100; three attribute points per level. |
 | Active-skill cooldown manager | Implemented in source | Reusable timer manager; cooldowns remain independent from skill animation playback. |
-| Four-slot active-skill HUD | Implemented in source | Four reserved empty slots are shown in Playing Mode; slot data, stable cooldown IDs and desktop hotkeys are defined in `src/world/combat/SkillSlots.ts`. React displays a numeric overlay if a slot cooldown is active. No abilities are equipped yet. |
-| Active-skill keyboard routing | Implemented in source | Q/E/R/F route to slots 1–4 in Playing Mode. W remains reserved for WASD movement. Slot requests are intentionally inert until abilities are added. |
+| Skill action-priority policy | Implemented in source | `SkillActionLock` distinguishes exclusive actions from non-locking background actions. Only exclusive Cleave is currently wired to execution. |
+| Cleave | Prototype | First playable active skill in slot 1 (Q/HUD button): forward 4.35-unit, 62-degree arc; 1.3× basic base damage; 5-second base cooldown; dedicated clip preferred, slower basic-clip/gold-trail fallback. Training dummy is the only current target. Browser/gameplay acceptance needs verification. |
+| Four-slot active-skill HUD | Implemented in source | Four slots are shown in Playing Mode. Cleave is equipped in slot 1 (Q); slots 2–4 remain empty. Slot data, stable cooldown IDs and desktop hotkeys are defined in `src/world/combat/SkillSlots.ts`. React displays a numeric overlay if a slot cooldown is active. |
+| Active-skill keyboard routing | Implemented in source | Q/E/R/F route to slots 1–4 in Playing Mode. Q activates Cleave; E/R/F remain inert because those slots are empty. W remains reserved for WASD movement. |
 | Enlarged shared basic-attack HUD control | Implemented in source | The React HUD attack button is 1.10× the previous desktop and mobile dimensions and supports pointer hold. Visual/device behavior needs verification. |
 | Enemy framework and AI | Planned | Training dummy is not an enemy archetype or enemy AI. |
 | Inventory/equipment/loot | Planned | Item bonus inputs exist in stats model; inventory/equipment loop is not implemented by that fact alone. |
@@ -67,4 +69,4 @@ Status labels:
 
 - Build scripts: `npm run typecheck`, `npm run build`.
 - Asset validation: `npm run assets:check`; this validates manifest/file metadata and GLB container headers, not 3D visual quality.
-- No claim is made here that every realm seed, zoom level, mobile device, combat edge case or performance target has passed QA.
+- No claim is made here that every realm seed, zoom level, mobile device, combat edge case or performance target has passed QA. Cleave and action-priority behavior have not yet been browser/device verified in this task.
