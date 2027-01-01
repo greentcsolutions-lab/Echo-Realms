@@ -2,7 +2,7 @@
 
 ## Purpose and player-facing behavior
 
-The Settings panel is the single entry point for player configuration while a realm is active. Preferences are loaded before scene creation, so the selected controls and graphics are already applied when entering a realm. It is owned by the React UI and groups configuration into Controls, Graphics and Display sections. Graphics is intentionally a subsection of Settings rather than a separate top-level menu. Settings are saved in browser local storage on the current device.
+The Settings panel is the single entry point for player configuration while a realm is active. Preferences are loaded before scene creation, so the selected controls and graphics are already applied when entering a realm. It is owned by the React UI and groups configuration into Controls, Graphics, Display and Developer sections. Graphics is intentionally a subsection of Settings rather than a separate top-level menu. Settings are saved in browser local storage on the current device.
 
 The Controls section exposes two desktop profiles:
 
@@ -21,7 +21,9 @@ Mobile input remains touch-first: the virtual joystick moves the player and on-s
 - `src/world/GameScene.ts` owns runtime input. It receives the control preferences at construction and through `setControlSettings`, clears stale held input when settings change, routes skill keys and basic-attack input, and processes mouse clicks.
 - The GameScene canvas pointer handler raycasts against the training dummy. If click-to-attack is enabled and the target is hit, it selects the target and requests a basic attack. Otherwise it raycasts to the ground plane and sets a movement destination.
 - `GameScene.updatePlayerMovement` follows that destination using the same speed multiplier and `CollisionWorld.move` resolver used by direct movement. WASD movement is active only in Keyboard Only mode. Virtual joystick movement remains supported for touch devices regardless of the selected desktop profile.
-- The existing `GraphicsSettings` model remains owned by GameScene. React persists the settings under `echo-realms-graphics` and applies them through `applyGraphicsSettings`.
+- The Developer section contains the existing free player-stat overrides and a Developer Mode toggle; stat editing remains gated by GameScene and is not available while Playing Mode is active.
+
+The existing `GraphicsSettings` model remains owned by GameScene. React persists the settings under `echo-realms-graphics` and applies them through `applyGraphicsSettings`.
 - Display actions include browser fullscreen request/exit and resetting the orthographic camera zoom.
 
 ## Why the profiles are separate
@@ -33,6 +35,8 @@ The five slot bindings are centralized so the HUD and input router cannot silent
 ## Graphics settings currently exposed
 
 The Graphics tab exposes render scale, antialiasing, dynamic shadows, shadow-map resolution, shadow filtering, tone mapping, exposure, distance fog and render distance. Display exposes fullscreen and camera zoom reset. Graphics settings continue to use the existing renderer application path.
+
+Developer stat overrides remain test-only character controls and do not persist as player progression. They are grouped here so all configuration and testing controls have one menu entry point.
 
 The `GraphicsSettings` type also contains a legacy `textureFiltering` value; the inspected scene does not currently apply that value to loaded textures, so it is not presented as a working user-facing option.
 
