@@ -144,16 +144,19 @@ export class CollisionWorld {
       nodes.set(key(node.x,node.z),node);
     }
 
-    const nearestNode=(x:number,z:number)=>{
+    const nearestNode=(x:number,z:number,requireClearApproach=false)=>{
       let nearest:{x:number;z:number}|null=null;
       let best=Number.POSITIVE_INFINITY;
       for(const node of nodes.values()){
         const distance=(node.x-x)**2+(node.z-z)**2;
-        if(distance<best&&this.canOccupy(node.x,node.z,radius)){best=distance;nearest=node;}
+        if(distance>=best||!this.canOccupy(node.x,node.z,radius))continue;
+        if(requireClearApproach&&!segmentIsClear(x,z,node.x,node.z))continue;
+        best=distance;
+        nearest=node;
       }
       return nearest;
     };
-    const start=nearestNode(fromX,fromZ);
+    const start=nearestNode(fromX,fromZ,true);
     const goal=nearestNode(toX,toZ);
     if(!start||!goal)return null;
     const startKey=key(start.x,start.z),goalKey=key(goal.x,goal.z);
