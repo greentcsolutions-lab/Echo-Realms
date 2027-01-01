@@ -302,8 +302,8 @@ export class GameScene {
   getSkillCooldowns() {
     return SKILL_SLOT_BINDINGS.map(slot => ({
       index: slot.index,
-      remaining: this.playerCharacter?.getSkillCooldownRemaining(slot.id) ?? 0,
-      duration: this.playerCharacter?.getSkillCooldownDuration(slot.id) ?? 0
+      remaining: slot.skillId ? this.playerCharacter?.getSkillCooldownRemaining(slot.skillId) ?? 0 : 0,
+      duration: slot.skillId ? this.playerCharacter?.getSkillCooldownDuration(slot.skillId) ?? 0 : 0
     }));
   }
 
@@ -312,7 +312,7 @@ export class GameScene {
     const player = this.playerCharacter;
     if (this.developerMode || !player) return false;
     const slot = SKILL_SLOT_BINDINGS.find(entry => entry.index === slotIndex);
-    if (!slot?.skillId || slot.skillId !== 'cleave' || !player.canActivateExclusiveSkill(slot.id)) return false;
+    if (!slot?.skillId || slot.skillId !== 'cleave' || !player.canActivateExclusiveSkill(slot.skillId)) return false;
 
     // Only consume movement/attack input after confirming the skill can start.
     this.attackHeld = false;
@@ -326,7 +326,7 @@ export class GameScene {
       const dz = target.position.z - player.position.z;
       player.setFacing(Math.atan2(dx, dz));
     }
-    return player.activateCleave(slot.id, () => this.resolvePlayerCleave());
+    return player.activateCleave(slot.skillId, () => this.resolvePlayerCleave());
   }
 
   requestAttack() {
