@@ -263,6 +263,15 @@ export class GameScene {
     this.attackHeld = held && !this.developerMode;
   }
 
+  /** Current cooldown presentation data for the four HUD slots. */
+  getSkillCooldowns() {
+    return SKILL_SLOT_BINDINGS.map(slot => ({
+      index: slot.index,
+      remaining: this.playerCharacter?.getSkillCooldownRemaining(slot.id) ?? 0,
+      duration: this.playerCharacter?.getSkillCooldownDuration(slot.id) ?? 0
+    }));
+  }
+
   /** Active-skill hotkey/button entry point. Slots remain empty until abilities are equipped. */
   requestSkillSlot(_slotIndex: SkillSlotIndex) {
     if (this.developerMode || !this.playerCharacter) return false;
