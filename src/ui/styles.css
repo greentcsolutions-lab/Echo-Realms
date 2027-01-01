@@ -210,3 +210,50 @@
 @media (max-width:380px){
   .mobile-attack-button{width:62px;height:62px;font-size:24px;right:14px;bottom:20px}
 }
+
+
+
+/* Mobile game-first layout: hide desktop chrome and keep only essential HUD. */
+.fullscreen-toggle{margin-left:6px;width:34px;height:30px;border:1px solid #6a5b48;background:#18232a;color:#e4d2b8;font:20px Manrope,sans-serif;cursor:pointer}
+@media (hover:none) and (pointer:coarse), (max-width:650px){
+  html,body,#root{height:100%;height:100dvh}
+  .game-shell{height:100%;height:100dvh;min-height:0}
+  .game-shell>.topbar{position:absolute;z-index:8;top:env(safe-area-inset-top);left:0;right:0;height:42px;min-height:42px;flex-basis:42px;padding:0 10px;background:linear-gradient(180deg,#080d13c9,#080d1355 75%,transparent);border:0;justify-content:flex-end;pointer-events:none}
+  .game-shell>.topbar .brand,.game-shell>.topbar .realm-label,.game-shell>.topbar .build-tag{display:none}
+  .game-shell>.topbar .top-actions{display:flex;align-items:center;gap:5px;pointer-events:auto}
+  .game-shell .character-toggle,.game-shell .graphics-toggle{margin:0;padding:6px 8px;min-height:30px;font-size:8px;letter-spacing:.5px;background:#0b141dcc;border-color:#a88a6677}
+  .game-shell .character-toggle span{display:none}
+  .game-shell .graphics-toggle span{margin-left:3px}
+  .game-shell .fullscreen-toggle{margin:0;width:32px;height:30px;font-size:19px;background:#0b141dcc;border-color:#a88a6677}
+  .game-shell>.bottombar{display:none}
+  .game-shell .viewport-wrap{position:absolute;inset:0;min-height:0}
+  .game-shell .scene-host{inset:0}
+  .game-shell .vignette{background:linear-gradient(180deg,#080d1355,transparent 13%,transparent 78%,#080d1344)}
+  .game-shell .location-card{display:none}
+  .game-shell .scene-status{display:none}
+  .game-shell .controls-hint{display:none}
+  .game-shell .mode-indicator{display:none}
+  .game-shell .mode-toggle-mobile{top:calc(env(safe-area-inset-top) + 48px);left:10px;padding:6px 8px;font-size:8px;background:#0b141dcc}
+  .game-shell .combat-hud{top:calc(env(safe-area-inset-top) + 48px);bottom:auto;left:10px;right:auto;width:min(190px,48vw);display:block;padding:0}
+  .game-shell .hud-health{width:100%;min-height:0;gap:8px;padding:7px 9px;border-radius:8px;background:#0b111bd9;border-color:#9d625766;box-shadow:0 3px 12px #0006}
+  .game-shell .hud-health-orb{display:none}
+  .game-shell .hud-health-heading{margin-bottom:5px}
+  .game-shell .hud-health-heading strong{font-size:8px;letter-spacing:.7px}
+  .game-shell .hud-health-heading b{font-size:10px}
+  .game-shell .hud-health-track{height:5px}
+  .game-shell .hud-experience,.game-shell .hud-skills{display:none}
+  .game-shell .mobile-joystick{left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:112px;gap:3px}
+  .game-shell .joystick-base{width:96px;height:96px}
+  .game-shell .joystick-ring{inset:12px}
+  .game-shell .joystick-knob{width:40px;height:40px}
+  .game-shell .joystick-caption{font-size:7px;letter-spacing:1.2px}
+  .game-shell .mobile-attack-button{right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:60px;height:60px;font-size:23px}
+  .game-shell .mobile-zoom-controls{right:max(18px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 72px);width:40px;gap:4px}
+  .game-shell .zoom-button{width:38px;height:38px;border-radius:11px;font-size:20px}
+  .game-shell .zoom-reset{height:27px;font-size:8px}
+  .game-shell .zoom-caption{font-size:7px}
+  .game-shell .character-panel,.game-shell .graphics-panel{top:calc(env(safe-area-inset-top) + 44px);right:8px;max-height:calc(100% - env(safe-area-inset-top) - 52px);width:min(340px,calc(100vw - 16px));}
+}
+@media (display-mode: fullscreen){
+  .game-shell{height:100dvh}
+}
