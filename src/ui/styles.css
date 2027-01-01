@@ -165,7 +165,7 @@
 .hud-xp-heading span{font:9px 'DM Mono',monospace;color:#c4b49a}
 .hud-xp-track i{display:block;height:100%;background:linear-gradient(90deg,#b28d64,#d4b07a);transition:width .2s}
 .hud-skills{justify-self:end;display:flex;align-items:flex-end;gap:16px;pointer-events:auto}
-.hud-skill-placeholders{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,64px);gap:6px 8px}
+.hud-skill-placeholders{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,70px);gap:6px 8px}
 .hud-skill-entry{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 .hud-skill-slot{width:48px;height:48px;display:grid;place-items:center;border:1px solid #5a6a70;background:radial-gradient(circle at 35% 25%,#34434a,#111a20 72%);color:#9aa7a8;font-size:18px;box-shadow:0 4px 12px #0008,inset 0 1px #ffffff18}
 .hud-skill-slot.empty{position:relative;overflow:hidden;opacity:.76;cursor:not-allowed}
@@ -218,7 +218,7 @@
   .game-shell .hud-health-track{height:5px}
   .game-shell .hud-experience{display:none}
   .game-shell .hud-skills{position:fixed;z-index:5;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:9px}
-  .game-shell .hud-skill-placeholders{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,49px);gap:4px 5px}
+  .game-shell .hud-skill-placeholders{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,56px);gap:4px 5px}
   .game-shell .hud-skill-entry{gap:0}
   .game-shell .hud-skill-slot.empty{width:40px;height:40px;border-radius:50%;font-size:16px}
   .game-shell .hud-skill-slot.basic{width:66px;height:66px;font-size:26px}
@@ -307,3 +307,11 @@
   .game-shell .joystick-base{width:88px;height:88px}
   .game-shell .joystick-knob{width:36px;height:36px}
 }
+
+
+/* Equipped active skill */
+.hud-skill-slot.equipped{position:relative;overflow:hidden;width:44px;height:44px;border-color:#c49a62;background:radial-gradient(circle at 35% 25%,#6c5030,#282018 72%);color:#f2d29c;cursor:pointer;box-shadow:0 4px 14px #0009,inset 0 1px #ffffff22}
+.hud-skill-slot.equipped:active{transform:scale(.94);filter:brightness(1.2)}
+.hud-skill-name{color:#e1c69d;font:600 7px 'DM Mono',monospace;letter-spacing:.5px;line-height:1;white-space:nowrap;text-shadow:0 1px 4px #000}
+@media (hover:hover) and (pointer:fine){.hud-skill-entry:hover .hud-skill-slot.equipped{border-color:#f0cf93;filter:brightness(1.14)}}
+@media(max-width:650px){.hud-skill-slot.equipped{width:40px;height:40px}.hud-skill-name{font-size:7px}}
