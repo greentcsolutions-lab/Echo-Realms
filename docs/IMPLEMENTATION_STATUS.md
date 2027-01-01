@@ -41,6 +41,7 @@ Status labels:
 |---|---|---|
 | Knight GLB character | Implemented in source | Loaded directly by PlayerCharacter through GLTFLoader. |
 | Idle/walk/run/basic attack animation selection | Implemented in source | Clips are found by name patterns; fallbacks are used when clips are absent. |
+| Cleave animation and hit resolution | Prototype | Dedicated heavy-swing clip is preferred; otherwise basic sword clip runs at 0.84× with a wider gold trail. Impact is animation-timed; browser/gameplay acceptance needs verification. |
 | Desktop Keyboard Only controls | Implemented in source | WASD movement, I/O/J/K/L skill-slot routing and Space basic attack. |
 | Desktop Mouse & Keyboard controls | Implemented in source; needs browser verification | Holding left-click on ground continuously steers toward the cursor's current ground position. Target clicks optionally route to attack range and start a basic attack on arrival; holding repeats attacks. Q/W/E/R/T skill-slot routing and Space basic attack remain available. |
 | Mobile controls | Implemented in source | Virtual joystick movement and touch HUD controls remain available regardless of selected desktop profile. |
@@ -49,8 +50,8 @@ Status labels:
 | Basic attack against training dummy | Prototype | Damage, hit feedback, floating damage number, critical chance and camera shake exist for the training target. |
 | Character attributes and XP model | Implemented in source | Power, Toughness, Agility; level cap 100; three attribute points per level. |
 | Active-skill cooldown manager | Implemented in source | Reusable timer manager; cooldowns remain independent from skill animation playback. |
-| Five-slot active-skill HUD | Implemented in source | Five reserved empty slots are shown in Playing Mode; stable cooldown IDs and profile-specific desktop hotkeys are defined in `src/world/combat/SkillSlots.ts`. No abilities are equipped yet. |
-| Active-skill keyboard routing | Implemented in source | Keyboard Only maps I/O/J/K/L; Mouse & Keyboard maps Q/W/E/R/T. Slot requests remain inert until abilities are implemented. |
+| Five-slot active-skill HUD | Implemented in source | Five slots are shown in Playing Mode. Cleave is equipped in slot 1; slots 2–5 remain empty. Profile-specific desktop hotkeys remain defined in `src/world/combat/SkillSlots.ts`; cooldowns are keyed by skill ID. |
+| Active-skill keyboard routing | Implemented in source | Keyboard Only maps I/O/J/K/L; Mouse & Keyboard maps Q/W/E/R/T. I or Q activates Cleave in slot 1; other slots remain inert. |
 | Enlarged shared basic-attack HUD control | Implemented in source | The React HUD attack button is 1.10× the previous desktop and mobile dimensions and supports pointer hold. Visual/device behavior needs verification. |
 | Enemy framework and AI | Planned | Training dummy is not an enemy archetype or enemy AI. |
 | Inventory/equipment/loot | Planned | Item bonus inputs exist in stats model; inventory/equipment loop is not implemented by that fact alone. |
@@ -73,4 +74,4 @@ Status labels:
 
 - Build scripts: `npm run typecheck`, `npm run build`.
 - Asset validation: `npm run assets:check`; this validates manifest/file metadata and GLB container headers, not 3D visual quality.
-- No claim is made here that every realm seed, zoom level, mobile device, combat edge case or performance target has passed QA.
+- No claim is made here that every realm seed, zoom level, mobile device, combat edge case or performance target has passed QA. Cleave and skill interruption behavior still require browser/device verification.
