@@ -43,21 +43,36 @@ Current prototype behavior visible in source:
 
 This is a combat-sandbox proof of attack timing and feedback. It is not a complete combat loop: no enemy AI, enemy attacks, enemy archetypes, loot drops, boss, full ability system or encounter progression are documented as implemented here.
 
-## Active-skill HUD and input slots
+## Active-skill HUD, Cleave and action priority
 
-**Implemented in source: HUD and keyboard bindings only.** The Playing Mode HUD reserves four active-skill positions beside the basic-attack control. The slots are intentionally empty and disabled in this stage; no Whirlwind, Cleave, Dash Strike or other skill activation is implemented by the placeholder UI.
+**Implemented in source: the first playable skill is Cleave.** The Playing Mode HUD reserves four active-skill positions beside the basic-attack control. Slot 1 is equipped with Cleave and activates from Q or its HUD button. Slots 2–4 remain empty and disabled; their desktop bindings remain E, R and F. W remains reserved for WASD movement.
 
-`src/world/combat/SkillSlots.ts` is the shared source of truth for the four slot indices and desktop keys. The current bindings are:
-- Slot 1: Q
-- Slot 2: E
-- Slot 3: R
-- Slot 4: F
+`src/world/combat/SkillSlots.ts` is the shared source of truth for slot indices, hotkeys, equipped skill IDs and display metadata. `src/world/GameScene.ts` routes keyboard and HUD requests to the equipped skill. Cooldown presentation still uses the stable slot IDs, so assigning or changing a skill does not require React to own combat timing. `SkillCooldowns` applies Cooldown Reduction to the skill timer only; it does not change animation playback speed.
 
-W is deliberately not used as a skill key because WASD remains the desktop movement scheme in Playing Mode. Reassigning W would make movement and skill activation ambiguous. The UI displays each slot's key beneath its icon on desktop and hides those labels on touch-first layouts.
+### Cleave behavior
 
-`src/world/GameScene.ts` routes these keys through `requestSkillSlot`; the method currently returns without activating anything because the slots are not equipped yet. This is an intentional extension point for later skill stages, not a claim that abilities are playable. Each binding also has a stable slot cooldown ID. GameScene exposes the four timers to React, and the HUD can display a dark numeric cooldown overlay when a slot timer is active. No timer is started by the empty placeholders. The existing `SkillCooldowns` manager applies CDR to timer duration only; it does not scale animation playback. The same React HUD renders the four slots and the basic attack button. The basic-attack button supports pointer hold on desktop and touch; it is 1.10× the previous 48 px desktop HUD size (53 px) and 1.10× the previous 60 px mobile control size (66 px).
+Cleave is a forward-facing sword sweep intended to hit multiple targets in a short arc:
+- Damage is 1.3× the normal basic-attack base (26 before the physical-damage multiplier), with the existing 10% critical chance and 2× critical damage.
+- The hit check uses a 4.35-world-unit range and a 62-degree half-angle from the character's facing direction.
+- Its base cooldown is 5 seconds. Cooldown Reduction modifies the timer, not the animation.
+- Impact is resolved during the animation, not at activation. The dedicated clip's impact point is 34% of clip duration; the fallback clip uses 31%.
+- The character loader prefers an authored clip whose name matches cleave/heavy-swing patterns. If none exists, Cleave uses the basic sword clip at 0.84× playback speed and a wider warm-gold sword trail. This fallback gives the skill a distinct read without assuming the GLB contains a dedicated Cleave animation. Add a dedicated authored clip later if the asset is updated.
 
-The existing `SkillCooldowns` manager remains the timer foundation for later skills. Preserve the rule in [COMBAT-STATS.md](COMBAT-STATS.md): CDR changes cooldown duration only and must not alter skill animation playback speed. Skill-specific animation, damage windows and cooldown behavior will be added with each ability, not inferred from the HUD slot.
+`GameScene.resolvePlayerCleave` currently applies the arc to the combat targets available in the scene. At this stage that is the training dummy only; the arc/damage path is ready to iterate over multiple targets, but an enemy roster and enemy AI do not yet exist.
+
+### Action priority and interruption
+
+Skill actions have priority over basic attacks and ordinary movement:
+1. Activating an available exclusive skill clears held movement, virtual-stick movement, click-to-move target and held basic-attack input.
+2. It interrupts a basic attack immediately, including before the basic attack's normal recovery-cancel window. The basic-attack cooldown already started by that swing is not refunded.
+3. While an exclusive skill is active, basic attacks and other exclusive skills are rejected. A second exclusive skill can begin only after the active skill animation finishes and releases the action lock.
+4. Movement does not resume automatically after the skill; the player must provide movement input again.
+
+`src/world/combat/SkillActionLock.ts` expresses the distinction between **exclusive** actions and **background** actions. Cleave is exclusive. Future buffs and persistent AoE/DoT effects can use background mode so they do not occupy the exclusive action lock or prevent another exclusive skill from starting. Background skill execution and those future abilities are not yet implemented; this is the shared policy foundation, not a claim that buffs or DoTs are playable.
+
+`PlayerCharacter` owns animation playback, cooldown timers and the exclusive action lock. `GameScene` owns input interruption, target-facing and hit resolution. React renders the equipped slot and forwards button presses; it does not run combat logic or timers.
+
+The existing basic-attack button supports pointer hold on desktop and touch. It is 1.10× the previous 48 px desktop HUD size (53 px) and 1.10× the previous 60 px mobile control size (66 px).
 
 ## Stat model
 
