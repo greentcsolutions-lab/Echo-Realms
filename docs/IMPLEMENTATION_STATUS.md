@@ -16,9 +16,10 @@ Status labels:
 | Orthographic isometric camera | Implemented in source | Fixed camera offset; player follow in Playing Mode. |
 | Developer camera inspection | Implemented in source | WASD screen-plane pan is enabled in Developer Mode. |
 | Browser resize handling | Implemented in source | GameScene observes host size. |
-| Unified Settings menu | Implemented in source | Controls, Graphics and Display sections are grouped in one React settings panel; Graphics is no longer a separate top-level menu. Preferences are stored in browser local storage. |
+| Unified Settings menu | Implemented in source | Controls, Graphics, Display and Developer sections are grouped in one React settings panel; Graphics is no longer a separate top-level menu. Control and graphics preferences are stored in browser local storage. |
 | Graphics settings | Implemented in source | Render scale, antialiasing, shadow enable/resolution/filtering, tone mapping, exposure, fog and render distance are exposed and applied. Legacy `textureFiltering` is not currently applied to textures. |
 | Display settings | Implemented in source | Fullscreen request/exit and camera zoom reset are available from Settings; fullscreen remains browser-controlled. |
+| Developer stat overrides | Implemented in source | Located under Settings > Developer; editing remains gated to Developer Mode. |
 | Fullscreen request | Implemented in source | Uses browser Fullscreen API when available; browser controls permission/support. |
 
 ## World and environment
