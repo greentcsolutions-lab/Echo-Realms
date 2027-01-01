@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CharacterStats } from '../combat/CharacterStats';
 import { SkillCooldowns } from '../combat/SkillCooldowns';
+import { SkillActionLock } from '../combat/SkillActionLock';
 
 /**
  * Owns the player model and its animation mixer. Movement is intentionally
@@ -11,6 +12,7 @@ import { SkillCooldowns } from '../combat/SkillCooldowns';
 export class PlayerCharacter {
   readonly stats = new CharacterStats();
   private readonly skillCooldowns = new SkillCooldowns();
+  private readonly skillActionLock = new SkillActionLock();
   private basicAttackCooldownRemainingSeconds = 0;
   private basicAttackCooldownDurationSeconds = 0;
   private readonly root = new THREE.Group();
@@ -21,6 +23,11 @@ export class PlayerCharacter {
   private walkAction: THREE.AnimationAction | null = null;
   private runAction: THREE.AnimationAction | null = null;
   private attackAction: THREE.AnimationAction | null = null;
+  private cleaveAction: THREE.AnimationAction | null = null;
+  private activeSkillAction: THREE.AnimationAction | null = null;
+  private activeSkillId: string | null = null;
+  private activeSkillImpactHandler: (() => void) | null = null;
+  private activeSkillImpactFraction = 0.34;
   private activeAction: THREE.AnimationAction | null = null;
   private attackLocked = false;
   private moving = false;
@@ -129,14 +136,16 @@ export class PlayerCharacter {
         const walkClip = gltf.animations.find(clip => /walk/i.test(clip.name));
         const runClip = gltf.animations.find(clip => /run/i.test(clip.name));
         const attackClip = gltf.animations.find(clip => /melee.*attack|attack.*slice/i.test(clip.name));
+        const cleaveClip = gltf.animations.find(clip => /cleave|heavy.*attack|great.*swing|overhead.*attack|power.*slash/i.test(clip.name));
         this.idleAction = idleClip ? this.mixer.clipAction(idleClip) : null;
         this.walkAction = walkClip ? this.mixer.clipAction(walkClip) : null;
         this.runAction = runClip ? this.mixer.clipAction(runClip) : null;
         this.attackAction = attackClip ? this.mixer.clipAction(attackClip) : null;
+        this.cleaveAction = cleaveClip ? this.mixer.clipAction(cleaveClip) : null;
         this.activeAction = this.idleAction ?? this.walkAction ?? this.runAction;
         this.activeAction?.reset().fadeIn(0.18).play();
         this.loaded = true;
-        this.onStatus(`Player: Knight ready · ${idleClip ? 'idle' : 'no idle'} / ${walkClip ? 'walk' : 'no walk'} / ${runClip ? 'run' : 'no run'} / ${attackClip ? 'attack ready' : 'no attack clip'} · ${gltf.animations.length} clips`);
+        this.onStatus(`Player: Knight ready · ${idleClip ? 'idle' : 'no idle'} / ${walkClip ? 'walk' : 'no walk'} / ${runClip ? 'run' : 'no run'} / ${attackClip ? 'attack ready' : 'no attack clip'} / ${cleaveClip ? 'cleave clip ready' : 'cleave uses heavy fallback'} · ${gltf.animations.length} clips`);
       },
       undefined,
       error => {
@@ -168,7 +177,7 @@ export class PlayerCharacter {
 
   /** Keep the footstep cadence in sync with the actual movement-speed bonus. */
   private syncLocomotionTimeScale() {
-    if (!this.activeAction || this.activeAction === this.attackAction) return;
+    if (!this.activeAction || this.activeAction === this.attackAction || this.activeAction === this.activeSkillAction) return;
     const moveSpeed = this.stats.getSnapshot().moveSpeedMultiplier;
     this.activeAction.setEffectiveTimeScale(moveSpeed);
   }
@@ -219,6 +228,7 @@ export class PlayerCharacter {
 
   get canStartAttack() {
     return this.loaded && Boolean(this.attackAction)
+      && !this.skillActionLock.isExclusiveActive
       && this.basicAttackCooldownRemainingSeconds <= 0;
   }
 
@@ -228,6 +238,78 @@ export class PlayerCharacter {
 
   get attackCooldownDuration() {
     return this.basicAttackCooldownDurationSeconds;
+  }
+
+  /** True while an exclusive skill owns the character action. */
+  get isUsingExclusiveSkill() {
+    return this.skillActionLock.isExclusiveActive;
+  }
+
+  /** Check readiness before GameScene interrupts current movement or inputs. */
+  canActivateExclusiveSkill(skillId: string) {
+    return this.loaded && Boolean(this.cleaveAction || this.attackAction)
+      && this.skillActionLock.canStart('exclusive')
+      && this.skillCooldowns.isReady(skillId);
+  }
+
+  /**
+   * Execute Cleave. Prefer a dedicated authored clip. If the GLB has no
+   * dedicated Cleave/heavy-swing clip, slow the basic sword clip and give it
+   * a wider gold trail so the skill remains visually distinct.
+   */
+  activateCleave(skillId: string, onImpact: () => void) {
+    if (!this.canActivateExclusiveSkill(skillId)) return false;
+    const action = this.cleaveAction ?? this.attackAction;
+    if (!action || !this.skillActionLock.acquire(skillId, 'exclusive')) return false;
+
+    this.interruptBasicAttack();
+    this.activeSkillId = skillId;
+    this.activeSkillAction = action;
+    this.activeSkillImpactHandler = onImpact;
+    this.activeSkillImpactFraction = this.cleaveAction ? 0.34 : 0.31;
+    this.startSkillCooldown(skillId, 5.0);
+    this.moving = false;
+    this.attackLocked = true;
+    this.attackCancelable = false;
+    this.attackImpactTriggered = false;
+    this.trailSamples.length = 0;
+    this.updateTrailGeometry();
+    action.reset();
+    action.setEffectiveTimeScale(this.cleaveAction ? 1 : 0.84);
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.fadeIn(0.055).play();
+    this.activeAction?.fadeOut(0.055);
+    this.activeAction = action;
+    return true;
+  }
+
+  /** An exclusive skill interrupts an ordinary attack, including its recovery. */
+  private interruptBasicAttack() {
+    this.attackAction?.stop();
+    if (this.activeAction === this.attackAction) this.activeAction = null;
+    this.attackLocked = false;
+    this.attackCancelable = false;
+    this.attackImpactTriggered = false;
+    this.trailSamples.length = 0;
+    this.updateTrailGeometry();
+  }
+
+  private finishActiveSkill() {
+    if (!this.activeSkillId) return;
+    this.skillActionLock.release(this.activeSkillId);
+    // LoopOnce + clampWhenFinished holds the final pose; fade it out before
+    // returning to locomotion so the completed skill cannot remain blended in.
+    this.activeSkillAction?.fadeOut(0.08);
+    this.activeSkillId = null;
+    this.activeSkillAction = null;
+    this.activeSkillImpactHandler = null;
+    this.attackLocked = false;
+    this.attackCancelable = false;
+    this.attackImpactTriggered = false;
+    this.activeAction = null;
+    this.playLocomotion();
+    this.updateTrailGeometry();
   }
 
   /** Remaining time for a named active skill; basic attacks use Attack Speed instead. */
@@ -266,6 +348,10 @@ export class PlayerCharacter {
   }
 
   private onAnimationFinished = (event: { action: THREE.AnimationAction }) => {
+    if (this.activeSkillId && event.action === this.activeSkillAction) {
+      this.finishActiveSkill();
+      return;
+    }
     if (event.action !== this.attackAction) return;
     this.attackLocked = false;
     this.attackCancelable = false;
@@ -349,7 +435,7 @@ export class PlayerCharacter {
       const sample = samples[i];
       const progress = i / Math.max(count - 1, 1);
       const ageFade = THREE.MathUtils.clamp(1 - sample.age / this.trailLifetime, 0, 1);
-      const taper = 0.012 + 0.075 * progress;
+      const taper = 0.012 + (this.activeSkillId ? 0.115 : 0.075) * progress;
       const tangent = i < count - 1
         ? samples[i + 1].position.clone().sub(sample.position)
         : (count > 1 ? sample.position.clone().sub(samples[i - 1].position) : new THREE.Vector3(0, 0, 1));
@@ -363,8 +449,13 @@ export class PlayerCharacter {
       positions.setXYZ(i * 2, left.x, left.y, left.z);
       positions.setXYZ(i * 2 + 1, right.x, right.y, right.z);
       const brightness = ageFade * (0.35 + 0.65 * progress);
-      colors.setXYZ(i * 2, brightness, brightness, brightness);
-      colors.setXYZ(i * 2 + 1, brightness, brightness, brightness);
+      if (this.activeSkillId) {
+        colors.setXYZ(i * 2, brightness, brightness * 0.76, brightness * 0.38);
+        colors.setXYZ(i * 2 + 1, brightness, brightness * 0.76, brightness * 0.38);
+      } else {
+        colors.setXYZ(i * 2, brightness, brightness, brightness);
+        colors.setXYZ(i * 2 + 1, brightness, brightness, brightness);
+      }
     }
     positions.needsUpdate = true;
     colors.needsUpdate = true;
@@ -373,7 +464,7 @@ export class PlayerCharacter {
   }
 
   private sampleSwordTip(deltaSeconds: number) {
-    if (!this.sword || !this.attackAction) return;
+    if (!this.sword) return;
     this.sword.updateWorldMatrix(true, false);
     const tip = this.sword.localToWorld(new THREE.Vector3(0, 0.645, 0));
     const base = this.sword.localToWorld(new THREE.Vector3(0, 0.08, 0));
@@ -397,14 +488,19 @@ export class PlayerCharacter {
     this.syncLocomotionTimeScale();
     this.mixer?.update(deltaSeconds);
     // Sample continuously during the actual swing, not at the impact event.
-    if (this.attackLocked && this.attackAction?.isRunning()) {
+    const currentSwingAction = this.activeSkillId ? this.activeSkillAction : this.attackAction;
+    if (this.attackLocked && currentSwingAction?.isRunning()) {
       this.sampleSwordTip(deltaSeconds);
     } else if (this.trailSamples.length) {
       for (const sample of this.trailSamples) sample.age += deltaSeconds;
       while (this.trailSamples.length && this.trailSamples[0].age > this.trailLifetime) this.trailSamples.shift();
       this.updateTrailGeometry();
     }
-    if (this.attackLocked && !this.attackImpactTriggered && this.attackAction &&
+    if (this.activeSkillId && !this.attackImpactTriggered && this.activeSkillAction &&
+        this.activeSkillAction.time >= this.activeSkillAction.getClip().duration * this.activeSkillImpactFraction) {
+      this.attackImpactTriggered = true;
+      this.activeSkillImpactHandler?.();
+    } else if (this.attackLocked && !this.activeSkillId && !this.attackImpactTriggered && this.attackAction &&
         this.attackAction.time >= this.attackAction.getClip().duration * 0.24) {
       this.attackImpactTriggered = true;
       this.attackCancelable = true;
@@ -447,6 +543,11 @@ export class PlayerCharacter {
     this.walkAction = null;
     this.runAction = null;
     this.attackAction = null;
+    this.cleaveAction = null;
+    this.activeSkillAction = null;
+    this.activeSkillId = null;
+    this.activeSkillImpactHandler = null;
+    this.skillActionLock.reset();
     this.activeAction = null;
     this.attackLocked = false;
     this.attackCancelable = false;
