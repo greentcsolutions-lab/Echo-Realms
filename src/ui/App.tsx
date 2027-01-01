@@ -8,6 +8,7 @@ type GameMode = 'developer' | 'playing';
 const DEVELOPER_MODE_ENABLED = true;
 type DebugStats = { fps:number; renderedTiles:number; renderedFloors:number; terrainPlanes:number; visibleDecorations:number; totalDecorations:number; drawCalls:number; triangles:number };
 type DeveloperStatValues = { power:number; toughness:number; agility:number; maxHealth:number; armor:number; hpRegen:number; attackSpeed:number; cooldownReduction:number; moveSpeed:number };
+type SkillCooldownView = { index:number; remaining:number; duration:number };
 const DEFAULT_DEVELOPER_STATS:DeveloperStatValues = { power:10, toughness:10, agility:10, maxHealth:0, armor:0, hpRegen:0, attackSpeed:0, cooldownReduction:0, moveSpeed:0 };
 
 function VirtualJoystick({onMove}:{onMove:(x:number,y:number)=>void}) {
@@ -78,6 +79,7 @@ export default function App(){
   const [characterOpen,setCharacterOpen]=useState(false);
   const [fullscreen,setFullscreen]=useState(false);
   const [characterStats,setCharacterStats]=useState<CharacterStatsSnapshot|null>(null);
+  const [skillCooldowns,setSkillCooldowns]=useState<SkillCooldownView[]>([]);
   const [developerStatValues,setDeveloperStatValues]=useState<DeveloperStatValues>({...DEFAULT_DEVELOPER_STATS});
   const [graphicsSettings,setGraphicsSettings]=useState<GraphicsSettings>(()=>{
     try {
@@ -95,14 +97,16 @@ export default function App(){
     sceneRef.current=scene;
     scene.setDeveloperMode(gameMode==='developer');
     setReady(true);
-    const statsTimer=window.setInterval(()=>{setDebugStats(scene.getDebugStats());setCharacterStats(scene.getPlayerStats());},250);
+    const statsTimer=window.setInterval(()=>{setDebugStats(scene.getDebugStats());setCharacterStats(scene.getPlayerStats());setSkillCooldowns(scene.getSkillCooldowns());},100);
     setCharacterStats(scene.getPlayerStats());
+    setSkillCooldowns(scene.getSkillCooldowns());
     return()=>{
       window.clearInterval(statsTimer);
       sceneRef.current=null;
       scene.dispose();
       setReady(false);
       setCharacterStats(null);
+      setSkillCooldowns([]);
     };
   },[activeRealm]);
 
@@ -262,12 +266,17 @@ export default function App(){
         </section>
         <section className="hud-skills" aria-label="Equipped skills">
           <div className="hud-skill-placeholders" aria-label="Active skill slots">
-            {SKILL_SLOT_BINDINGS.map(slot=><div className="hud-skill-entry" key={slot.index}>
-              <button className="hud-skill-slot empty" type="button" disabled aria-label={`Skill slot ${slot.index+1}, empty, hotkey ${slot.label}`} title={`Skill slot ${slot.index+1} · [${slot.label}]`}>
-                <span>＋</span>
-              </button>
-              <span className="hud-skill-key hud-slot-hotkey">[{slot.label}]</span>
-            </div>)}
+            {SKILL_SLOT_BINDINGS.map(slot=>{
+              const cooldown=skillCooldowns[slot.index];
+              const cooling=cooldown && cooldown.remaining>0;
+              return <div className="hud-skill-entry" key={slot.index}>
+                <button className="hud-skill-slot empty" type="button" disabled aria-label={`Skill slot ${slot.index+1}, empty, hotkey ${slot.label}`} title={`Skill slot ${slot.index+1} · [${slot.label}]`}>
+                  <span>＋</span>
+                  {cooling&&<span className="hud-skill-cooldown">{cooldown.remaining.toFixed(1)}</span>}
+                </button>
+                <span className="hud-skill-key hud-slot-hotkey">[{slot.label}]</span>
+              </div>;
+            })}
           </div>
           <div className="hud-basic-skill">
             <button className="hud-skill-slot basic" type="button" aria-label="Basic attack, hold to attack, hotkey J"
