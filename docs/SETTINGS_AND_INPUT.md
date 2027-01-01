@@ -20,7 +20,7 @@ Mobile input remains touch-first: the virtual joystick moves the player and on-s
 - `src/ui/App.tsx` owns the Settings panel, profile selection, graphics controls, display actions and persistence. React sends updated settings to the active scene.
 - `src/world/GameScene.ts` owns runtime input. It receives the control preferences at construction and through `setControlSettings`, clears stale held input when settings change, routes skill keys and basic-attack input, and processes mouse clicks.
 - The GameScene canvas pointer handler raycasts against registered combat targets. If click-to-attack is enabled and a target is hit, it selects the target, plans an approach point around the target's attack-range perimeter, and starts the attack when the knight arrives. Holding the target click repeats basic attacks; releasing stops the repeat input. Otherwise, a held ground click stores the pointer position and re-raycasts it against the ground plane every frame. Pointer movement therefore changes the movement destination continuously rather than leaving the knight committed to the initial click.
-- `GameScene.updatePlayerMovement` follows the latest held-cursor route or target-approach waypoints using the same speed multiplier and `CollisionWorld.move` resolver used by direct movement. Target approach ends at the configured attack range and the knight faces the selected target. WASD movement is active only in Keyboard Only mode. Virtual joystick movement remains supported for touch devices regardless of the selected desktop profile.
+- `GameScene.updatePlayerMovement` combines the sampled mouse-steer direction with the existing keyboard/joystick movement vector and resolves every movement step through `CollisionWorld.move`. Target approach follows tile-graph waypoints and ends at the configured attack range; the knight then faces the selected target. WASD movement is active only in Keyboard Only mode. Virtual joystick movement remains supported for touch devices regardless of the selected desktop profile.
 - The Developer section contains the existing free player-stat overrides and a Developer Mode toggle; stat editing remains gated by GameScene and is not available while Playing Mode is active.
 
 The existing `GraphicsSettings` model remains owned by GameScene. React persists the settings under `echo-realms-graphics` and applies them through `applyGraphicsSettings`.
@@ -42,7 +42,7 @@ The `GraphicsSettings` type also contains a legacy `textureFiltering` value; the
 
 ## Current limitations and future work
 
-- Held mouse steering refreshes the cursor's ground-plane destination continuously and replans when the cursor's world position changes meaningfully. Each route uses a direct segment when clear and otherwise the generated walkable tile graph. Target approach evaluates candidate points around the target's attack-range perimeter and chooses the shortest collision-safe route. The graph is cardinal and tuned to the generated regular tile grid; it is not a general navmesh. Moving obstacles, weighted terrain and dynamic route replanning remain future work.
+- Held mouse steering samples the cursor's ground-plane direction every frame and moves continuously while the button remains down; it is directional steering rather than a one-shot world destination. Collision resolution still prevents movement through walls and solid props, but the steering input does not autonomously route around obstacles. Target approach separately evaluates candidate points around the target's attack-range perimeter and chooses the shortest collision-safe route through the generated tile graph. The graph is cardinal and tuned to the generated regular tile grid; it is not a general navmesh. Moving obstacles, weighted terrain and dynamic route replanning remain future work.
 - Mouse target detection currently covers the training dummy because it is the only combat target in the prototype. Expand target resolution when the real enemy framework is introduced.
 - The skill slots are still empty placeholders. Hotkeys are routed to the existing slot request extension point but do not activate abilities yet.
 - Browser fullscreen is subject to browser support and permission.
@@ -53,10 +53,9 @@ The `GraphicsSettings` type also contains a legacy `textureFiltering` value; the
 - [ ] Switch between both desktop profiles and verify the HUD labels update.
 - [ ] In Keyboard Only, verify WASD movement, I/O/J/K/L slot routing and Space basic attack; mouse clicks must not move or attack.
 - [ ] In Mouse & Keyboard, verify held left-click ground steering follows cursor movement in real time and Q/W/E/R/T slot routing still works.
-- [ ] Move the cursor around corridor corners while holding left-click and verify the knight replans without crossing walls or sticking at the first blocked segment; release and verify live steering stops.
+- [ ] Move the cursor around corridor corners while holding left-click and verify the knight steers in the updated direction and collision prevents crossing walls; release and verify movement stops.
 - [ ] With click-to-attack enabled, click the training dummy from outside range and verify the knight routes to the attack-range perimeter, faces it and attacks on arrival. Hold to repeat attacks, then release to stop further repeats.
-- [ ] With click-to-attack disabled, verify clicking the training dummy is treated as a ground movement command and does not select/attack it.
-- [ ] With click-to-attack disabled, verify clicking the training dummy does not attack and instead requests movement.
+- [ ] With click-to-attack disabled, verify clicking the training dummy is treated as ground-directed movement and does not select/attack it.
 - [ ] Verify Space and the on-screen basic-attack button work in both desktop profiles.
 - [ ] Reload and verify control and graphics preferences persist.
 - [ ] Verify graphics controls update the scene and fullscreen/zoom display actions work.

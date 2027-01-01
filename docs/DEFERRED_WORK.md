@@ -36,7 +36,7 @@ This file records work that is intentionally not part of the current implementat
 - Desktop regression testing for both control profiles, held-cursor steering, target approach to attack range, click-to-attack toggle, attack hold/release and profile persistence.
 - Mobile browser fullscreen behavior is browser-controlled and cannot be guaranteed.
 - Camera obstruction/occlusion handling.
-- Expand click-navigation and target approach beyond the generated regular tile graph: weighted terrain costs, moving-obstacle replanning, diagonal shortcuts where safe, and reusable navigation metadata for authored levels. Current cursor route refresh is throttled by a small world-distance threshold; target routes are planned at selection time rather than continuously replanned for moving targets.
+- Expand target approach beyond the generated regular tile graph: weighted terrain costs, moving-obstacle replanning, diagonal shortcuts where safe, and reusable navigation metadata for authored levels. Target routes are planned at selection time rather than continuously replanned for moving targets. Held mouse steering is directional and collision-resolved but does not yet auto-route around walls.
 - Texture shimmer/vibration at tile-type or architecture transitions remains a known visual issue to revisit; do not silently mark resolved.
 - Automated visual capture, performance budgets and repeatable mobile profiling.
 
