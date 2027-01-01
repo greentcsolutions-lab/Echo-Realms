@@ -212,7 +212,10 @@ export default function App(){
       <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/></>}
       {gameMode==="playing"&&<>
         <VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
-        <button className="mobile-attack-button" type="button" aria-label="Attack" onPointerDown={event=>{event.preventDefault();sceneRef.current?.requestAttack();}}>⚔</button>
+        <button className="mobile-attack-button" type="button" aria-label="Attack" onPointerDown={event=>{event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);sceneRef.current?.setAttackHeld(true);}}
+          onPointerUp={()=>sceneRef.current?.setAttackHeld(false)}
+          onPointerCancel={()=>sceneRef.current?.setAttackHeld(false)}
+          onLostPointerCapture={()=>sceneRef.current?.setAttackHeld(false)}>⚔</button>
       </>}
       {gameMode==='playing'&&<div className="combat-hud" aria-label="Combat status and equipped skills">
         <section className="hud-health" aria-label="Player health">
