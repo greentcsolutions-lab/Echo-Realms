@@ -52,6 +52,7 @@ export class GameScene {
   private controlSettings: ControlSettings;
   private readonly virtualStick = new THREE.Vector2();
   private moveTarget: THREE.Vector3 | null = null;
+  private moveWaypoints: THREE.Vector3[] = [];
   private lastFrameTime = 0;
   private debugStats = { fps: 0, renderedTiles: 0, renderedFloors: 0, terrainPlanes: 0, visibleDecorations: 0, totalDecorations: 0, drawCalls: 0, triangles: 0 };
   private readonly host: HTMLElement;
@@ -270,6 +271,7 @@ export class GameScene {
   setControlSettings(settings: ControlSettings) {
     this.controlSettings = { ...settings };
     this.clearKeys();
+    this.moveWaypoints.length = 0;
   }
 
   setVirtualJoystick(x: number, y: number) {
@@ -298,6 +300,7 @@ export class GameScene {
   requestAttack() {
     if (this.developerMode || !this.playerCharacter) return;
     this.moveTarget = null;
+    this.moveWaypoints.length = 0;
     if (!this.selectedAttackTarget || !this.getCombatTargets().includes(this.selectedAttackTarget)) {
       this.selectedAttackTarget = this.getNearestCombatTarget(GameScene.SOFT_LOCK_RANGE);
     }
@@ -368,6 +371,7 @@ export class GameScene {
       event.preventDefault();
       this.heldKeys.add(key);
       this.moveTarget = null;
+      this.moveWaypoints.length = 0;
     }
   };
 
@@ -381,9 +385,10 @@ export class GameScene {
     this.setAttackHeld(false);
     this.heldKeys.clear();
     this.moveTarget = null;
+    this.moveWaypoints.length = 0;
   };
 
-  /** Mouse & keyboard uses click-to-move; an enemy click can optionally attack. */
+  /** Mouse & keyboard uses collision-aware click-to-move; an enemy click can optionally attack. */
   private canvasPointerDown = (event: PointerEvent) => {
     if (event.button !== 0 || event.pointerType !== 'mouse' || this.developerMode
       || this.controlSettings.desktopProfile !== 'mouse-keyboard') return;
@@ -408,7 +413,12 @@ export class GameScene {
     const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const destination = new THREE.Vector3();
     if (this.raycaster.ray.intersectPlane(ground, destination)) {
-      this.moveTarget = destination;
+      const player = this.playerCharacter;
+      const route = player && this.collisionWorld
+        ? this.collisionWorld.findPath(player.position.x, player.position.z, destination.x, destination.z, 0.35)
+        : null;
+      this.moveWaypoints = (route ?? []).map(point => new THREE.Vector3(point.x, 0, point.z));
+      this.moveTarget = this.moveWaypoints.length ? this.moveWaypoints[this.moveWaypoints.length - 1].clone() : null;
       this.selectedAttackTarget = null;
       this.setAttackHeld(false);
     }
@@ -695,14 +705,24 @@ export class GameScene {
       direction.addScaledVector(screenRight, this.virtualStick.x);
       direction.addScaledVector(screenUp, this.virtualStick.y);
       this.moveTarget = null;
+      this.moveWaypoints.length = 0;
+    } else if (this.moveWaypoints.length) {
+      while (this.moveWaypoints.length) {
+        const waypoint = this.moveWaypoints[0];
+        const dx = waypoint.x - player.position.x;
+        const dz = waypoint.z - player.position.z;
+        if (Math.hypot(dx, dz) > 0.18) {
+          direction.set(dx, 0, dz);
+          break;
+        }
+        this.moveWaypoints.shift();
+      }
+      if (!this.moveWaypoints.length) this.moveTarget = null;
     } else if (this.moveTarget) {
       const dx = this.moveTarget.x - player.position.x;
       const dz = this.moveTarget.z - player.position.z;
-      if (Math.hypot(dx, dz) <= 0.18) {
-        this.moveTarget = null;
-      } else {
-        direction.set(dx, 0, dz);
-      }
+      if (Math.hypot(dx, dz) <= 0.18) this.moveTarget = null;
+      else direction.set(dx, 0, dz);
     }
     const moving = direction.lengthSq() > 0.0001;
     player.setMoving(moving, !this.heldKeys.has('shift'));
@@ -733,6 +753,7 @@ export class GameScene {
     this.heldKeys.clear();
     this.virtualStick.set(0, 0);
     this.moveTarget = null;
+    this.moveWaypoints.length = 0;
     this.selectedAttackTarget = null;
     if (enabled && this.playerCharacter) {
       this.cameraTarget.set(this.playerCharacter.position.x, 1.2, this.playerCharacter.position.z);
