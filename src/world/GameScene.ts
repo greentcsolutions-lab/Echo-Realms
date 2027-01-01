@@ -333,6 +333,7 @@ export class GameScene {
   }
 
   private keyDown = (event: KeyboardEvent) => {
+    if (event.repeat) return;
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
