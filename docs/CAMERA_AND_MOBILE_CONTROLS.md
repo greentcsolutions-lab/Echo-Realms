@@ -14,13 +14,28 @@ The current GameScene source contains two-touch pinch state (`pinchStartDistance
 
 ## Input mapping
 
-- Desktop movement: WASD in Playing Mode.
+Desktop input is selected in the unified Settings panel. The preference is stored locally on the device.
+
+**Mouse & Keyboard**
+- Left-click walkable ground: move toward the clicked ground position.
+- Left-click a combat target: basic attack when the independent **Left-click to attack** setting is enabled.
+- Q/W/E/R/T: active skill slots 1–5.
+- Space: basic-attack fallback.
+- When click-to-attack is disabled, clicking a target requests movement instead of attacking.
+
+**Keyboard Only**
+- WASD: screen-relative player movement.
+- I/O/J/K/L: active skill slots 1–5.
+- Space: basic attack.
+- Mouse clicks do not move or attack.
+
+**Shared / developer input**
 - Mobile movement: pointer-captured virtual joystick; normalized stick values feed the same movement vector as keyboard input.
-- Basic attack: hold the shared HUD attack button on desktop or touch, or hold J on the keyboard in Playing Mode.
-- Active skill slots: Q, E, R and F map to slots 1–4. W remains movement, so it is not assigned as a skill key. The slots are empty placeholders until abilities are implemented; their hotkeys currently reserve the input path but do not activate a skill.
 - Character panel: C key or UI button.
-- Developer/Playing Mode: backtick on desktop and a mobile mode toggle.
-- Fullscreen: UI button requests browser fullscreen; support and permission are browser-dependent.
+- Developer/Playing Mode: backtick on desktop and a mobile mode toggle. Developer Mode keeps WASD camera inspection controls.
+- Fullscreen and reset camera zoom: available from Settings > Display.
+
+`src/world/combat/SkillSlots.ts` is the single source of truth for the five skill-slot indices and both desktop key maps. `src/world/input/ControlSettings.ts` owns the saved desktop profile and click-to-attack preference. `GameScene` routes runtime input and performs mouse raycasts.
 
 ## Mobile layout
 
