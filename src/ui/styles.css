@@ -260,3 +260,9 @@
   .developer-stat-group label{font-size:9px}
   .developer-stat-group input{padding:6px 5px;font-size:10px}
 }
+
+
+/* Equipped active skill */
+.hud-skill-slot.equipped{position:relative;overflow:hidden;border-color:#c49a62;background:radial-gradient(circle at 35% 25%,#6c5030,#282018 72%);color:#f2d29c;cursor:pointer;box-shadow:0 4px 14px #0009,inset 0 1px #ffffff22}
+.hud-skill-slot.equipped:active{transform:scale(.94);filter:brightness(1.2)}
+@media (hover:hover) and (pointer:fine){.hud-skill-entry:hover .hud-skill-slot.equipped{border-color:#f0cf93;filter:brightness(1.14)}}
