@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {GameScene, DEFAULT_GRAPHICS_SETTINGS, type GraphicsSettings} from '../world/GameScene';
 import type { AttributeName, CharacterStatsSnapshot } from '../world/combat/CharacterStats';
 import { SKILL_SLOT_BINDINGS } from '../world/combat/SkillSlots';
+import { DEFAULT_CONTROL_SETTINGS, loadControlSettings, type ControlSettings } from '../world/input/ControlSettings';
 
 type RealmId = 'shattered-reach' | 'hollow-march';
 type GameMode = 'developer' | 'playing';
@@ -75,7 +76,9 @@ export default function App(){
   const [gameMode,setGameMode]=useState<GameMode>('developer');
   const [assetStatus,setAssetStatus]=useState('Preparing environment…');
   const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,terrainPlanes:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
-  const [graphicsOpen,setGraphicsOpen]=useState(false);
+  const [settingsOpen,setSettingsOpen]=useState(false);
+  const [settingsTab,setSettingsTab]=useState<'controls'|'graphics'|'display'>('controls');
+  const [controlSettings,setControlSettings]=useState<ControlSettings>(()=>loadControlSettings());
   const [characterOpen,setCharacterOpen]=useState(false);
   const [fullscreen,setFullscreen]=useState(false);
   const [characterStats,setCharacterStats]=useState<CharacterStatsSnapshot|null>(null);
@@ -117,7 +120,7 @@ export default function App(){
       if(event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
       const target=event.target as HTMLElement|null;
       if(target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return;
-      if(event.code==='KeyC') { event.preventDefault(); setCharacterOpen(open=>!open); setGraphicsOpen(false); return; }
+      if(event.code==='KeyC') { event.preventDefault(); setCharacterOpen(open=>!open); setSettingsOpen(false); return; }
       if(event.code!=='Backquote') return;
       event.preventDefault();
       setGameMode(current=>{ const next=current==='developer'?'playing':'developer'; sceneRef.current?.setDeveloperMode(next==='developer'); return next; });
@@ -130,6 +133,11 @@ export default function App(){
     try { window.localStorage.setItem('echo-realms-graphics',JSON.stringify(graphicsSettings)); } catch { /* Storage may be unavailable in private browsing. */ }
     sceneRef.current?.applyGraphicsSettings(graphicsSettings);
   },[graphicsSettings]);
+
+  useEffect(()=>{
+    try { window.localStorage.setItem('echo-realms-controls',JSON.stringify(controlSettings)); } catch { /* Storage may be unavailable in private browsing. */ }
+    sceneRef.current?.setControlSettings(controlSettings);
+  },[controlSettings]);
 
   useEffect(()=>{
     if(gameMode!=='developer' || !ready) return;
@@ -158,6 +166,12 @@ export default function App(){
   const updateGraphics=<K extends keyof GraphicsSettings>(key:K,value:GraphicsSettings[K])=>{
     setGraphicsSettings(current=>({...current,[key]:value}));
   };
+
+  const updateControlSettings=<K extends keyof ControlSettings>(key:K,value:ControlSettings[K])=>{
+    setControlSettings(current=>({...current,[key]:value}));
+  };
+
+  const slotLabel=(slot:typeof SKILL_SLOT_BINDINGS[number])=>controlSettings.desktopProfile==='keyboard-only'?slot.keyboardOnlyLabel:slot.mouseKeyboardLabel;
 
   const updateDeveloperStat=(key:keyof DeveloperStatValues,value:number)=>{
     const next={...developerStatValues,[key]:Number.isFinite(value)?value:0};
@@ -227,7 +241,7 @@ export default function App(){
     <header className="topbar">
       <div className="brand"><span className="sigil">E</span><div><strong>ECHO REALMS</strong><small>PROCEDURAL INSTANCE</small></div></div>
       <div className="realm-label"><span className="status-dot"/> {realm?.name}</div>
-      <div className="top-actions"><button className="character-toggle" type="button" onClick={()=>{setCharacterOpen(open=>!open);setGraphicsOpen(false);}} aria-expanded={characterOpen}>CHARACTER <span>[C]</span></button><button className="graphics-toggle" type="button" onClick={()=>{setGraphicsOpen(open=>!open);setCharacterOpen(false);}} aria-expanded={graphicsOpen}>GRAPHICS <span>⚙</span></button><button className="fullscreen-toggle" type="button" onClick={toggleFullscreen} aria-label={fullscreen?'Exit fullscreen':'Enter fullscreen'}>{fullscreen?'↙':'⛶'}</button><span className="build-tag">FOUNDATION BUILD</span></div>
+      <div className="top-actions"><button className="character-toggle" type="button" onClick={()=>{setCharacterOpen(open=>!open);setSettingsOpen(false);}} aria-expanded={characterOpen}>CHARACTER <span>[C]</span></button><button className="graphics-toggle" type="button" onClick={()=>{setSettingsOpen(open=>!open);setCharacterOpen(false);}} aria-expanded={settingsOpen}>SETTINGS <span>⚙</span></button><span className="build-tag">FOUNDATION BUILD</span></div>
     </header>
     <section className="viewport-wrap">
       <div className="scene-host" ref={hostRef}/>
@@ -268,8 +282,9 @@ export default function App(){
           <div className="hud-skill-placeholders" aria-label="Active skill slots">
             {SKILL_SLOT_BINDINGS.map(slot=>{
               const cooldown=skillCooldowns[slot.index];
+              const hotkey=slotLabel(slot);
               return <div className="hud-skill-entry" key={slot.index}>
-                <button className="hud-skill-slot empty" type="button" disabled aria-label={`Skill slot ${slot.index+1}, empty, hotkey ${slot.label}`} title={`Skill slot ${slot.index+1} · [${slot.label}]`}>
+                <button className="hud-skill-slot empty" type="button" disabled aria-label={`Skill slot ${slot.index+1}, empty, hotkey ${hotkey}`} title={`Skill slot ${slot.index+1} · [${hotkey}]`}>
                   <span>＋</span>
                   {cooldown && cooldown.remaining>0 && <span className="hud-skill-cooldown">{cooldown.remaining.toFixed(1)}</span>}
                 </button>
@@ -278,7 +293,7 @@ export default function App(){
             })}
           </div>
           <div className="hud-basic-skill">
-            <button className="hud-skill-slot basic" type="button" aria-label="Basic attack, hold to attack, hotkey J"
+            <button className="hud-skill-slot basic" type="button" aria-label="Basic attack, hold to attack, hotkey Space"
               onPointerDown={event=>{event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);sceneRef.current?.setAttackHeld(true);}}
               onPointerUp={()=>sceneRef.current?.setAttackHeld(false)}
               onPointerCancel={()=>sceneRef.current?.setAttackHeld(false)}
@@ -286,7 +301,7 @@ export default function App(){
               <span className="hud-sword-mark">⚔</span>
             </button>
             <strong>BASIC ATTACK</strong>
-            <span className="hud-skill-key">[J]</span>
+            <span className="hud-skill-key">[SPACE]</span>
           </div>
         </section>
       </div>}
@@ -331,13 +346,56 @@ export default function App(){
         </>:<p className="character-loading">Loading character statistics…</p>}
         <p className="character-menu-hint">Press C to close · Attribute points are earned through leveling.</p>
       </aside>}
-      {graphicsOpen&&<aside className="graphics-panel" aria-label="Graphics options">
-        <div className="graphics-panel-header"><div><span className="eyebrow">PLAYER SETTINGS</span><h2>Graphics Options</h2></div><button type="button" className="graphics-close" onClick={()=>setGraphicsOpen(false)} aria-label="Close graphics options">×</button></div>
-        <div className="graphics-options">
-          <label className="graphics-option"><span><strong>Render Scale</strong><small>Lower values improve performance.</small></span><output>{graphicsSettings.pixelRatio.toFixed(2)}×</output><input type="range" min="0.5" max="2" step="0.25" value={graphicsSettings.pixelRatio} onChange={event=>updateGraphics('pixelRatio',Number(event.target.value))}/></label>
-          <label className="graphics-option graphics-check"><span><strong>Antialiasing</strong><small>Smoother edges; may cost performance.</small></span><input type="checkbox" checked={graphicsSettings.antialias} onChange={event=>updateGraphics('antialias',event.target.checked)}/></label>
-          <label className="graphics-option graphics-check"><span><strong>Dynamic Shadows</strong><small>Disable to reduce GPU workload.</small></span><input type="checkbox" checked={graphicsSettings.shadows} onChange={event=>updateGraphics('shadows',event.target.checked)}/></label>
+      {settingsOpen&&<aside className="settings-panel" aria-label="Game settings">
+        <div className="settings-panel-header">
+          <div><span className="eyebrow">CONFIGURATION</span><h2>Settings</h2></div>
+          <button type="button" className="graphics-close" onClick={()=>setSettingsOpen(false)} aria-label="Close settings">×</button>
         </div>
+        <nav className="settings-tabs" aria-label="Settings sections">
+          <button type="button" className={settingsTab==='controls'?'active':''} onClick={()=>setSettingsTab('controls')}>Controls</button>
+          <button type="button" className={settingsTab==='graphics'?'active':''} onClick={()=>setSettingsTab('graphics')}>Graphics</button>
+          <button type="button" className={settingsTab==='display'?'active':''} onClick={()=>setSettingsTab('display')}>Display</button>
+        </nav>
+        {settingsTab==='controls'&&<div className="settings-section">
+          <h3>DESKTOP CONTROL PROFILE</h3>
+          <p className="settings-intro">Choose how you want to control the knight. Your selection is saved on this device.</p>
+          <div className="control-profile-options">
+            <button type="button" className={controlSettings.desktopProfile==='mouse-keyboard'?'selected':''} onClick={()=>updateControlSettings('desktopProfile','mouse-keyboard')} aria-pressed={controlSettings.desktopProfile==='mouse-keyboard'}>
+              <strong>Mouse &amp; Keyboard</strong><small>Click to move. Mouse can also attack.</small>
+              <span>MOVE · LEFT CLICK</span><span>SKILLS · Q W E R T</span>
+            </button>
+            <button type="button" className={controlSettings.desktopProfile==='keyboard-only'?'selected':''} onClick={()=>updateControlSettings('desktopProfile','keyboard-only')} aria-pressed={controlSettings.desktopProfile==='keyboard-only'}>
+              <strong>Keyboard Only</strong><small>Play without needing a mouse.</small>
+              <span>MOVE · W A S D</span><span>SKILLS · I O J K L</span>
+            </button>
+          </div>
+          {controlSettings.desktopProfile==='mouse-keyboard'?<label className="settings-check-row">
+            <span><strong>Left-click to attack</strong><small>Clicking an enemy attacks it. Ground clicks still move.</small></span>
+            <input type="checkbox" checked={controlSettings.clickToAttack} onChange={event=>updateControlSettings('clickToAttack',event.target.checked)}/>
+          </label>:<div className="settings-info-row"><strong>Basic attack</strong><span>SPACE or the on-screen attack button</span></div>}
+          {controlSettings.desktopProfile==='mouse-keyboard'&&<div className="settings-info-row"><strong>Basic attack</strong><span>SPACE, the on-screen button, or left-click when enabled</span></div>}
+          <div className="settings-info-row"><strong>Mobile</strong><span>Left joystick movement · on-screen skill and attack buttons</span></div>
+          <p className="settings-footnote">The selected desktop profile does not remove touch controls. Mobile devices continue to use the touch interface.</p>
+        </div>}
+        {settingsTab==='graphics'&&<div className="settings-section">
+          <h3>RENDERING &amp; QUALITY</h3>
+          <div className="graphics-options">
+            <label className="graphics-option"><span><strong>Render Scale</strong><small>Lower values improve performance.</small></span><output>{graphicsSettings.pixelRatio.toFixed(2)}×</output><input type="range" min="0.5" max="2" step="0.25" value={graphicsSettings.pixelRatio} onChange={event=>updateGraphics('pixelRatio',Number(event.target.value))}/></label>
+            <label className="graphics-option graphics-check"><span><strong>Antialiasing</strong><small>Smoother edges; may cost performance.</small></span><input type="checkbox" checked={graphicsSettings.antialias} onChange={event=>updateGraphics('antialias',event.target.checked)}/></label>
+            <label className="graphics-option graphics-check"><span><strong>Dynamic Shadows</strong><small>Disable to reduce GPU workload.</small></span><input type="checkbox" checked={graphicsSettings.shadows} onChange={event=>updateGraphics('shadows',event.target.checked)}/></label>
+            <label className="graphics-option"><span><strong>Shadow Resolution</strong><small>Higher resolution costs more GPU memory.</small></span><select value={graphicsSettings.shadowMapSize} onChange={event=>updateGraphics('shadowMapSize',Number(event.target.value) as GraphicsSettings['shadowMapSize'])}><option value="512">512</option><option value="1024">1024</option><option value="2048">2048</option></select></label>
+            <label className="graphics-option"><span><strong>Shadow Filtering</strong><small>Soft shadows are smoother but more expensive.</small></span><select value={graphicsSettings.shadowType} onChange={event=>updateGraphics('shadowType',event.target.value as GraphicsSettings['shadowType'])}><option value="basic">Basic</option><option value="pcf">PCF</option><option value="soft">Soft PCF</option></select></label>
+            <label className="graphics-option"><span><strong>Tone Mapping</strong><small>Controls scene color response.</small></span><select value={graphicsSettings.toneMapping} onChange={event=>updateGraphics('toneMapping',event.target.value as GraphicsSettings['toneMapping'])}><option value="none">Off</option><option value="linear">Linear</option><option value="aces">ACES Filmic</option></select></label>
+            <label className="graphics-option"><span><strong>Exposure</strong><small>Adjust overall scene brightness.</small></span><output>{graphicsSettings.exposure.toFixed(2)}</output><input type="range" min="0.5" max="2" step="0.05" value={graphicsSettings.exposure} onChange={event=>updateGraphics('exposure',Number(event.target.value))}/></label>
+            <label className="graphics-option graphics-check"><span><strong>Distance Fog</strong><small>Atmospheric depth effect.</small></span><input type="checkbox" checked={graphicsSettings.fog} onChange={event=>updateGraphics('fog',event.target.checked)}/></label>
+            <label className="graphics-option"><span><strong>Render Distance</strong><small>Fog distance and visual range.</small></span><output>{graphicsSettings.renderDistance}</output><input type="range" min="50" max="180" step="10" value={graphicsSettings.renderDistance} onChange={event=>updateGraphics('renderDistance',Number(event.target.value))}/></label>
+          </div>
+        </div>}
+        {settingsTab==='display'&&<div className="settings-section">
+          <h3>DISPLAY</h3>
+          <div className="settings-action-row"><div><strong>Fullscreen</strong><small>Use the available browser fullscreen mode.</small></div><button type="button" onClick={toggleFullscreen}>{fullscreen?'EXIT FULLSCREEN':'ENTER FULLSCREEN'}</button></div>
+          <div className="settings-action-row"><div><strong>Camera Zoom</strong><small>Restore the default camera distance.</small></div><button type="button" onClick={()=>sceneRef.current?.resetZoom()}>RESET ZOOM</button></div>
+        </div>}
       </aside>}
     </section>
     <footer className="bottombar">
