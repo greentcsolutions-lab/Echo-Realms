@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {GameScene, DEFAULT_GRAPHICS_SETTINGS, type GraphicsSettings} from '../world/GameScene';
 import type { AttributeName, CharacterStatsSnapshot } from '../world/combat/CharacterStats';
+import { SKILL_SLOT_BINDINGS } from '../world/combat/SkillSlots';
 
 type RealmId = 'shattered-reach' | 'hollow-march';
 type GameMode = 'developer' | 'playing';
@@ -246,13 +247,7 @@ export default function App(){
       {gameMode==="developer"&&<div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>}
       {gameMode==="developer"&&<><VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
       <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/></>}
-      {gameMode==="playing"&&<>
-        <VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
-        <button className="mobile-attack-button" type="button" aria-label="Attack" onPointerDown={event=>{event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);sceneRef.current?.setAttackHeld(true);}}
-          onPointerUp={()=>sceneRef.current?.setAttackHeld(false)}
-          onPointerCancel={()=>sceneRef.current?.setAttackHeld(false)}
-          onLostPointerCapture={()=>sceneRef.current?.setAttackHeld(false)}>⚔</button>
-      </>}
+      {gameMode==="playing"&&<VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/ >}
       {gameMode==='playing'&&<div className="combat-hud" aria-label="Combat status and equipped skills">
         <section className="hud-health" aria-label="Player health">
           <div className="hud-health-orb"><span>HP</span></div>
@@ -266,14 +261,22 @@ export default function App(){
           <div className="hud-xp-track"><i style={{width:`${Math.max(0,Math.min(100,(characterStats?.experienceProgress??0)*100))}%`}}/></div>
         </section>
         <section className="hud-skills" aria-label="Equipped skills">
-          <div className="hud-skill-placeholders" aria-label="Empty skill slots">
-            <div className="hud-skill-slot empty" aria-label="Empty skill slot"><span>＋</span></div>
-            <div className="hud-skill-slot empty" aria-label="Empty skill slot"><span>＋</span></div>
-            <div className="hud-skill-slot empty" aria-label="Empty skill slot"><span>＋</span></div>
-            <div className="hud-skill-slot empty" aria-label="Empty skill slot"><span>＋</span></div>
+          <div className="hud-skill-placeholders" aria-label="Active skill slots">
+            {SKILL_SLOT_BINDINGS.map(slot=><div className="hud-skill-entry" key={slot.index}>
+              <button className="hud-skill-slot empty" type="button" disabled aria-label={`Skill slot ${slot.index+1}, empty, hotkey ${slot.label}`} title={`Skill slot ${slot.index+1} · [${slot.label}]`}>
+                <span>＋</span>
+              </button>
+              <span className="hud-skill-key hud-slot-hotkey">[${slot.label}]</span>
+            </div>)}
           </div>
           <div className="hud-basic-skill">
-            <div className="hud-skill-slot basic"><span className="hud-sword-mark">⚔</span></div>
+            <button className="hud-skill-slot basic" type="button" aria-label="Basic attack, hold to attack, hotkey J"
+              onPointerDown={event=>{event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);sceneRef.current?.setAttackHeld(true);}}
+              onPointerUp={()=>sceneRef.current?.setAttackHeld(false)}
+              onPointerCancel={()=>sceneRef.current?.setAttackHeld(false)}
+              onLostPointerCapture={()=>sceneRef.current?.setAttackHeld(false)}>
+              <span className="hud-sword-mark">⚔</span>
+            </button>
             <strong>BASIC ATTACK</strong>
             <span className="hud-skill-key">[J]</span>
           </div>
