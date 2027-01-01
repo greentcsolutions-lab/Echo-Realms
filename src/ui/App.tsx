@@ -266,7 +266,7 @@ export default function App(){
               <button className="hud-skill-slot empty" type="button" disabled aria-label={`Skill slot ${slot.index+1}, empty, hotkey ${slot.label}`} title={`Skill slot ${slot.index+1} · [${slot.label}]`}>
                 <span>＋</span>
               </button>
-              <span className="hud-skill-key hud-slot-hotkey">[${slot.label}]</span>
+              <span className="hud-skill-key hud-slot-hotkey">[{slot.label}]</span>
             </div>)}
           </div>
           <div className="hud-basic-skill">
