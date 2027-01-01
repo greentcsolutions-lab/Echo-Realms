@@ -164,7 +164,7 @@ export class GameScene {
       bush: 0.45, stump: 0.5, cliffRock: 1.0
     };
     world.assetPlacements.forEach((asset, index) => {
-      this.collisionWorld?.addProfile({
+      world.collision.addProfile({
         id: `environment-${asset.key}-${index}`, x: asset.x, z: asset.z,
         shape: { type: 'circle', radius: assetRadii[asset.key] ?? 0.5 },
         behavior: 'solid', metadata: { assetKey: asset.key }
@@ -177,7 +177,7 @@ export class GameScene {
     trainingDummy.userData.characterStats = new CharacterStats({ power: 0, toughness: 0, agility: 0 }, true);
     trainingDummy.userData.combatTarget = true;
     trainingDummy.position.set(world.entrance.x + 2.8, 0, world.entrance.z);
-    this.collisionWorld.addProfile({
+    world.collision.addProfile({
       id: 'training-dummy', x: trainingDummy.position.x, z: trainingDummy.position.z,
       shape: { type: 'circle', radius: 0.72 }, behavior: 'interactive', blocksMovement: true,
       metadata: { kind: 'training-dummy' }
