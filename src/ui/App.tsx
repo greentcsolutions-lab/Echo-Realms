@@ -77,7 +77,7 @@ export default function App(){
   const [assetStatus,setAssetStatus]=useState('Preparing environment…');
   const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,terrainPlanes:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
   const [settingsOpen,setSettingsOpen]=useState(false);
-  const [settingsTab,setSettingsTab]=useState<'controls'|'graphics'|'display'>('controls');
+  const [settingsTab,setSettingsTab]=useState<'controls'|'graphics'|'display'|'developer'>('controls');
   const [controlSettings,setControlSettings]=useState<ControlSettings>(()=>loadControlSettings());
   const [characterOpen,setCharacterOpen]=useState(false);
   const [fullscreen,setFullscreen]=useState(false);
@@ -326,23 +326,7 @@ export default function App(){
             <div><span>COOLDOWN REDUCTION</span><strong>{(characterStats.cooldownReduction*100).toFixed(0)}%</strong></div>
             <div><span>MOVE SPEED</span><strong>{characterStats.moveSpeedMultiplier.toFixed(2)}×</strong></div>
           </div></section>
-          {gameMode==='developer'&&<section className="character-stat-section developer-stat-section">
-            <div className="developer-stat-heading"><h3>DEVELOPER STAT OVERRIDES</h3><button type="button" onClick={resetDeveloperStats}>RESET</button></div>
-            <p className="developer-stat-note">Free testing values · only editable in Developer Mode</p>
-            <div className="developer-stat-group"><strong>CORE ATTRIBUTES</strong>
-              <label><span>Power</span><input type="number" min="1" max="999" step="1" value={developerStatValues.power} onChange={event=>updateDeveloperStat('power',Number(event.target.value))}/></label>
-              <label><span>Toughness</span><input type="number" min="1" max="999" step="1" value={developerStatValues.toughness} onChange={event=>updateDeveloperStat('toughness',Number(event.target.value))}/></label>
-              <label><span>Agility</span><input type="number" min="1" max="999" step="1" value={developerStatValues.agility} onChange={event=>updateDeveloperStat('agility',Number(event.target.value))}/></label>
-            </div>
-            <div className="developer-stat-group"><strong>COMBAT & EQUIPMENT BONUSES</strong>
-              <label><span>Max Health Bonus</span><input type="number" min="0" max="100000" step="10" value={developerStatValues.maxHealth} onChange={event=>updateDeveloperStat('maxHealth',Number(event.target.value))}/></label>
-              <label><span>Armor Bonus</span><input type="number" min="0" max="10000" step="1" value={developerStatValues.armor} onChange={event=>updateDeveloperStat('armor',Number(event.target.value))}/></label>
-              <label><span>Attack Speed</span><input type="number" min="-75" max="500" step="5" value={developerStatValues.attackSpeed} onChange={event=>updateDeveloperStat('attackSpeed',Number(event.target.value))}/><i>%</i></label>
-              <label><span>Cooldown Reduction</span><input type="number" min="0" max="75" step="5" value={developerStatValues.cooldownReduction} onChange={event=>updateDeveloperStat('cooldownReduction',Number(event.target.value))}/><i>%</i></label>
-              <label><span>HP Regen</span><input type="number" min="0" max="1000" step="0.5" value={developerStatValues.hpRegen} onChange={event=>updateDeveloperStat('hpRegen',Number(event.target.value))}/></label>
-              <label><span>Move Speed</span><input type="number" min="-75" max="500" step="5" value={developerStatValues.moveSpeed} onChange={event=>updateDeveloperStat('moveSpeed',Number(event.target.value))}/><i>%</i></label>
-            </div>
-          </section>}
+
         </>:<p className="character-loading">Loading character statistics…</p>}
         <p className="character-menu-hint">Press C to close · Attribute points are earned through leveling.</p>
       </aside>}
@@ -355,6 +339,7 @@ export default function App(){
           <button type="button" className={settingsTab==='controls'?'active':''} onClick={()=>setSettingsTab('controls')}>Controls</button>
           <button type="button" className={settingsTab==='graphics'?'active':''} onClick={()=>setSettingsTab('graphics')}>Graphics</button>
           <button type="button" className={settingsTab==='display'?'active':''} onClick={()=>setSettingsTab('display')}>Display</button>
+          <button type="button" className={settingsTab==='developer'?'active':''} onClick={()=>setSettingsTab('developer')}>Developer</button>
         </nav>
         {settingsTab==='controls'&&<div className="settings-section">
           <h3>DESKTOP CONTROL PROFILE</h3>
@@ -395,6 +380,29 @@ export default function App(){
           <h3>DISPLAY</h3>
           <div className="settings-action-row"><div><strong>Fullscreen</strong><small>Use the available browser fullscreen mode.</small></div><button type="button" onClick={toggleFullscreen}>{fullscreen?'EXIT FULLSCREEN':'ENTER FULLSCREEN'}</button></div>
           <div className="settings-action-row"><div><strong>Camera Zoom</strong><small>Restore the default camera distance.</small></div><button type="button" onClick={()=>sceneRef.current?.resetZoom()}>RESET ZOOM</button></div>
+        </div>}
+        {settingsTab==='developer'&&<div className="settings-section">
+          <h3>DEVELOPER TOOLS</h3>
+          <div className="settings-action-row"><div><strong>Developer Mode</strong><small>Enable camera inspection and free stat overrides.</small></div><button type="button" onClick={()=>setGameMode(current=>{const next=current==='developer'?'playing':'developer';sceneRef.current?.setDeveloperMode(next==='developer');return next;})}>{gameMode==='developer'?'EXIT DEVELOPER MODE':'ENTER DEVELOPER MODE'}</button></div>
+          {gameMode==='developer'?<>
+                      <section className="character-stat-section developer-stat-section">
+                        <div className="developer-stat-heading"><h3>DEVELOPER STAT OVERRIDES</h3><button type="button" onClick={resetDeveloperStats}>RESET</button></div>
+                        <p className="developer-stat-note">Free testing values · only editable in Developer Mode</p>
+                        <div className="developer-stat-group"><strong>CORE ATTRIBUTES</strong>
+                          <label><span>Power</span><input type="number" min="1" max="999" step="1" value={developerStatValues.power} onChange={event=>updateDeveloperStat('power',Number(event.target.value))}/></label>
+                          <label><span>Toughness</span><input type="number" min="1" max="999" step="1" value={developerStatValues.toughness} onChange={event=>updateDeveloperStat('toughness',Number(event.target.value))}/></label>
+                          <label><span>Agility</span><input type="number" min="1" max="999" step="1" value={developerStatValues.agility} onChange={event=>updateDeveloperStat('agility',Number(event.target.value))}/></label>
+                        </div>
+                        <div className="developer-stat-group"><strong>COMBAT & EQUIPMENT BONUSES</strong>
+                          <label><span>Max Health Bonus</span><input type="number" min="0" max="100000" step="10" value={developerStatValues.maxHealth} onChange={event=>updateDeveloperStat('maxHealth',Number(event.target.value))}/></label>
+                          <label><span>Armor Bonus</span><input type="number" min="0" max="10000" step="1" value={developerStatValues.armor} onChange={event=>updateDeveloperStat('armor',Number(event.target.value))}/></label>
+                          <label><span>Attack Speed</span><input type="number" min="-75" max="500" step="5" value={developerStatValues.attackSpeed} onChange={event=>updateDeveloperStat('attackSpeed',Number(event.target.value))}/><i>%</i></label>
+                          <label><span>Cooldown Reduction</span><input type="number" min="0" max="75" step="5" value={developerStatValues.cooldownReduction} onChange={event=>updateDeveloperStat('cooldownReduction',Number(event.target.value))}/><i>%</i></label>
+                          <label><span>HP Regen</span><input type="number" min="0" max="1000" step="0.5" value={developerStatValues.hpRegen} onChange={event=>updateDeveloperStat('hpRegen',Number(event.target.value))}/></label>
+                          <label><span>Move Speed</span><input type="number" min="-75" max="500" step="5" value={developerStatValues.moveSpeed} onChange={event=>updateDeveloperStat('moveSpeed',Number(event.target.value))}/><i>%</i></label>
+                        </div>
+                      </section>
+          </>:<p className="settings-footnote">Enter Developer Mode to edit test stats.</p>}
         </div>}
       </aside>}
     </section>
