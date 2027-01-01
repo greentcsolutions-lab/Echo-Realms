@@ -466,10 +466,12 @@ export class GameScene {
       const route = collision.findPath(player.position.x, player.position.z, x, z, 0.35);
       if (!route?.length) continue;
       let cost = 0;
-      let previous = player.position;
+      let previousX = player.position.x;
+      let previousZ = player.position.z;
       for (const point of route) {
-        cost += Math.hypot(point.x - previous.x, point.z - previous.z);
-        previous = point;
+        cost += Math.hypot(point.x - previousX, point.z - previousZ);
+        previousX = point.x;
+        previousZ = point.z;
       }
       if (cost < bestCost) {
         bestCost = cost;
