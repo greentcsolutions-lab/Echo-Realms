@@ -133,6 +133,8 @@ export class GameScene {
       const oldCanvas = this.renderer.domElement;
       oldCanvas.removeEventListener('wheel', this.wheel);
       oldCanvas.removeEventListener('pointerdown', this.canvasPointerDown);
+      oldCanvas.removeEventListener('pointerup', this.canvasPointerUp);
+      oldCanvas.removeEventListener('pointercancel', this.canvasPointerUp);
       this.unbindCanvasTouchControls(oldCanvas);
       const nextRenderer = this.createRenderer();
       this.host.replaceChild(nextRenderer.domElement, oldCanvas);
@@ -140,6 +142,8 @@ export class GameScene {
       this.renderer = nextRenderer;
       this.renderer.domElement.addEventListener('wheel', this.wheel, { passive: false });
       this.renderer.domElement.addEventListener('pointerdown', this.canvasPointerDown);
+      this.renderer.domElement.addEventListener('pointerup', this.canvasPointerUp);
+      this.renderer.domElement.addEventListener('pointercancel', this.canvasPointerUp);
       this.bindCanvasTouchControls(this.renderer.domElement);
     } else {
       this.renderer.setPixelRatio(Math.min(settings.pixelRatio, Math.max(window.devicePixelRatio, 1)));
@@ -326,6 +330,8 @@ export class GameScene {
   private bindControls() {
     this.renderer.domElement.addEventListener('wheel', this.wheel, { passive: false });
     this.renderer.domElement.addEventListener('pointerdown', this.canvasPointerDown);
+    this.renderer.domElement.addEventListener('pointerup', this.canvasPointerUp);
+    this.renderer.domElement.addEventListener('pointercancel', this.canvasPointerUp);
     this.bindCanvasTouchControls(this.renderer.domElement);
     window.addEventListener('keydown', this.keyDown);
     window.addEventListener('keyup', this.keyUp);
@@ -393,7 +399,7 @@ export class GameScene {
       const targetHit = this.raycaster.intersectObject(this.trainingDummy, true)[0];
       if (targetHit) {
         this.selectedAttackTarget = this.trainingDummy;
-        this.requestAttack();
+        this.setAttackHeld(true);
         return;
       }
     }
@@ -404,6 +410,10 @@ export class GameScene {
       this.selectedAttackTarget = null;
       this.setAttackHeld(false);
     }
+  };
+
+  private canvasPointerUp = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse' && event.button === 0) this.setAttackHeld(false);
   };
 
   private wheel = (event: WheelEvent) => {
@@ -778,6 +788,8 @@ export class GameScene {
     this.unbindCanvasTouchControls(this.renderer.domElement);
     this.renderer.domElement.removeEventListener('wheel', this.wheel);
     this.renderer.domElement.removeEventListener('pointerdown', this.canvasPointerDown);
+    this.renderer.domElement.removeEventListener('pointerup', this.canvasPointerUp);
+    this.renderer.domElement.removeEventListener('pointercancel', this.canvasPointerUp);
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
