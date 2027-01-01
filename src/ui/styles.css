@@ -250,7 +250,7 @@
   .game-shell .hud-health-heading b{font-size:10px}
   .game-shell .hud-health-track{height:5px}
   .game-shell .hud-experience{display:none}
-  .game-shell .hud-skills{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:9px}
+  .game-shell .hud-skills{position:fixed;z-index:5;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:9px}
   .game-shell .hud-skill-placeholders{grid-template-columns:repeat(2,44px);grid-template-rows:repeat(2,49px);gap:4px 5px}
   .game-shell .hud-skill-entry{gap:0}
   .game-shell .hud-skill-slot.empty{width:40px;height:40px;border-radius:50%;font-size:16px}
