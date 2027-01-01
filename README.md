@@ -34,7 +34,7 @@ npm run preview
 - Basic-attack test loop against a training dummy, including hit response, damage numbers and critical feedback.
 - Character attributes, derived stats, XP/level progression and attribute allocation.
 - Developer-only free stat overrides.
-- Mobile virtual joystick, attack control, zoom UI and pinch-zoom support in the scene input layer.
+- Mobile virtual joystick, enlarged shared basic-attack control, four active-skill HUD slots, desktop Q/E/R/F slot bindings, zoom UI and pinch-zoom support in the scene input layer.
 - Versioned, serializable level definition with structural and entry-to-exit route validation.
 - A non-gameplay asset inspection gallery accessible as the third GameScene world index.
 
