@@ -179,8 +179,8 @@ export class GameScene {
     trainingDummy.position.set(world.entrance.x + 2.8, 0, world.entrance.z);
     this.collisionWorld.addProfile({
       id: 'training-dummy', x: trainingDummy.position.x, z: trainingDummy.position.z,
-      shape: { type: 'circle', radius: 0.72 }, behavior: 'solid',
-      metadata: { kind: 'training-dummy', interactive: true }
+      shape: { type: 'circle', radius: 0.72 }, behavior: 'interactive', blocksMovement: true,
+      metadata: { kind: 'training-dummy' }
     });
     this.scene.add(trainingDummy);
     this.playerCharacter?.setAttackImpactHandler(() => this.resolvePlayerAttack());
