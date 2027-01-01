@@ -8,7 +8,7 @@ This file records work that is intentionally not part of the current implementat
 - Data-driven realm/condition/echo modifiers that materially change environment, enemies, encounters and rewards.
 - Real enemy framework, enemy archetypes, AI, navigation, telegraphs, attacks, hit/death states and drops.
 - Combat encounter and boss progression; current target is a training dummy.
-- Populate the four implemented active-skill HUD slots with real abilities; add skill definitions, unlock/equip flow, resource costs and slot reassignment. Q/E/R/F keyboard routing currently reaches empty placeholders only.
+- Populate the four implemented active-skill HUD slots with real abilities; add skill definitions, unlock/equip flow, resource costs and slot reassignment. Q/E/R/F keyboard routing currently reaches empty placeholders only; the cooldown overlay is wired but has no equipped skill timers to display yet.
 - Inventory, equipment slots, item affixes, loot tables, pickups and reward flow.
 - Enemy/loot rewards and return-to-hub loop.
 - Local character/world persistence, save versioning, import/export.
