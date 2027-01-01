@@ -56,6 +56,21 @@ export class GameScene {
   private playerCharacter: PlayerCharacter | null = null;
   private trainingDummy: THREE.Group | null = null;
   private collisionWorld: CollisionWorld | null = null;
+  private readonly damageNumbers: Array<{
+    sprite: THREE.Sprite; elapsed: number; duration: number;
+    origin: THREE.Vector3; right: THREE.Vector3; up: THREE.Vector3;
+    baseWidth: number; baseHeight: number;
+  }> = [];
+  private readonly dummyFlashMaterials: Array<{
+    material: THREE.MeshStandardMaterial; color: THREE.Color;
+    emissive: THREE.Color; emissiveIntensity: number;
+  }> = [];
+  private dummyHitElapsed = 1;
+  private readonly dummyHitDuration = 0.32;
+  private readonly dummyBaseRotation = new THREE.Euler();
+  private cameraShakeElapsed = 0;
+  private cameraShakeDuration = 0;
+  private cameraShakeStrength = 0;
   private selectedAttackTarget: THREE.Object3D | null = null;
   /** Soft-lock: engage / attack range, keep-facing range, and distance at which lock is broken. */
   private static readonly ATTACK_RANGE = 3.9;
@@ -183,8 +198,10 @@ export class GameScene {
     this.playerCharacter = new PlayerCharacter(this.scene, world.entrance.x, world.entrance.z, message => this.onAssetStatus(message));
     const trainingDummy = createTrainingDummy();
     this.trainingDummy = trainingDummy;
-    trainingDummy.userData.characterStats = new CharacterStats({ power: 0, toughness: 0, agility: 0 }, true);
+    trainingDummy.userData.characterStats = new CharacterStats({ power: 0, toughness: 90, agility: 0 });
     trainingDummy.userData.combatTarget = true;
+    this.prepareTrainingDummy(trainingDummy);
+    this.dummyBaseRotation.copy(trainingDummy.rotation);
     trainingDummy.position.set(world.entrance.x + 2.8, 0, world.entrance.z);
     world.collision.addProfile({
       id: 'training-dummy', x: trainingDummy.position.x, z: trainingDummy.position.z,
@@ -203,8 +220,15 @@ export class GameScene {
       ? this.selectedAttackTarget : null;
     const target = selected ?? this.getNearestCombatTarget(GameScene.ATTACK_RANGE);
     if (!target || target !== this.trainingDummy || !this.trainingDummy) return;
-    const damage = Math.max(1, Math.round(20 * player.stats.getSnapshot().physicalDamageMultiplier));
-    this.spawnDamageNumber(damage, this.trainingDummy.position.x, this.trainingDummy.position.z);
+    const baseDamage = Math.max(1, Math.round(20 * player.stats.getSnapshot().physicalDamageMultiplier));
+    const critical = Math.random() < 0.10;
+    const damage = critical ? Math.round(baseDamage * 2) : baseDamage;
+    const targetStats = this.trainingDummy.userData.characterStats as CharacterStats;
+    const dealt = targetStats.takeDamage(damage);
+    if (targetStats.getSnapshot().currentHealth <= 0) targetStats.restoreFullHealth();
+    this.triggerDummyHit();
+    this.spawnDamageNumber(dealt || damage, critical);
+    if (critical) this.triggerCameraShake(0.12, 0.24);
   }
 
   private getCombatTargets(): THREE.Object3D[] {
@@ -359,6 +383,15 @@ export class GameScene {
     if (this.developerMode || !this.playerCharacter || this.realmIndex === 2) return;
     this.cameraTarget.set(this.playerCharacter.position.x, 1.2, this.playerCharacter.position.z);
     this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
+    if (this.cameraShakeStrength > 0 && this.cameraShakeElapsed < this.cameraShakeDuration) {
+      const progress = this.cameraShakeElapsed / this.cameraShakeDuration;
+      const shake = this.cameraShakeStrength * (1 - progress);
+      this.camera.updateMatrixWorld(true);
+      const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+      const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+      this.camera.position.addScaledVector(right, Math.sin(this.cameraShakeElapsed * 82) * shake);
+      this.camera.position.addScaledVector(up, Math.cos(this.cameraShakeElapsed * 67) * shake * 0.55);
+    }
     this.camera.lookAt(this.cameraTarget);
   }
 
@@ -390,8 +423,127 @@ export class GameScene {
     this.renderer.setSize(this.host.clientWidth, this.host.clientHeight);
   }
 
-  private spawnDamageNumber(_damage: number, _x: number, _z: number) {
-    // damage numbers can be restored with the full scene later
+  private prepareTrainingDummy(dummy: THREE.Group) {
+    this.dummyFlashMaterials.length = 0;
+    dummy.traverse(object => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      const cloned = materials.map(material => material.clone());
+      object.material = Array.isArray(object.material) ? cloned : cloned[0];
+      cloned.forEach(material => {
+        if (!(material instanceof THREE.MeshStandardMaterial)) return;
+        this.dummyFlashMaterials.push({
+          material, color: material.color.clone(), emissive: material.emissive.clone(),
+          emissiveIntensity: material.emissiveIntensity
+        });
+      });
+    });
+  }
+
+  private triggerDummyHit() {
+    this.dummyHitElapsed = 0;
+  }
+
+  private updateDummyHit(delta: number) {
+    const dummy = this.trainingDummy;
+    if (!dummy) return;
+    if (this.dummyHitElapsed >= this.dummyHitDuration) {
+      dummy.position.y = 0;
+      dummy.rotation.copy(this.dummyBaseRotation);
+      dummy.scale.setScalar(1);
+      return;
+    }
+    this.dummyHitElapsed = Math.min(this.dummyHitDuration, this.dummyHitElapsed + delta);
+    const progress = this.dummyHitElapsed / this.dummyHitDuration;
+    const pulse = Math.sin(progress * Math.PI);
+    dummy.position.y = pulse * 0.11;
+    dummy.rotation.copy(this.dummyBaseRotation);
+    dummy.rotation.z += Math.sin(progress * Math.PI * 2.2) * 0.075 * (1 - progress);
+    dummy.rotation.x += Math.sin(progress * Math.PI * 1.6) * 0.035 * (1 - progress);
+    dummy.scale.setScalar(1 + pulse * 0.035);
+    const flash = Math.max(0, 1 - progress * 4.2);
+    for (const entry of this.dummyFlashMaterials) {
+      entry.material.color.copy(entry.color).lerp(new THREE.Color('#ffffff'), flash);
+      entry.material.emissive.copy(entry.emissive).lerp(new THREE.Color('#ffffff'), flash * 0.85);
+      entry.material.emissiveIntensity = entry.emissiveIntensity + flash * 0.8;
+    }
+    if (progress >= 1) {
+      for (const entry of this.dummyFlashMaterials) {
+        entry.material.color.copy(entry.color);
+        entry.material.emissive.copy(entry.emissive);
+        entry.material.emissiveIntensity = entry.emissiveIntensity;
+      }
+    }
+  }
+
+  private spawnDamageNumber(damage: number, critical: boolean) {
+    const dummy = this.trainingDummy;
+    if (!dummy) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    const label = String(Math.round(damage));
+    const fontSize = critical ? 116 : 96;
+    context.font = '900 ' + fontSize + 'px Arial, sans-serif';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.lineJoin = 'round';
+    context.lineWidth = critical ? 18 : 16;
+    context.strokeStyle = '#080b0d';
+    context.fillStyle = critical ? '#ffd83d' : '#ffffff';
+    context.strokeText(label, 256, 132);
+    context.fillText(label, 256, 132);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.SpriteMaterial({
+      map: texture, transparent: true, depthTest: false, depthWrite: false
+    });
+    const sprite = new THREE.Sprite(material);
+    const baseWidth = critical ? 1.35 : 1.05;
+    const baseHeight = critical ? 0.68 : 0.53;
+    sprite.scale.set(baseWidth, baseHeight, 1);
+    sprite.renderOrder = 30;
+    const origin = dummy.localToWorld(new THREE.Vector3(0, 2.58, 0.12));
+    this.camera.updateMatrixWorld(true);
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
+    sprite.position.copy(origin);
+    this.scene.add(sprite);
+    this.damageNumbers.push({ sprite, elapsed: 0, duration: 0.92, origin, right, up, baseWidth, baseHeight });
+  }
+
+  private updateDamageNumbers(delta: number) {
+    for (let i = this.damageNumbers.length - 1; i >= 0; i--) {
+      const item = this.damageNumbers[i];
+      item.elapsed += delta;
+      const t = Math.min(1, item.elapsed / item.duration);
+      // Rise, arc across, then descend: a single-stroke lowercase "n".
+      const x = -0.34 + 0.68 * t;
+      const y = t < 0.2
+        ? 0.52 * (t / 0.2)
+        : 0.52 - 0.46 * Math.pow((t - 0.2) / 0.8, 1.55);
+      const bounce = Math.sin(Math.min(1, t * 1.8) * Math.PI) * 0.055;
+      item.sprite.position.copy(item.origin)
+        .addScaledVector(item.right, x)
+        .addScaledVector(item.up, y + bounce);
+      item.sprite.material.opacity = Math.max(0, 1 - Math.pow(t, 1.45));
+      const scale = 1 + Math.sin(Math.min(1, t * 3) * Math.PI) * 0.08;
+      item.sprite.scale.set(item.baseWidth * scale, item.baseHeight * scale, 1);
+      if (t >= 1) {
+        this.scene.remove(item.sprite);
+        item.sprite.material.map?.dispose();
+        item.sprite.material.dispose();
+        this.damageNumbers.splice(i, 1);
+      }
+    }
+  }
+
+  private triggerCameraShake(strength: number, duration: number) {
+    this.cameraShakeElapsed = 0;
+    this.cameraShakeDuration = duration;
+    this.cameraShakeStrength = Math.max(this.cameraShakeStrength, strength);
   }
 
   private animate = (now: number) => {
@@ -400,6 +552,10 @@ export class GameScene {
     this.lastFrameTime = now;
     this.playerCharacter?.update(delta);
     this.updatePlayerMovement(delta);
+    this.updateDummyHit(delta);
+    this.updateDamageNumbers(delta);
+    if (this.cameraShakeElapsed < this.cameraShakeDuration) this.cameraShakeElapsed += delta;
+    else this.cameraShakeStrength = 0;
     if (this.developerMode) this.updateDeveloperCameraPan(delta);
     else this.updateCameraFollow();
     this.renderer.render(this.scene, this.camera);
@@ -493,6 +649,13 @@ export class GameScene {
     cancelAnimationFrame(this.frame);
     this.resizeObserver.disconnect();
     this.playerCharacter?.dispose();
+    this.damageNumbers.forEach(item => {
+      this.scene.remove(item.sprite);
+      item.sprite.material.map?.dispose();
+      item.sprite.material.dispose();
+    });
+    this.damageNumbers.length = 0;
+    this.dummyFlashMaterials.length = 0;
     this.collisionWorld = null;
     this.unbindCanvasTouchControls(this.renderer.domElement);
     this.renderer.domElement.removeEventListener('wheel', this.wheel);
