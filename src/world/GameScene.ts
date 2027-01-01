@@ -6,6 +6,7 @@ import { PlayerCharacter } from './player/PlayerCharacter';
 import { CharacterStats, type AttributeName, type ItemStatBonuses } from './combat/CharacterStats';
 import type { CollisionWorld } from './CollisionWorld';
 import { SKILL_SLOT_BINDINGS, type SkillSlotIndex } from './combat/SkillSlots';
+import { DEFAULT_CONTROL_SETTINGS, type ControlSettings } from './input/ControlSettings';
 
 export type GraphicsSettings = {
   pixelRatio: number;
@@ -46,6 +47,9 @@ export class GameScene {
   private pinchStartDistance = 0;
   private pinchStartZoom = 1;
   private readonly heldKeys = new Set<string>();
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly pointerNdc = new THREE.Vector2();
+  private controlSettings: ControlSettings;
   private readonly virtualStick = new THREE.Vector2();
   private moveTarget: THREE.Vector3 | null = null;
   private lastFrameTime = 0;
@@ -80,9 +84,10 @@ export class GameScene {
   private static readonly LOCK_BREAK_RANGE = 7.5;
   private realmIndex = 1;
 
-  constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined, initialRealmIndex = 1, graphicsSettings: GraphicsSettings = DEFAULT_GRAPHICS_SETTINGS) {
+  constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined, initialRealmIndex = 1, graphicsSettings: GraphicsSettings = DEFAULT_GRAPHICS_SETTINGS, controlSettings: ControlSettings = DEFAULT_CONTROL_SETTINGS) {
     this.host = host;
     this.graphicsSettings = { ...graphicsSettings };
+    this.controlSettings = { ...controlSettings };
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#111a22');
     this.scene.fog = this.graphicsSettings.fog ? new THREE.Fog('#111a22', 42, this.graphicsSettings.renderDistance) : null;
@@ -127,12 +132,14 @@ export class GameScene {
     if (recreateContext) {
       const oldCanvas = this.renderer.domElement;
       oldCanvas.removeEventListener('wheel', this.wheel);
+      oldCanvas.removeEventListener('pointerdown', this.canvasPointerDown);
       this.unbindCanvasTouchControls(oldCanvas);
       const nextRenderer = this.createRenderer();
       this.host.replaceChild(nextRenderer.domElement, oldCanvas);
       this.renderer.dispose();
       this.renderer = nextRenderer;
       this.renderer.domElement.addEventListener('wheel', this.wheel, { passive: false });
+      this.renderer.domElement.addEventListener('pointerdown', this.canvasPointerDown);
       this.bindCanvasTouchControls(this.renderer.domElement);
     } else {
       this.renderer.setPixelRatio(Math.min(settings.pixelRatio, Math.max(window.devicePixelRatio, 1)));
@@ -255,6 +262,11 @@ export class GameScene {
     return player ? Math.hypot(target.position.x - player.position.x, target.position.z - player.position.z) : Number.POSITIVE_INFINITY;
   }
 
+  setControlSettings(settings: ControlSettings) {
+    this.controlSettings = { ...settings };
+    this.clearKeys();
+  }
+
   setVirtualJoystick(x: number, y: number) {
     this.virtualStick.set(THREE.MathUtils.clamp(x, -1, 1), THREE.MathUtils.clamp(y, -1, 1));
   }
@@ -313,6 +325,7 @@ export class GameScene {
 
   private bindControls() {
     this.renderer.domElement.addEventListener('wheel', this.wheel, { passive: false });
+    this.renderer.domElement.addEventListener('pointerdown', this.canvasPointerDown);
     this.bindCanvasTouchControls(this.renderer.domElement);
     window.addEventListener('keydown', this.keyDown);
     window.addEventListener('keyup', this.keyUp);
@@ -323,20 +336,27 @@ export class GameScene {
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
-    if (key === 'j' && !this.developerMode) {
+    if (this.developerMode) {
+      if (['w', 'a', 's', 'd'].includes(key)) {
+        event.preventDefault();
+        this.heldKeys.add(key);
+      }
+      return;
+    }
+    if (event.code === 'Space') {
       event.preventDefault();
       this.setAttackHeld(true);
       return;
     }
-    if (!this.developerMode) {
-      const skillSlot = SKILL_SLOT_BINDINGS.find(slot => slot.key === key);
-      if (skillSlot) {
-        event.preventDefault();
-        this.requestSkillSlot(skillSlot.index);
-        return;
-      }
+    const skillSlot = SKILL_SLOT_BINDINGS.find(slot =>
+      slot[this.controlSettings.desktopProfile === 'keyboard-only' ? 'keyboardOnlyKey' : 'mouseKeyboardKey'] === key
+    );
+    if (skillSlot) {
+      event.preventDefault();
+      this.requestSkillSlot(skillSlot.index);
+      return;
     }
-    if (['w', 'a', 's', 'd'].includes(key)) {
+    if (this.controlSettings.desktopProfile === 'keyboard-only' && ['w', 'a', 's', 'd'].includes(key)) {
       event.preventDefault();
       this.heldKeys.add(key);
       this.moveTarget = null;
@@ -346,13 +366,43 @@ export class GameScene {
   private keyUp = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
     this.heldKeys.delete(key);
-    if (key === 'j') this.setAttackHeld(false);
+    if (event.code === 'Space') this.setAttackHeld(false);
   };
 
   private clearKeys = () => {
     this.setAttackHeld(false);
     this.heldKeys.clear();
     this.moveTarget = null;
+  };
+
+  /** Mouse & keyboard uses click-to-move; an enemy click can optionally attack. */
+  private canvasPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0 || event.pointerType !== 'mouse' || this.developerMode
+      || this.controlSettings.desktopProfile !== 'mouse-keyboard') return;
+    const canvas = this.renderer.domElement;
+    const bounds = canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    this.pointerNdc.set(
+      ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
+      -((event.clientY - bounds.top) / bounds.height) * 2 + 1
+    );
+    this.camera.updateMatrixWorld(true);
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    if (this.controlSettings.clickToAttack && this.trainingDummy) {
+      const targetHit = this.raycaster.intersectObject(this.trainingDummy, true)[0];
+      if (targetHit) {
+        this.selectedAttackTarget = this.trainingDummy;
+        this.requestAttack();
+        return;
+      }
+    }
+    const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const destination = new THREE.Vector3();
+    if (this.raycaster.ray.intersectPlane(ground, destination)) {
+      this.moveTarget = destination;
+      this.selectedAttackTarget = null;
+      this.setAttackHeld(false);
+    }
   };
 
   private wheel = (event: WheelEvent) => {
@@ -607,27 +657,40 @@ export class GameScene {
   private updatePlayerMovement(deltaSeconds: number) {
     const player = this.playerCharacter;
     if (this.developerMode || !player || deltaSeconds <= 0) return;
+    const keyboardMovement = this.controlSettings.desktopProfile === 'keyboard-only';
+    const hasKeyboardMove = keyboardMovement && ['w', 'a', 's', 'd'].some(key => this.heldKeys.has(key));
+    const hasDirectMove = hasKeyboardMove || this.virtualStick.lengthSq() > 0.01;
     if (player.isAttacking && !player.canCancelAttack) return;
     if (player.isAttacking && player.canCancelAttack) {
-      const hasMoveIntent = this.heldKeys.has('w') || this.heldKeys.has('a') || this.heldKeys.has('s') || this.heldKeys.has('d')
-        || this.virtualStick.lengthSq() > 0.01 || this.moveTarget !== null;
+      const hasMoveIntent = hasDirectMove || this.moveTarget !== null;
       if (hasMoveIntent) player.cancelAttack();
       else return;
     }
-    this.camera.updateMatrixWorld(true);
-    const screenRight = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
-    screenRight.y = 0;
-    screenRight.normalize();
-    const screenUp = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
-    screenUp.y = 0;
-    screenUp.normalize();
     const direction = new THREE.Vector3();
-    if (this.heldKeys.has('d')) direction.add(screenRight);
-    if (this.heldKeys.has('a')) direction.sub(screenRight);
-    if (this.heldKeys.has('w')) direction.add(screenUp);
-    if (this.heldKeys.has('s')) direction.sub(screenUp);
-    direction.addScaledVector(screenRight, this.virtualStick.x);
-    direction.addScaledVector(screenUp, this.virtualStick.y);
+    if (hasDirectMove) {
+      this.camera.updateMatrixWorld(true);
+      const screenRight = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+      screenRight.y = 0;
+      screenRight.normalize();
+      const screenUp = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+      screenUp.y = 0;
+      screenUp.normalize();
+      if (keyboardMovement && this.heldKeys.has('d')) direction.add(screenRight);
+      if (keyboardMovement && this.heldKeys.has('a')) direction.sub(screenRight);
+      if (keyboardMovement && this.heldKeys.has('w')) direction.add(screenUp);
+      if (keyboardMovement && this.heldKeys.has('s')) direction.sub(screenUp);
+      direction.addScaledVector(screenRight, this.virtualStick.x);
+      direction.addScaledVector(screenUp, this.virtualStick.y);
+      this.moveTarget = null;
+    } else if (this.moveTarget) {
+      const dx = this.moveTarget.x - player.position.x;
+      const dz = this.moveTarget.z - player.position.z;
+      if (Math.hypot(dx, dz) <= 0.18) {
+        this.moveTarget = null;
+      } else {
+        direction.set(dx, 0, dz);
+      }
+    }
     const moving = direction.lengthSq() > 0.0001;
     player.setMoving(moving, !this.heldKeys.has('shift'));
     if (!moving) {
@@ -645,6 +708,9 @@ export class GameScene {
       : { x: destinationX, z: destinationZ };
     player.setPosition(resolved.x, resolved.z);
     player.setFacing(Math.atan2(direction.x, direction.z));
+    if (this.moveTarget && Math.hypot(resolved.x - from.x, resolved.z - from.z) < 0.0005) {
+      this.moveTarget = null;
+    }
     this.updateSoftLock();
   }
 
@@ -710,6 +776,7 @@ export class GameScene {
     this.collisionWorld = null;
     this.unbindCanvasTouchControls(this.renderer.domElement);
     this.renderer.domElement.removeEventListener('wheel', this.wheel);
+    this.renderer.domElement.removeEventListener('pointerdown', this.canvasPointerDown);
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
