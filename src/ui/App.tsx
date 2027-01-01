@@ -370,7 +370,7 @@ export default function App(){
             </button>
           </div>
           {controlSettings.desktopProfile==='mouse-keyboard'?<label className="settings-check-row">
-            <span><strong>Left-click to attack</strong><small>Clicking an enemy attacks it. Ground clicks still move.</small></span>
+            <span><strong>Left-click to attack</strong><small>Hold left-click on an enemy to repeat basic attacks. Ground clicks still move.</small></span>
             <input type="checkbox" checked={controlSettings.clickToAttack} onChange={event=>updateControlSettings('clickToAttack',event.target.checked)}/>
           </label>:<div className="settings-info-row"><strong>Basic attack</strong><span>SPACE or the on-screen attack button</span></div>}
           {controlSettings.desktopProfile==='mouse-keyboard'&&<div className="settings-info-row"><strong>Basic attack</strong><span>SPACE, the on-screen button, or left-click when enabled</span></div>}
