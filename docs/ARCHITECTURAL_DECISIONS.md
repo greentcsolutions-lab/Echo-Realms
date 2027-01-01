@@ -67,6 +67,14 @@ This is the concise decision record for choices that future implementation work 
 **Implication:** Keep both UI visibility and GameScene API gating. Do not treat override values as persistent player progression or equipped items.
 
 
+## ADR-010 — Plan mouse movement on the walkable tile graph
+
+**Decision:** Mouse click-to-move first uses a direct collision-checked segment. If that segment is blocked, it searches the generated walkable-rectangle graph and follows cardinal tile-center waypoints. Every candidate edge is checked with the same occupancy rules used by runtime collision resolution.
+
+**Reason:** The generated maps contain winding corridors and walls. A direct destination vector makes a valid click on the other side of a corner look like broken input because the player walks into the first wall and stops. The existing walkable floor cells already provide a compact navigation graph, avoiding a separate navmesh asset or duplicated map topology.
+
+**Implication:** Keep `CollisionWorld` authoritative for both route planning and per-frame movement. Do not let a planned route bypass `CollisionWorld.move`. This first implementation is tuned to the generated regular tile grid; authored navigation metadata, terrain costs, moving obstacles and dynamic replanning remain future work.
+ 
 ## ADR-009 — Separate desktop control profiles and centralize skill bindings
 
 **Decision:** Provide two selectable desktop profiles. Mouse & Keyboard uses left-click ground movement, optional left-click-to-attack, Q/W/E/R/T skills and Space as a keyboard basic-attack fallback. Keyboard Only uses WASD movement, I/O/J/K/L skills and Space basic attack. Mobile retains joystick and touch HUD controls. The five skill slots and profile maps are centralized in `src/world/combat/SkillSlots.ts`.
