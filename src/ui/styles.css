@@ -257,3 +257,22 @@
 @media (display-mode: fullscreen){
   .game-shell{height:100dvh}
 }
+
+
+/* Developer-only character stat overrides */
+.developer-stat-section{margin-top:4px;padding:13px 10px;border:1px solid #8e765b66;background:#171f24aa}
+.developer-stat-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.developer-stat-heading h3{margin:0}
+.developer-stat-heading button{padding:5px 8px;border:1px solid #8e765b;background:#29251f;color:#e4c59c;font:9px 'DM Mono',monospace;letter-spacing:.7px;cursor:pointer}
+.developer-stat-note{margin:7px 0 11px;color:#a8b2ae;font:9px 'DM Mono',monospace;line-height:1.4}
+.developer-stat-group{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.developer-stat-group>strong{padding-bottom:5px;border-bottom:1px solid #334047;color:#c8aa83;font:600 8px 'DM Mono',monospace;letter-spacing:1px}
+.developer-stat-group label{display:grid;grid-template-columns:minmax(0,1fr) 92px 12px;gap:7px;align-items:center;color:#d9ded8;font:10px 'DM Mono',monospace}
+.developer-stat-group input{width:100%;min-width:0;padding:6px 7px;border:1px solid #43545a;background:#0c151b;color:#f1e6d4;text-align:right;font:11px 'DM Mono',monospace;font-variant-numeric:tabular-nums}
+.developer-stat-group input:focus{outline:1px solid #c49c6d;border-color:#c49c6d}
+.developer-stat-group i{color:#c8aa83;font-style:normal;font-size:9px}
+@media(max-width:650px){
+  .developer-stat-section{padding:11px 8px}
+  .developer-stat-group label{font-size:9px}
+  .developer-stat-group input{padding:6px 5px;font-size:10px}
+}

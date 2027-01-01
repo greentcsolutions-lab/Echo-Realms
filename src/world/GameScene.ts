@@ -3,7 +3,7 @@ import { generateWorld } from './WorldGenerator';
 import { createTrainingDummy } from './environment/StylizedAssets';
 import { createAssetLibraryWorld } from './environment/AssetLibrary';
 import { PlayerCharacter } from './player/PlayerCharacter';
-import { CharacterStats, type AttributeName } from './combat/CharacterStats';
+import { CharacterStats, type AttributeName, type ItemStatBonuses } from './combat/CharacterStats';
 import type { CollisionWorld } from './CollisionWorld';
 
 export type GraphicsSettings = {
@@ -648,6 +648,13 @@ export class GameScene {
 
   allocatePlayerAttribute(attribute: AttributeName) {
     return this.playerCharacter?.stats.allocateAttribute(attribute) ?? false;
+  }
+
+  /** Free stat editing is available only while Developer Mode is active. */
+  setDeveloperPlayerStats(attributes: Partial<Record<AttributeName, number>>, bonuses: Partial<ItemStatBonuses>) {
+    if (!this.developerMode || !this.playerCharacter) return false;
+    this.playerCharacter.stats.setDeveloperOverrides(attributes, bonuses);
+    return true;
   }
 
   adjustZoom(delta: number) {

@@ -6,6 +6,8 @@ type RealmId = 'shattered-reach' | 'hollow-march';
 type GameMode = 'developer' | 'playing';
 const DEVELOPER_MODE_ENABLED = true;
 type DebugStats = { fps:number; renderedTiles:number; renderedFloors:number; terrainPlanes:number; visibleDecorations:number; totalDecorations:number; drawCalls:number; triangles:number };
+type DeveloperStatValues = { power:number; toughness:number; agility:number; maxHealth:number; armor:number; hpRegen:number; attackSpeed:number; cooldownReduction:number; moveSpeed:number };
+const DEFAULT_DEVELOPER_STATS:DeveloperStatValues = { power:10, toughness:10, agility:10, maxHealth:0, armor:0, hpRegen:0, attackSpeed:0, cooldownReduction:0, moveSpeed:0 };
 
 function VirtualJoystick({onMove}:{onMove:(x:number,y:number)=>void}) {
   const baseRef=useRef<HTMLDivElement>(null);
@@ -75,6 +77,7 @@ export default function App(){
   const [characterOpen,setCharacterOpen]=useState(false);
   const [fullscreen,setFullscreen]=useState(false);
   const [characterStats,setCharacterStats]=useState<CharacterStatsSnapshot|null>(null);
+  const [developerStatValues,setDeveloperStatValues]=useState<DeveloperStatValues>({...DEFAULT_DEVELOPER_STATS});
   const [graphicsSettings,setGraphicsSettings]=useState<GraphicsSettings>(()=>{
     try {
       const saved=window.localStorage.getItem('echo-realms-graphics');
@@ -124,6 +127,17 @@ export default function App(){
   },[graphicsSettings]);
 
   useEffect(()=>{
+    if(gameMode!=='developer' || !ready) return;
+    sceneRef.current?.setDeveloperPlayerStats(
+      {power:developerStatValues.power,toughness:developerStatValues.toughness,agility:developerStatValues.agility},
+      {maxHealth:developerStatValues.maxHealth,armor:developerStatValues.armor,hpRegen:developerStatValues.hpRegen,
+        attackSpeed:developerStatValues.attackSpeed/100,cooldownReduction:developerStatValues.cooldownReduction/100,
+        moveSpeed:developerStatValues.moveSpeed/100}
+    );
+    setCharacterStats(sceneRef.current?.getPlayerStats()??null);
+  },[developerStatValues,gameMode,ready]);
+
+  useEffect(()=>{
     const syncFullscreen=()=>setFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange',syncFullscreen);
     return ()=>document.removeEventListener('fullscreenchange',syncFullscreen);
@@ -138,6 +152,28 @@ export default function App(){
 
   const updateGraphics=<K extends keyof GraphicsSettings>(key:K,value:GraphicsSettings[K])=>{
     setGraphicsSettings(current=>({...current,[key]:value}));
+  };
+
+  const updateDeveloperStat=(key:keyof DeveloperStatValues,value:number)=>{
+    const next={...developerStatValues,[key]:Number.isFinite(value)?value:0};
+    setDeveloperStatValues(next);
+    if(gameMode==='developer') {
+      sceneRef.current?.setDeveloperPlayerStats(
+        {power:next.power,toughness:next.toughness,agility:next.agility},
+        {maxHealth:next.maxHealth,armor:next.armor,hpRegen:next.hpRegen,
+          attackSpeed:next.attackSpeed/100,cooldownReduction:next.cooldownReduction/100,moveSpeed:next.moveSpeed/100}
+      );
+      setCharacterStats(sceneRef.current?.getPlayerStats()??null);
+    }
+  };
+
+  const resetDeveloperStats=()=>{
+    setDeveloperStatValues({...DEFAULT_DEVELOPER_STATS});
+    sceneRef.current?.setDeveloperPlayerStats(
+      {power:10,toughness:10,agility:10},
+      {maxHealth:0,armor:0,hpRegen:0,attackSpeed:0,cooldownReduction:0,moveSpeed:0}
+    );
+    setCharacterStats(sceneRef.current?.getPlayerStats()??null);
   };
 
   if(!activeRealm){
@@ -264,6 +300,23 @@ export default function App(){
             <div><span>COOLDOWN REDUCTION</span><strong>{(characterStats.cooldownReduction*100).toFixed(0)}%</strong></div>
             <div><span>MOVE SPEED</span><strong>{characterStats.moveSpeedMultiplier.toFixed(2)}×</strong></div>
           </div></section>
+          {gameMode==='developer'&&<section className="character-stat-section developer-stat-section">
+            <div className="developer-stat-heading"><h3>DEVELOPER STAT OVERRIDES</h3><button type="button" onClick={resetDeveloperStats}>RESET</button></div>
+            <p className="developer-stat-note">Free testing values · only editable in Developer Mode</p>
+            <div className="developer-stat-group"><strong>CORE ATTRIBUTES</strong>
+              <label><span>Power</span><input type="number" min="1" max="999" step="1" value={developerStatValues.power} onChange={event=>updateDeveloperStat('power',Number(event.target.value))}/></label>
+              <label><span>Toughness</span><input type="number" min="1" max="999" step="1" value={developerStatValues.toughness} onChange={event=>updateDeveloperStat('toughness',Number(event.target.value))}/></label>
+              <label><span>Agility</span><input type="number" min="1" max="999" step="1" value={developerStatValues.agility} onChange={event=>updateDeveloperStat('agility',Number(event.target.value))}/></label>
+            </div>
+            <div className="developer-stat-group"><strong>COMBAT & EQUIPMENT BONUSES</strong>
+              <label><span>Max Health Bonus</span><input type="number" min="0" max="100000" step="10" value={developerStatValues.maxHealth} onChange={event=>updateDeveloperStat('maxHealth',Number(event.target.value))}/></label>
+              <label><span>Armor Bonus</span><input type="number" min="0" max="10000" step="1" value={developerStatValues.armor} onChange={event=>updateDeveloperStat('armor',Number(event.target.value))}/></label>
+              <label><span>Attack Speed</span><input type="number" min="-75" max="500" step="5" value={developerStatValues.attackSpeed} onChange={event=>updateDeveloperStat('attackSpeed',Number(event.target.value))}/><i>%</i></label>
+              <label><span>Cooldown Reduction</span><input type="number" min="0" max="75" step="5" value={developerStatValues.cooldownReduction} onChange={event=>updateDeveloperStat('cooldownReduction',Number(event.target.value))}/><i>%</i></label>
+              <label><span>HP Regen</span><input type="number" min="0" max="1000" step="0.5" value={developerStatValues.hpRegen} onChange={event=>updateDeveloperStat('hpRegen',Number(event.target.value))}/></label>
+              <label><span>Move Speed</span><input type="number" min="-75" max="500" step="5" value={developerStatValues.moveSpeed} onChange={event=>updateDeveloperStat('moveSpeed',Number(event.target.value))}/><i>%</i></label>
+            </div>
+          </section>}
         </>:<p className="character-loading">Loading character statistics…</p>}
         <p className="character-menu-hint">Press C to close · Attribute points are earned through leveling.</p>
       </aside>}
