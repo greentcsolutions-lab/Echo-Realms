@@ -1,23 +1,22 @@
-# Phase 2.5 — Asset loading, caching, and first imported models
+# Phase 2.5 — Asset loading, caching and imported model status
 
-## First model integration
+## Asset manager
 
-The first production asset sample uses seven small GLB models from Kenney's Nature Kit (CC0 1.0). Only selected files are vendored; the full pack is not included.
+`src/assets/AssetManager.ts` provides a centralized GLB/GLTF loading path. It caches source-load promises and returns independent scene clones so instances can be transformed separately while sharing the loaded source resources. The asset manager owns shared loaded resources and must be disposed through its owning lifecycle, not by arbitrary realm instances.
 
-Models are loaded from `public/assets/nature/` through the existing `AssetManager`. The manager caches each source GLB promise and returns independent scene clones.
+## Repository assets
 
-The procedural world generator now emits deterministic environment-asset placement records alongside the level geometry. Those placements are distributed around route nodes and in grove clearings, with spacing checks that keep them away from corridor floors, landmark pads, and one another. The old procedural tree, bush, and small-rock scatter has been replaced by instances of the imported GLB library.
+The repository contains selected compact Kenney Nature Kit GLB files under `public/assets/nature/`. Their source and CC0 license information is recorded in `ASSET_LICENSES.md` and `assets/asset-manifest.json`.
 
-The seven available models are reused at varied positions, scales, and rotations. Each instance is normalized to its intended world height, casts/receives shadows, and adds an approximate rectangular collision footprint. Asset-managed meshes are excluded from per-realm procedural geometry disposal; the AssetManager owns their shared GPU resources and releases them when GameScene is disposed.
+## Important runtime-usage distinction
 
-The HUD now reports the number of generated placements mounted, rather than simply reporting that the seven source files loaded.
+A model existing in `public/assets` or being registered in the asset manifest does not prove that the active gameplay scene loads or renders it. The inspected `GameScene.ts` path builds the playable world through `generateWorld()` and registers collision profiles from generated asset-placement records. The asset inspection gallery uses the procedural `createStylizedAsset()` library. Confirm current runtime call sites before claiming the Kenney GLBs are mounted in gameplay; treat their current status as catalog/loader availability unless an explicit runtime call site is verified.
 
-## Validation still required
+## Validation
 
-- Verify the Vercel build and browser network requests.
-- Confirm generated instances render in both realms and that the placement count is reasonable.
-- Check imported model scale/origin and adjust after visual inspection.
-- Confirm no imported model blocks the main route or overlaps a portal/landmark.
-- Profile draw calls and GPU memory before expanding the catalog.
+- Run `npm run assets:check` for manifest/file/GLB-header checks.
+- Verify actual network requests and visible model instances in the browser.
+- Check model scale, origin, shadows, collision, route clearance and disposal behavior.
+- Profile draw calls and GPU memory before expanding instance density.
 
-See `ASSET_LICENSES.md` for per-file provenance and license details.
+The automated asset check does not prove visual quality, model correctness, runtime use, mobile performance or licensing validity. See [ASSET_PIPELINE.md](ASSET_PIPELINE.md) and [PHASE_2_6_STYLIZED_ASSET_LIBRARY.md](PHASE_2_6_STYLIZED_ASSET_LIBRARY.md).

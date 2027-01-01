@@ -1,6 +1,6 @@
 # Echo Realms — Asset Production Pipeline
 
-This document adapts the `create-game-assets` workflow from gamedev-skills/awesome-gamedev-agent-skills to our Three.js project. It covers asset planning, creation, sourcing, validation and release records. It does not replace Three.js runtime implementation or profiling.
+This document adapts the `create-game-assets` workflow from gamedev-skills/awesome-gamedev-agent-skills to this Three.js project. It covers asset planning, creation, sourcing, validation and release records. It does not replace runtime implementation or profiling.
 
 ## 1. Inspect before creating
 
@@ -23,7 +23,7 @@ Every asset or family needs:
 - Source/tool, generation prompt or source URL, license and attribution requirements.
 - Review owner and acceptance status.
 
-Use the prompt templates in `docs/ASSET_PROMPT_TEMPLATES.md`. For image generation, generate one representative first, inspect it in context, then use it as the reference for a small coherent family. Do not batch a full catalogue before the representative passes review.
+Use the prompt templates in `docs/ASSET_PROMPT_TEMPLATES.md`. Generate one representative first, inspect it in context, then use it as the reference for a coherent family. Do not batch a full catalogue before the representative passes review.
 
 ## 3. Choose the correct production path
 
@@ -37,7 +37,7 @@ Use the prompt templates in `docs/ASSET_PROMPT_TEMPLATES.md`. For image generati
 | Character concept / visual target | Image generation or commissioned concept, followed by model/rig authoring |
 | Licensed third-party pack | Source original vendor page and license; import only selected files |
 
-Image generation is a concept/texture/sprite production tool, not proof of clean topology, UVs, rigging, alpha, tiling, or licensing. A generated 3D preview is not a runtime model.
+Image generation is a concept/texture/sprite production tool, not proof of clean topology, UVs, rigging, alpha, tiling or licensing. A generated 3D preview is not a runtime model.
 
 ## 4. Author and normalize
 
@@ -73,17 +73,15 @@ Run:
 npm run assets:check
 ```
 
-This checks manifest structure, unique IDs, local file existence, file sizes, and the GLB container header/declared length. It does not prove visual quality, topology, UV correctness, mobile performance, or licensing validity.
+This checks manifest structure, unique IDs, local file existence, file sizes, and the GLB container header/declared length. It does not prove visual quality, topology, UV correctness, mobile performance or licensing validity.
 
-For raster assets, use the upstream skill's Pillow-based `asset_report.py` and `build_preview_sheet.py` when raster batches become part of the project. Those tools are not installed in this repository yet; use an isolated Python environment rather than adding Pillow to the browser runtime.
-
-For every new family:
+For each new family:
 1. Review a contact sheet or model turntable.
 2. Inspect at native/gameplay scale.
 3. Place it in a real scene with the fixed isometric camera and current lighting.
 4. Check worst-case background, overlap, silhouette, collision, seams and material response.
-5. Test both realm seeds and mobile hardware where relevant.
-6. Update the manifest gate fields only after the corresponding checks pass.
+5. Test both realms and mobile hardware where relevant.
+6. Update manifest gate fields only after the corresponding checks pass.
 
 ## 6. Record provenance and approvals
 
@@ -97,7 +95,7 @@ Every shipped asset needs:
 - Derivative/edit history.
 - Approval status and reviewer.
 
-Keep purchase receipts and private account information outside the public repository. Never infer a license from “free”, a repost, or a search result. If terms are unclear, block release pending review.
+Keep purchase receipts and private account information outside the public repository. Never infer a license from “free”, a repost or a search result. If terms are unclear, block release pending review.
 
 ## 7. Asset status lifecycle
 
@@ -109,23 +107,24 @@ Use these statuses:
 - `approved`: all relevant gates passed and reviewer recorded.
 - `deprecated`: superseded; retain provenance and migration note.
 
-Keep `runtime_usage` separate from status: `active`, `catalog-only`, or `planned`. A file can exist in the repository without being used by the current scene.
+Keep `runtime_usage` separate from status: `active`, `catalog-only` or `planned`. A file can exist in the repository without being used by the current scene.
 
 ## 8. Current asset-family priorities
 
-1. **Environment visual target:** approve a representative gameplay capture showing floor, wall, vegetation, rock, prop and lighting together.
-2. **Environment completion:** modular floor variants, masonry, arches/pillars/doorways, vegetation and prop family. Resolve obvious shape/material inconsistencies before adding variety.
-3. **Player character:** concept, turnaround, scale/pivot, rig, idle/run/dodge/attack/hit/death states and animation review.
-4. **Enemies and interactables:** silhouette language, faction/realm readability, hit/attack telegraphs, pickups and doors/chests.
+1. **Environment runtime confirmation:** verify that generated asset-placement records correspond to visible meshes in the active world scene; keep collision and render status distinct.
+2. **Environment visual target:** approve a representative gameplay capture showing floor, wall, vegetation, rock, props and lighting together.
+3. **Player character:** the Knight GLB is loaded by `PlayerCharacter.ts`; continue reviewing rig compatibility, animation quality, weapon attachment, hit/death states and gameplay-scale readability.
+4. **Enemies and interactables:** establish enemy silhouette language, faction/realm readability, attack telegraphs, pickups, doors and chests.
 5. **VFX:** realm transition, magic, damage, impact, pickup and hazard language.
-6. **Realm variation:** controlled palette/material/prop variants while preserving the common visual identity.
+6. **Realm variation:** controlled palette/material/prop variants while preserving common visual identity.
 
-## 9. Known gaps that this pipeline does not solve by itself
+## 9. Known gaps
 
-- The current automated check is metadata/file/container validation, not a 3D visual QA system.
-- We do not yet have automated GLB inspection for mesh counts, UVs, texture references, normals or animation clips.
-- We do not yet have a screenshot/contact-sheet pipeline from the live Three.js scene.
-- No fixed mobile test-device matrix or measured frame-time/draw-call/texture-memory budgets exist.
-- Character rigging and animation conventions are not defined.
-- Existing GLB assets are licensed and recorded in `ASSET_LICENSES.md`, but the current scene uses the procedural `StylizedAssets` library; GLBs should be treated as catalog-only until runtime call sites change.
-- Vertical terrain is intentionally deferred by the current single-plane world constraint.
+- Automated checks validate metadata/files/GLB headers, not 3D visual quality.
+- No automated GLB inspection for mesh counts, UVs, normals or animation quality.
+- No screenshot/contact-sheet pipeline from the live Three.js scene.
+- No fixed mobile test-device matrix or measured frame-time/draw-call/texture-memory budgets.
+- Character rigging and animation conventions remain limited to current name-based clip selection and the current Knight asset.
+- Vertical terrain is intentionally deferred by the single-plane world constraint.
+
+See `docs/README.md` for the full developer documentation index.
