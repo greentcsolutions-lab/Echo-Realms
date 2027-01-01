@@ -43,6 +43,22 @@ Current prototype behavior visible in source:
 
 This is a combat-sandbox proof of attack timing and feedback. It is not a complete combat loop: no enemy AI, enemy attacks, enemy archetypes, loot drops, boss, full ability system or encounter progression are documented as implemented here.
 
+## Active-skill HUD and input slots
+
+**Implemented in source: HUD and keyboard bindings only.** The Playing Mode HUD reserves four active-skill positions beside the basic-attack control. The slots are intentionally empty and disabled in this stage; no Whirlwind, Cleave, Dash Strike or other skill activation is implemented by the placeholder UI.
+
+`src/world/combat/SkillSlots.ts` is the shared source of truth for the four slot indices and desktop keys. The current bindings are:
+- Slot 1: Q
+- Slot 2: E
+- Slot 3: R
+- Slot 4: F
+
+W is deliberately not used as a skill key because WASD remains the desktop movement scheme in Playing Mode. Reassigning W would make movement and skill activation ambiguous. The UI displays each slot's key beneath its icon on desktop and hides those labels on touch-first layouts.
+
+`src/world/GameScene.ts` routes these keys through `requestSkillSlot`; the method currently returns without activating anything because the slots are not equipped yet. This is an intentional extension point for later skill stages, not a claim that abilities are playable. The same React HUD renders the four slots and the basic attack button. The basic-attack button supports pointer hold on desktop and touch; it is 1.10× the previous 48 px desktop HUD size (53 px) and 1.10× the previous 60 px mobile control size (66 px).
+
+The existing `SkillCooldowns` manager remains the timer foundation for later skills. Preserve the rule in [COMBAT-STATS.md](COMBAT-STATS.md): CDR changes cooldown duration only and must not alter skill animation playback speed. Skill-specific animation, damage windows and cooldown behavior will be added with each ability, not inferred from the HUD slot.
+
 ## Stat model
 
 The canonical formulas and the separation between Attack Speed and Cooldown Reduction are documented in [COMBAT-STATS.md](COMBAT-STATS.md). Key current attributes:
