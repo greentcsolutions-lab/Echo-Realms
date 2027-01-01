@@ -26,8 +26,11 @@ function sameCharacterStats(a:CharacterStatsSnapshot|null,b:CharacterStatsSnapsh
 }
 
 function sameSkillCooldowns(a:SkillCooldownView[],b:SkillCooldownView[]) {
-  return a.length===b.length&&a.every((item,index)=>item.index===b[index].index
-    &&item.remaining===b[index].remaining&&item.duration===b[index].duration);
+  return a.length===b.length&&a.every((item,index)=>{
+    const next=b[index];
+    return next!==undefined&&item.index===next.index
+      &&item.remaining===next.remaining&&item.duration===next.duration;
+  });
 }
 
 function sameDebugStats(a:DebugStats,b:DebugStats) {
