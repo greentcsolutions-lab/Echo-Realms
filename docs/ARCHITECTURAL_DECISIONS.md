@@ -90,3 +90,11 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** The two desktop styles serve different play preferences. Separate maps avoid assigning W to both movement and a skill, while Space prevents J from colliding with a Keyboard Only skill binding.
 
 **Implication:** Keep settings persistence in `src/world/input/ControlSettings.ts` and runtime input handling in GameScene. Any future remapping must update the central slot definition, settings UI, runtime router, HUD labels and documentation together. Click-to-attack must remain an independent preference that affects target clicks but not ground movement.
+
+## ADR-012 — Keep unchanged game snapshots out of React's render cycle
+
+**Decision:** Sample the scene's UI-facing snapshots at 250 ms intervals, update React state only when the snapshot values change, and skip render-diagnostic polling while Playing Mode hides those diagnostics.
+
+**Reason:** The prior 100 ms interval always created a new debug object, character-stat snapshot and cooldown array. React therefore received new state references ten times per second even when character stats and empty skill cooldowns were unchanged. This needlessly reconciled the large application tree during gameplay, including around the basic-attack HUD control.
+
+**Implication:** Keep frame-by-frame simulation and rendering in GameScene. React should receive low-frequency presentation snapshots, and snapshot equality should be checked before setting state. If future skills need smoother cooldown UI, update only the affected cooldown view at a cadence appropriate to its visible precision rather than re-rendering the whole app unconditionally. Developer render diagnostics may update only while their panel is visible.
