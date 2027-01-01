@@ -16,7 +16,9 @@ Status labels:
 | Orthographic isometric camera | Implemented in source | Fixed camera offset; player follow in Playing Mode. |
 | Developer camera inspection | Implemented in source | WASD screen-plane pan is enabled in Developer Mode. |
 | Browser resize handling | Implemented in source | GameScene observes host size. |
-| Graphics settings | Implemented in source | Pixel ratio, antialiasing, shadows, tone mapping, exposure, fog/render distance and texture filtering settings are defined. |
+| Unified Settings menu | Implemented in source | Controls, Graphics and Display sections are grouped in one React settings panel; Graphics is no longer a separate top-level menu. Preferences are stored in browser local storage. |
+| Graphics settings | Implemented in source | Render scale, antialiasing, shadow enable/resolution/filtering, tone mapping, exposure, fog and render distance are exposed and applied. Legacy `textureFiltering` is not currently applied to textures. |
+| Display settings | Implemented in source | Fullscreen request/exit and camera zoom reset are available from Settings; fullscreen remains browser-controlled. |
 | Fullscreen request | Implemented in source | Uses browser Fullscreen API when available; browser controls permission/support. |
 
 ## World and environment
@@ -38,14 +40,16 @@ Status labels:
 |---|---|---|
 | Knight GLB character | Implemented in source | Loaded directly by PlayerCharacter through GLTFLoader. |
 | Idle/walk/run/basic attack animation selection | Implemented in source | Clips are found by name patterns; fallbacks are used when clips are absent. |
-| WASD and virtual joystick movement | Implemented in source | Screen-relative movement; movement is collision-resolved. |
+| Desktop Keyboard Only controls | Implemented in source | WASD movement, I/O/J/K/L skill-slot routing and Space basic attack. |
+| Desktop Mouse & Keyboard controls | Implemented in source | Left-click ground movement, Q/W/E/R/T skill-slot routing and optional left-click-to-attack. Space remains a basic-attack fallback. Click movement uses collision-resolved direct destinations, not navmesh pathfinding. |
+| Mobile controls | Implemented in source | Virtual joystick movement and touch HUD controls remain available regardless of selected desktop profile. |
 | Move-speed stat and locomotion animation scaling | Implemented in source | Movement speed and locomotion playback time scale use the same multiplier. |
 | Sword attachment and swing trail | Implemented in source | Sword attaches to a detected right-hand bone; dynamic ribbon samples sword-tip movement. |
 | Basic attack against training dummy | Prototype | Damage, hit feedback, floating damage number, critical chance and camera shake exist for the training target. |
 | Character attributes and XP model | Implemented in source | Power, Toughness, Agility; level cap 100; three attribute points per level. |
 | Active-skill cooldown manager | Implemented in source | Reusable timer manager; cooldowns remain independent from skill animation playback. |
-| Four-slot active-skill HUD | Implemented in source | Four reserved empty slots are shown in Playing Mode; slot data, stable cooldown IDs and desktop hotkeys are defined in `src/world/combat/SkillSlots.ts`. React displays a numeric overlay if a slot cooldown is active. No abilities are equipped yet. |
-| Active-skill keyboard routing | Implemented in source | Q/E/R/F route to slots 1–4 in Playing Mode. W remains reserved for WASD movement. Slot requests are intentionally inert until abilities are added. |
+| Five-slot active-skill HUD | Implemented in source | Five reserved empty slots are shown in Playing Mode; stable cooldown IDs and profile-specific desktop hotkeys are defined in `src/world/combat/SkillSlots.ts`. No abilities are equipped yet. |
+| Active-skill keyboard routing | Implemented in source | Keyboard Only maps I/O/J/K/L; Mouse & Keyboard maps Q/W/E/R/T. Slot requests remain inert until abilities are implemented. |
 | Enlarged shared basic-attack HUD control | Implemented in source | The React HUD attack button is 1.10× the previous desktop and mobile dimensions and supports pointer hold. Visual/device behavior needs verification. |
 | Enemy framework and AI | Planned | Training dummy is not an enemy archetype or enemy AI. |
 | Inventory/equipment/loot | Planned | Item bonus inputs exist in stats model; inventory/equipment loop is not implemented by that fact alone. |
@@ -61,7 +65,8 @@ Status labels:
 | Mobile joystick | Implemented in source | Pointer-captured virtual stick. |
 | Mobile pinch zoom | Implemented in source | Touch gesture state exists in GameScene; verify on target devices after changes. |
 | Mobile basic-attack HUD control | Implemented in source | Shared HUD button supports held pointer input in Playing Mode; touch-device sizing is enlarged 1.10×. |
-| Mobile layout / landscape controls | Needs verification | Four skill placeholders and enlarged attack button are positioned bottom-right; verify portrait/landscape and small screens on real devices. |
+| Mouse targeting / click-to-move | Needs verification | Ground-plane raycasting and optional training-dummy click attack are implemented; verify hit targets, destination accuracy and collision stopping in browser. |
+| Mobile layout / landscape controls | Needs verification | Five skill placeholders and enlarged attack button are positioned bottom-right; verify portrait/landscape and small screens on real devices. |
 
 ## Quality and verification
 
