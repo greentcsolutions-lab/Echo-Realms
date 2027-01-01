@@ -298,13 +298,18 @@ export class PlayerCharacter {
   private finishActiveSkill() {
     if (!this.activeSkillId) return;
     this.skillActionLock.release(this.activeSkillId);
+    // LoopOnce + clampWhenFinished holds the final pose. Fade the completed
+    // action out before returning to locomotion or it can remain blended in.
+    this.activeSkillAction?.fadeOut(0.08);
     this.activeSkillId = null;
     this.activeSkillAction = null;
     this.activeSkillImpactHandler = null;
     this.attackLocked = false;
     this.attackCancelable = false;
+    this.attackImpactTriggered = false;
     this.activeAction = null;
     this.playLocomotion();
+    this.updateTrailGeometry();
   }
 
   /** Remaining time for a named active skill; basic attacks use Attack Speed instead. */
