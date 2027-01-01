@@ -233,7 +233,7 @@
   .game-shell .scene-status{display:none}
   .game-shell .controls-hint{display:none}
   .game-shell .mode-indicator{display:none}
-  .game-shell .mode-toggle-mobile{top:calc(env(safe-area-inset-top) + 48px);left:10px;padding:6px 8px;font-size:8px;background:#0b141dcc}
+  .game-shell .mode-toggle-mobile{top:calc(env(safe-area-inset-top) + 6px);left:10px;padding:6px 8px;font-size:8px;background:#0b141dcc}
   .game-shell .combat-hud{top:calc(env(safe-area-inset-top) + 48px);bottom:auto;left:10px;right:auto;width:min(190px,48vw);display:block;padding:0}
   .game-shell .hud-health{width:100%;min-height:0;gap:8px;padding:7px 9px;border-radius:8px;background:#0b111bd9;border-color:#9d625766;box-shadow:0 3px 12px #0006}
   .game-shell .hud-health-orb{display:none}
