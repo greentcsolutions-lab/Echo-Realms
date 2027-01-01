@@ -228,7 +228,7 @@ export class GameScene {
     if (targetStats.getSnapshot().currentHealth <= 0) targetStats.restoreFullHealth();
     this.triggerDummyHit();
     this.spawnDamageNumber(dealt || damage, critical);
-    if (critical) this.triggerCameraShake(0.12, 0.24);
+    if (critical) this.triggerCameraShake(0.62, 0.32);
   }
 
   private getCombatTargets(): THREE.Object3D[] {
@@ -383,15 +383,24 @@ export class GameScene {
     if (this.developerMode || !this.playerCharacter || this.realmIndex === 2) return;
     this.cameraTarget.set(this.playerCharacter.position.x, 1.2, this.playerCharacter.position.z);
     this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
-    if (this.cameraShakeStrength > 0 && this.cameraShakeElapsed < this.cameraShakeDuration) {
-      const progress = this.cameraShakeElapsed / this.cameraShakeDuration;
-      const shake = this.cameraShakeStrength * (1 - progress);
-      this.camera.updateMatrixWorld(true);
-      const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
-      const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
-      this.camera.position.addScaledVector(right, Math.sin(this.cameraShakeElapsed * 82) * shake);
-      this.camera.position.addScaledVector(up, Math.cos(this.cameraShakeElapsed * 67) * shake * 0.55);
-    }
+    this.camera.lookAt(this.cameraTarget);
+  }
+
+  /** Apply the shake after either camera mode updates its base position. */
+  private applyCameraShake() {
+    if (this.cameraShakeStrength <= 0 || this.cameraShakeElapsed >= this.cameraShakeDuration) return;
+    const progress = this.cameraShakeElapsed / this.cameraShakeDuration;
+    const envelope = Math.pow(1 - progress, 1.35);
+    const time = this.cameraShakeElapsed;
+    this.camera.updateMatrixWorld(true);
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
+    const horizontal = (Math.sin(time * 78) + Math.sin(time * 119) * 0.28) * this.cameraShakeStrength * envelope;
+    const vertical = (Math.cos(time * 91) + Math.sin(time * 137) * 0.2) * this.cameraShakeStrength * 0.38 * envelope;
+    const offset = right.multiplyScalar(horizontal).addScaledVector(up, vertical);
+    // Shift the camera and its look target together so the whole view visibly jolts.
+    this.camera.position.add(offset);
+    this.cameraTarget.add(offset);
     this.camera.lookAt(this.cameraTarget);
   }
 
@@ -501,8 +510,8 @@ export class GameScene {
       map: texture, transparent: true, depthTest: false, depthWrite: false
     });
     const sprite = new THREE.Sprite(material);
-    const baseWidth = critical ? 1.35 : 1.05;
-    const baseHeight = critical ? 0.68 : 0.53;
+    const baseWidth = critical ? 2.35 : 1.85;
+    const baseHeight = critical ? 1.18 : 0.94;
     sprite.scale.set(baseWidth, baseHeight, 1);
     sprite.renderOrder = 30;
     const origin = dummy.localToWorld(new THREE.Vector3(0, 2.58, 0.12));
@@ -558,6 +567,7 @@ export class GameScene {
     else this.cameraShakeStrength = 0;
     if (this.developerMode) this.updateDeveloperCameraPan(delta);
     else this.updateCameraFollow();
+    this.applyCameraShake();
     this.renderer.render(this.scene, this.camera);
   };
 
