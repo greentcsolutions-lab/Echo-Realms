@@ -56,6 +56,7 @@ export class GameScene {
   private readonly mouseSteerDirection = new THREE.Vector3();
   private controlSettings: ControlSettings;
   private readonly virtualStick = new THREE.Vector2();
+  private virtualStickSuppressedUntilNeutral = false;
   private moveTarget: THREE.Vector3 | null = null;
   private moveWaypoints: THREE.Vector3[] = [];
   private lastFrameTime = 0;
@@ -258,6 +259,39 @@ export class GameScene {
     if (critical) this.triggerCameraShake(0.62, 0.32);
   }
 
+  /** Cleave damages every combat target in a short forward-facing arc. */
+  private resolvePlayerCleave() {
+    const player = this.playerCharacter;
+    if (!player || this.realmIndex === 2) return;
+    const facing = player.getFacing();
+    const forward = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));
+    const range = 4.35;
+    const minimumDot = Math.cos(THREE.MathUtils.degToRad(62));
+    const baseDamage = Math.max(1, Math.round(20 * 1.3 * player.stats.getSnapshot().physicalDamageMultiplier));
+
+    for (const target of this.getCombatTargets()) {
+      const offset = new THREE.Vector3(
+        target.position.x - player.position.x,
+        0,
+        target.position.z - player.position.z
+      );
+      const distance = offset.length();
+      if (distance > range || distance < 0.001) continue;
+      offset.divideScalar(distance);
+      if (forward.dot(offset) < minimumDot) continue;
+
+      const targetStats = target.userData.characterStats as CharacterStats | undefined;
+      if (!targetStats) continue;
+      const critical = Math.random() < 0.10;
+      const damage = critical ? Math.round(baseDamage * 2) : baseDamage;
+      const dealt = targetStats.takeDamage(damage);
+      if (targetStats.getSnapshot().currentHealth <= 0) targetStats.restoreFullHealth();
+      if (target === this.trainingDummy) this.triggerDummyHit();
+      this.spawnDamageNumber(dealt || damage, critical);
+      if (critical) this.triggerCameraShake(0.5, 0.24);
+    }
+  }
+
   private getCombatTargets(): THREE.Object3D[] {
     if (this.realmIndex === 2 || !this.trainingDummy) return [];
     return [this.trainingDummy].filter(target => target.userData.combatTarget === true);
@@ -289,30 +323,65 @@ export class GameScene {
   }
 
   setVirtualJoystick(x: number, y: number) {
-    this.virtualStick.set(THREE.MathUtils.clamp(x, -1, 1), THREE.MathUtils.clamp(y, -1, 1));
+    const nextX = THREE.MathUtils.clamp(x, -1, 1);
+    const nextY = THREE.MathUtils.clamp(y, -1, 1);
+    if (this.playerCharacter?.isUsingExclusiveSkill) {
+      this.virtualStickSuppressedUntilNeutral = nextX * nextX + nextY * nextY > 0.0001;
+      this.virtualStick.set(0, 0);
+      return;
+    }
+    if (this.virtualStickSuppressedUntilNeutral) {
+      if (nextX * nextX + nextY * nextY <= 0.0001) this.virtualStickSuppressedUntilNeutral = false;
+      this.virtualStick.set(0, 0);
+      return;
+    }
+    this.virtualStick.set(nextX, nextY);
   }
 
   setAttackHeld(held: boolean) {
-    this.attackHeld = held && !this.developerMode;
+    this.attackHeld = held && !this.developerMode && !this.playerCharacter?.isUsingExclusiveSkill;
   }
 
   /** Current cooldown presentation data for the four HUD slots. */
   getSkillCooldowns() {
     return SKILL_SLOT_BINDINGS.map(slot => ({
       index: slot.index,
-      remaining: this.playerCharacter?.getSkillCooldownRemaining(slot.id) ?? 0,
-      duration: this.playerCharacter?.getSkillCooldownDuration(slot.id) ?? 0
+      remaining: slot.skillId ? this.playerCharacter?.getSkillCooldownRemaining(slot.skillId) ?? 0 : 0,
+      duration: slot.skillId ? this.playerCharacter?.getSkillCooldownDuration(slot.skillId) ?? 0 : 0
     }));
   }
 
-  /** Active-skill hotkey/button entry point. Slots remain empty until abilities are equipped. */
-  requestSkillSlot(_slotIndex: SkillSlotIndex) {
-    if (this.developerMode || !this.playerCharacter) return false;
-    return false;
+  /** Activate an equipped skill. Exclusive skills interrupt movement and attacks. */
+  requestSkillSlot(slotIndex: SkillSlotIndex) {
+    const player = this.playerCharacter;
+    if (this.developerMode || !player) return false;
+    const slot = SKILL_SLOT_BINDINGS.find(entry => entry.index === slotIndex);
+    if (!slot?.skillId || slot.skillId !== 'cleave' || !player.canActivateExclusiveSkill(slot.skillId)) return false;
+
+    // Consume existing movement, target-approach and attack intents only once
+    // the skill has passed its action-lock and cooldown checks.
+    this.attackHeld = false;
+    this.heldKeys.clear();
+    this.virtualStickSuppressedUntilNeutral = this.virtualStick.lengthSq() > 0.0001;
+    this.virtualStick.set(0, 0);
+    this.mouseMoveHeld = false;
+    this.mouseSteerDirection.set(0, 0, 0);
+    this.moveTarget = null;
+    this.moveWaypoints.length = 0;
+    this.targetApproachTarget = null;
+    this.attackOnArrival = false;
+
+    const target = this.getNearestCombatTarget(GameScene.SOFT_LOCK_RANGE);
+    if (target) {
+      const dx = target.position.x - player.position.x;
+      const dz = target.position.z - player.position.z;
+      player.setFacing(Math.atan2(dx, dz));
+    }
+    return player.activateCleave(slot.skillId, () => this.resolvePlayerCleave());
   }
 
   requestAttack() {
-    if (this.developerMode || !this.playerCharacter) return;
+    if (this.developerMode || !this.playerCharacter || this.playerCharacter.isUsingExclusiveSkill) return;
     if (!this.targetApproachTarget) {
       this.moveTarget = null;
       this.moveWaypoints.length = 0;
@@ -364,6 +433,10 @@ export class GameScene {
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
+    if (this.playerCharacter?.isUsingExclusiveSkill && ['w', 'a', 's', 'd'].includes(key)) {
+      event.preventDefault();
+      return;
+    }
     if (this.developerMode) {
       if (['w', 'a', 's', 'd'].includes(key)) {
         event.preventDefault();
@@ -428,7 +501,7 @@ export class GameScene {
 
   /** Sample the held cursor every frame and steer in its current ground-plane direction. */
   private updateHeldMouseMovement() {
-    if (!this.mouseMoveHeld || this.mousePointerId === null || this.developerMode || !this.playerCharacter) {
+    if (!this.mouseMoveHeld || this.mousePointerId === null || this.developerMode || !this.playerCharacter || this.playerCharacter.isUsingExclusiveSkill) {
       this.mouseSteerDirection.set(0, 0, 0);
       return;
     }
@@ -483,7 +556,7 @@ export class GameScene {
 
   private canvasPointerDown = (event: PointerEvent) => {
     if (event.button !== 0 || event.pointerType !== 'mouse' || this.developerMode
-      || this.controlSettings.desktopProfile !== 'mouse-keyboard') return;
+      || this.controlSettings.desktopProfile !== 'mouse-keyboard' || this.playerCharacter?.isUsingExclusiveSkill) return;
     const canvas = this.renderer.domElement;
     canvas.setPointerCapture(event.pointerId);
     this.mousePointerId = event.pointerId;
@@ -899,6 +972,7 @@ export class GameScene {
     this.setAttackHeld(false);
     this.heldKeys.clear();
     this.virtualStick.set(0, 0);
+    this.virtualStickSuppressedUntilNeutral = false;
     this.moveTarget = null;
     this.moveWaypoints.length = 0;
     this.selectedAttackTarget = null;
