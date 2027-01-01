@@ -40,6 +40,14 @@ The player movement controller requests a move from current to desired X/Z coord
 
 The current player controller uses a radius of 0.35 world units. This corresponds to the environment scale standard's approximate character capsule radius, but collision is evaluated in the ground plane rather than as a full 3D capsule.
 
+## Click-to-move navigation
+
+Mouse destination movement uses the walkable tile rectangles as a navigation graph. Each walkable rectangle contributes a node at its center; cardinally adjacent tile centers form candidate graph edges. A breadth-first search finds a route from the player's nearest walkable tile to the clicked tile. Candidate edges and the final approach are sampled against `canOccupy`, so the same walkable bounds, wall rectangles and solid collision profiles used by movement also constrain route planning.
+
+For a click with a clear straight-line route, the controller keeps the direct destination rather than running a graph search. When an obstacle blocks that line, GameScene follows the returned tile-center waypoints and still sends every frame's movement through `CollisionWorld.move`. This keeps path planning advisory: the collision resolver remains the final authority and the knight cannot pass through a wall or solid prop.
+
+The current navigation graph is appropriate for the generated world, whose walkable cells are regular 4-by-4 tiles. It uses cardinal tile transitions, not diagonal shortcuts. It is not a general-purpose navmesh and does not yet provide weighted terrain costs, moving-obstacle replanning, enemy navigation, or authored-level graph metadata.
+
 ## Current integration
 
 - Generated floor cells register walkable rectangles.
@@ -61,4 +69,4 @@ The current player controller uses a radius of 0.35 world units. This correspond
 - No dynamic rigid-body simulation or physics response.
 - Collision profile data is not fully serialized in the current version-1 level format; only walkable/solid rectangle arrays are serialized.
 - Environmental damage/slow profiles are data-supported but not yet wired into player health/movement in the inspected gameplay loop.
-- Add visual collision-debug overlays and automated tests for edge sliding, corner cases, overlapping profiles and narrow passages.
+- Add visual collision-debug overlays and automated tests for edge sliding, corner cases, overlapping profiles, narrow passages and click-navigation routes across turns.
