@@ -16,14 +16,15 @@ The current GameScene source contains two-touch pinch state (`pinchStartDistance
 
 - Desktop movement: WASD in Playing Mode.
 - Mobile movement: pointer-captured virtual joystick; normalized stick values feed the same movement vector as keyboard input.
-- Basic attack: held desktop/mobile attack input; mobile uses a dedicated attack button in Playing Mode.
+- Basic attack: hold the shared HUD attack button on desktop or touch, or hold J on the keyboard in Playing Mode.
+- Active skill slots: Q, E, R and F map to slots 1–4. W remains movement, so it is not assigned as a skill key. The slots are empty placeholders until abilities are implemented; their hotkeys currently reserve the input path but do not activate a skill.
 - Character panel: C key or UI button.
 - Developer/Playing Mode: backtick on desktop and a mobile mode toggle.
 - Fullscreen: UI button requests browser fullscreen; support and permission are browser-dependent.
 
 ## Mobile layout
 
-The React UI renders a mobile joystick and zoom controls in Developer Mode, and a joystick plus attack button in Playing Mode. The HUD and character/graphics panels are responsive UI elements.
+The React UI renders a mobile joystick and zoom controls in Developer Mode. In Playing Mode, the joystick remains at bottom-left and the combat HUD's four circular skill placeholders plus enlarged basic-attack button sit at bottom-right. Desktop shows the Q/E/R/F key labels beneath skill slots; touch-first layouts hide these labels. Pointer hold on the basic-attack HUD button uses the same held-attack input path on desktop and mobile.
 
 Mobile browser chrome cannot be forcibly hidden by ordinary page code. Fullscreen can be requested by user action where the browser supports it; the browser decides whether to honor the request. Keep touch controls reachable and avoid relying on hover-only interactions.
 
@@ -31,7 +32,8 @@ Mobile browser chrome cannot be forcibly hidden by ordinary page code. Fullscree
 
 - [ ] Test pinch zoom on iOS Safari and Android Chrome.
 - [ ] Test joystick pointer capture, cancel and finger-lift reset.
-- [ ] Test attack hold/release and interruption.
+- [ ] Test basic-attack HUD pointer hold/release on desktop and touch, including pointer cancellation.
+- [ ] Verify Q/E/R/F are routed to the matching empty slots and do not interfere with WASD movement.
 - [ ] Test portrait and landscape layouts, including the mode toggle and HUD.
 - [ ] Test fullscreen request/exit behavior on supported browsers.
 - [ ] Confirm zoom min/max and UI controls remain reachable at small viewports.
