@@ -29,7 +29,7 @@ npm run preview
 - Two selectable realm environments: Shattered Reach and Hollow March.
 - Seeded procedural tile topology with a primary route, side branches, walkable clearings, entrance and exit.
 - Modular environment geometry, floor chunks, exposed-edge wall runs, portal and biome ground.
-- X/Z collision world with walkable regions, solid boundaries, configurable collision profiles and collision-aware mouse click navigation around generated-map corners.
+- X/Z collision world with walkable regions, solid boundaries, configurable collision profiles, continuous held-cursor movement and collision-aware target approach around generated-map corners.
 - Knight GLB player with idle/walk/run/attack animation selection, procedural sword, swing trail and collision-aware movement.
 - Basic-attack test loop against a training dummy, including hit response, damage numbers and critical feedback.
 - Character attributes, derived stats, XP/level progression and attribute allocation.

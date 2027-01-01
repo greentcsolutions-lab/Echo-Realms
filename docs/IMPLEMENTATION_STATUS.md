@@ -42,7 +42,7 @@ Status labels:
 | Knight GLB character | Implemented in source | Loaded directly by PlayerCharacter through GLTFLoader. |
 | Idle/walk/run/basic attack animation selection | Implemented in source | Clips are found by name patterns; fallbacks are used when clips are absent. |
 | Desktop Keyboard Only controls | Implemented in source | WASD movement, I/O/J/K/L skill-slot routing and Space basic attack. |
-| Desktop Mouse & Keyboard controls | Implemented in source | Left-click ground movement, Q/W/E/R/T skill-slot routing and optional left-click-to-attack. Space remains a basic-attack fallback. Click movement uses collision-resolved direct destinations, not navmesh pathfinding. |
+| Desktop Mouse & Keyboard controls | Implemented in source; needs browser verification | Holding left-click on ground continuously steers toward the cursor's current ground position. Target clicks optionally route to attack range and start a basic attack on arrival; holding repeats attacks. Q/W/E/R/T skill-slot routing and Space basic attack remain available. |
 | Mobile controls | Implemented in source | Virtual joystick movement and touch HUD controls remain available regardless of selected desktop profile. |
 | Move-speed stat and locomotion animation scaling | Implemented in source | Movement speed and locomotion playback time scale use the same multiplier. |
 | Sword attachment and swing trail | Implemented in source | Sword attaches to a detected right-hand bone; dynamic ribbon samples sword-tip movement. |
@@ -66,7 +66,7 @@ Status labels:
 | Mobile joystick | Implemented in source | Pointer-captured virtual stick. |
 | Mobile pinch zoom | Implemented in source | Touch gesture state exists in GameScene; verify on target devices after changes. |
 | Mobile basic-attack HUD control | Implemented in source | Shared HUD button supports held pointer input in Playing Mode; touch-device sizing is enlarged 1.10×. |
-| Mouse targeting / click-to-move | Implemented in source; needs browser verification | Ground-plane raycasting, optional training-dummy click attack and collision-aware tile-graph routing around walls/solid props are implemented. Verify route accuracy and corner handling in browser. |
+| Mouse targeting / click-to-move / target approach | Implemented in source; needs browser verification | Held ground pointer is re-raycast every frame and replans when the cursor's world destination changes; target clicks optionally route to an attack-range point and attack on arrival. Routes still use the generated tile graph and collision resolver. Verify cursor tracking, corner handling, target approach and attack/release behavior in browser. |
 | Mobile layout / landscape controls | Needs verification | Five skill placeholders and enlarged attack button are positioned bottom-right; verify portrait/landscape and small screens on real devices. |
 
 ## Quality and verification

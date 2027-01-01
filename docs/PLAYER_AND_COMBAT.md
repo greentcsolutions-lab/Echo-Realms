@@ -31,7 +31,7 @@ Locomotion playback time scale is refreshed from the same move-speed multiplier 
 
 ## Basic attack prototype
 
-The current combat target is a training dummy, not an autonomous enemy. The player uses a held attack input; desktop input and mobile attack control are routed through GameScene. The player attack animation triggers its impact callback at 24% of the clip duration. That callback resolves target selection/range and applies damage.
+The current combat target is a training dummy, not an autonomous enemy. The player uses a held attack input; desktop input and mobile attack control are routed through GameScene. A Mouse & Keyboard target click selects the target and creates a collision-safe approach route to a point inside the configured attack range. The knight stops there, faces the target and begins one basic attack on arrival. Keeping the target click held repeats attacks; releasing prevents subsequent repeats while preserving the approach and the first attack request. The player attack animation triggers its impact callback at 24% of the clip duration. That callback resolves target selection/range and applies damage.
 
 Current prototype behavior visible in source:
 - Attack range: 3.9 world units.
