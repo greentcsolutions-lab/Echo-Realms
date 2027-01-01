@@ -101,6 +101,6 @@ Free stat overrides are gated by Developer Mode both in the UI and in `GameScene
 1. Replace or complement the training dummy with the first actual enemy archetype and a data-driven enemy interface.
 2. Define damage application and mitigation as a shared combat contract before adding more targets.
 3. Add enemy detection, approach, telegraph, attack, hit, stagger and death states.
-4. Add skill definitions that use `SkillCooldowns`, while keeping animation timing an explicit separate concern.
+4. Implement Whirlwind and Dash Strike using the exclusive/background action policy; preserve the rule that Dash cannot start while Whirlwind is executing.
 5. Add automated tests for stat formulas, XP thresholds, attack timing and cooldown calculations.
 6. Add hit/miss/crit feedback and movement/attack interruption tests across keyboard and touch.
