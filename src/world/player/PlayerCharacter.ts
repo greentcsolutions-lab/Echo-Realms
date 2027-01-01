@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CharacterStats } from '../combat/CharacterStats';
+import { SkillCooldowns } from '../combat/SkillCooldowns';
 
 /**
  * Owns the player model and its animation mixer. Movement is intentionally
@@ -9,6 +10,8 @@ import { CharacterStats } from '../combat/CharacterStats';
  */
 export class PlayerCharacter {
   readonly stats = new CharacterStats();
+  private readonly skillCooldowns = new SkillCooldowns();
+  private static readonly BASIC_ATTACK_SKILL_ID = 'basicAttack';
   private readonly root = new THREE.Group();
   private mixer: THREE.AnimationMixer | null = null;
   private disposed = false;
@@ -177,7 +180,10 @@ export class PlayerCharacter {
    * so the player never feels stuck in a hard lock.
    */
   attack() {
-    if (!this.loaded || !this.attackAction || this.attackLocked) return false;
+    if (!this.canStartAttack || !this.attackAction) return false;
+    const stats = this.stats.getSnapshot();
+    const animationSpeed = stats.attackSpeedMultiplier * 1.08;
+    this.skillCooldowns.start(PlayerCharacter.BASIC_ATTACK_SKILL_ID, this.attackAction.getClip().duration, animationSpeed, stats.cooldownReduction);
     this.moving = false;
     this.attackLocked = true;
     this.attackCancelable = false;
@@ -185,7 +191,7 @@ export class PlayerCharacter {
     this.trailSamples.length = 0;
     this.updateTrailGeometry();
     this.attackAction.reset();
-    this.attackAction.setEffectiveTimeScale(this.stats.getSnapshot().attackSpeedMultiplier * 1.08);
+    this.attackAction.setEffectiveTimeScale(animationSpeed);
     this.attackAction.setLoop(THREE.LoopOnce, 1);
     this.attackAction.clampWhenFinished = true;
     this.attackAction.fadeIn(0.06).play();
@@ -196,6 +202,31 @@ export class PlayerCharacter {
 
   get isAttacking() {
     return this.attackLocked;
+  }
+
+  get canStartAttack() {
+    return this.loaded && Boolean(this.attackAction) && !this.attackLocked
+      && this.skillCooldowns.isReady(PlayerCharacter.BASIC_ATTACK_SKILL_ID);
+  }
+
+  get attackCooldownRemaining() {
+    return this.skillCooldowns.getRemaining(PlayerCharacter.BASIC_ATTACK_SKILL_ID);
+  }
+
+  get attackCooldownDuration() {
+    return this.skillCooldowns.getDuration(PlayerCharacter.BASIC_ATTACK_SKILL_ID);
+  }
+
+  getSkillCooldownRemaining(skillId: string) {
+    return this.skillCooldowns.getRemaining(skillId);
+  }
+
+  getSkillCooldownDuration(skillId: string) {
+    return this.skillCooldowns.getDuration(skillId);
+  }
+
+  setSkillCooldownScale(skillId: string, scale: number) {
+    this.skillCooldowns.setCooldownScale(skillId, scale);
   }
 
   get canCancelAttack() {
@@ -337,6 +368,7 @@ export class PlayerCharacter {
 
   update(deltaSeconds: number) {
     if (!this.loaded || deltaSeconds <= 0) return;
+    this.skillCooldowns.update(deltaSeconds);
     this.mixer?.update(deltaSeconds);
     // Sample continuously during the actual swing, not at the impact event.
     if (this.attackLocked && this.attackAction?.isRunning()) {
