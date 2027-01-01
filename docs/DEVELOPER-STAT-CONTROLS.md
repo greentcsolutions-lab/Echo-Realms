@@ -9,6 +9,8 @@ The unified Settings panel includes a Developer tab with a developer-only sectio
 3. Open **Settings**.
 4. Select the **Developer** tab and use **Developer Stat Overrides**.
 
+The Developer tab is always available. When Playing Mode is active it offers a Developer Mode entry action; stat inputs appear only after Developer Mode is enabled.
+
 The override section is not rendered in Playing Mode. The GameScene API also rejects stat-edit requests unless Developer Mode is active; hiding the controls is not the only protection.
 
 ## Editable values
