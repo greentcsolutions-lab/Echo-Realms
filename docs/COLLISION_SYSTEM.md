@@ -40,7 +40,7 @@ The player movement controller requests a move from current to desired X/Z coord
 
 The current player controller uses a radius of 0.35 world units. This corresponds to the environment scale standard's approximate character capsule radius, but collision is evaluated in the ground plane rather than as a full 3D capsule.
 
-## Click-to-move navigation
+## Held mouse steering and target approach
 
 Held mouse movement is directional steering, not a fixed click destination. While the left button is held on the ground, GameScene reprojects the cursor onto the ground plane every frame and derives a normalized X/Z direction from the player toward that point. The player moves continuously in that direction until the button is released or the cursor points back toward the player. Moving the cursor changes the direction immediately, while the camera can continue following the player without dragging a world destination along with it. Every movement step passes through `CollisionWorld.move`, which resolves wall/prop contact and sliding; this steering mode does not automatically path around an obstacle.
 

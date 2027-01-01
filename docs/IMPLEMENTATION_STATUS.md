@@ -66,7 +66,7 @@ Status labels:
 | Mobile joystick | Implemented in source | Pointer-captured virtual stick. |
 | Mobile pinch zoom | Implemented in source | Touch gesture state exists in GameScene; verify on target devices after changes. |
 | Mobile basic-attack HUD control | Implemented in source | Shared HUD button supports held pointer input in Playing Mode; touch-device sizing is enlarged 1.10×. |
-| Mouse targeting / click-to-move / target approach | Implemented in source; needs browser verification | Held ground pointer is re-raycast every frame and replans when the cursor's world destination changes; target clicks optionally route to an attack-range point and attack on arrival. Routes still use the generated tile graph and collision resolver. Verify cursor tracking, corner handling, target approach and attack/release behavior in browser. |
+| Mouse steering / target approach | Implemented in source; needs browser verification | Held ground pointer is re-raycast every frame and supplies a continuous direction vector resolved through collision movement; target clicks optionally route to an attack-range point and attack on arrival using the generated tile graph. Verify cursor tracking, wall contact, target approach and attack/release behavior in browser. |
 | Mobile layout / landscape controls | Needs verification | Five skill placeholders and enlarged attack button are positioned bottom-right; verify portrait/landscape and small screens on real devices. |
 
 ## Quality and verification
