@@ -157,10 +157,20 @@ export class PlayerCharacter {
 
   private playLocomotion() {
     const nextAction = this.getLocomotionAction();
-    if (!nextAction || nextAction === this.activeAction) return;
-    nextAction.reset().fadeIn(0.12).play();
-    this.activeAction?.fadeOut(0.12);
-    this.activeAction = nextAction;
+    if (!nextAction) return;
+    if (nextAction !== this.activeAction) {
+      nextAction.reset().fadeIn(0.12).play();
+      this.activeAction?.fadeOut(0.12);
+      this.activeAction = nextAction;
+    }
+    this.syncLocomotionTimeScale();
+  }
+
+  /** Keep the footstep cadence in sync with the actual movement-speed bonus. */
+  private syncLocomotionTimeScale() {
+    if (!this.activeAction || this.activeAction === this.attackAction) return;
+    const moveSpeed = this.stats.getSnapshot().moveSpeedMultiplier;
+    this.activeAction.setEffectiveTimeScale(moveSpeed);
   }
 
   setMoving(moving: boolean, running = true) {
@@ -382,6 +392,9 @@ export class PlayerCharacter {
     if (!this.loaded || deltaSeconds <= 0) return;
     this.basicAttackCooldownRemainingSeconds = Math.max(0, this.basicAttackCooldownRemainingSeconds - deltaSeconds);
     this.skillCooldowns.update(deltaSeconds);
+    // Stats can change while the player is already moving, so refresh playback
+    // speed continuously rather than only when switching idle/walk/run clips.
+    this.syncLocomotionTimeScale();
     this.mixer?.update(deltaSeconds);
     // Sample continuously during the actual swing, not at the impact event.
     if (this.attackLocked && this.attackAction?.isRunning()) {
