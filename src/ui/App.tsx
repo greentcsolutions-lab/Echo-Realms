@@ -247,7 +247,7 @@ export default function App(){
       {gameMode==="developer"&&<div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>}
       {gameMode==="developer"&&<><VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
       <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/></>}
-      {gameMode==="playing"&&<VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/ >}
+      {gameMode==="playing"&&<VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>}
       {gameMode==='playing'&&<div className="combat-hud" aria-label="Combat status and equipped skills">
         <section className="hud-health" aria-label="Player health">
           <div className="hud-health-orb"><span>HP</span></div>
