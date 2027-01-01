@@ -8,7 +8,7 @@ This file records work that is intentionally not part of the current implementat
 - Data-driven realm/condition/echo modifiers that materially change environment, enemies, encounters and rewards.
 - Real enemy framework, enemy archetypes, AI, navigation, telegraphs, attacks, hit/death states and drops.
 - Combat encounter and boss progression; current target is a training dummy.
-- Full active-skill definitions, skill unlocks, skill slots and resource costs.
+- Populate the four implemented active-skill HUD slots with real abilities; add skill definitions, unlock/equip flow, resource costs and slot reassignment. Q/E/R/F keyboard routing currently reaches empty placeholders only.
 - Inventory, equipment slots, item affixes, loot tables, pickups and reward flow.
 - Enemy/loot rewards and return-to-hub loop.
 - Local character/world persistence, save versioning, import/export.
@@ -26,7 +26,7 @@ This file records work that is intentionally not part of the current implementat
 
 - Enemy AI and player-versus-enemy encounter loop.
 - Shared damage/mitigation contract, status effects, crowd control and damage types.
-- Production ability system using SkillCooldowns.
+- Production ability execution using SkillCooldowns, including per-skill animation clips, animation-independent cooldown timing, damage windows, hit detection and cancellation rules.
 - Robust handling for missing/alternate character rigs and animation naming conventions.
 - Combat animation timing, hit windows and attack cancellation tests across device frame rates.
 
