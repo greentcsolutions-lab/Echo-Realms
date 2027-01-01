@@ -17,7 +17,7 @@ The current GameScene source contains two-touch pinch state (`pinchStartDistance
 Desktop input is selected in the unified Settings panel. The preference is stored locally on the device.
 
 **Mouse & Keyboard**
-- Left-click walkable ground: move toward the clicked ground position.
+- Left-click walkable ground: move toward the clicked ground position. If a wall blocks the straight route, GameScene searches the generated walkable tile graph and follows collision-checked waypoints around the corner.
 - Hold left-click on a combat target: repeat basic attacks when the independent **Left-click to attack** setting is enabled.
 - Q/W/E/R/T: active skill slots 1–5.
 - Space: basic-attack fallback.
@@ -48,7 +48,8 @@ Mobile browser chrome cannot be forcibly hidden by ordinary page code. Fullscree
 - [ ] Test pinch zoom on iOS Safari and Android Chrome.
 - [ ] Test joystick pointer capture, cancel and finger-lift reset.
 - [ ] Test Space and basic-attack HUD pointer hold/release on desktop and touch, including pointer cancellation.
-- [ ] Test mouse ground click-to-move and both states of the click-to-attack setting, including hold/release.
+- [ ] Test mouse ground click-to-move on direct routes and around multiple corridor corners; confirm walls and solid props remain blocking.
+- [ ] Test both states of the click-to-attack setting, including hold/release.
 - [ ] Verify Q/W/E/R/T in Mouse & Keyboard and I/O/J/K/L in Keyboard Only route to the matching empty slots.
 - [ ] Verify WASD moves only in Keyboard Only mode and remains camera inspection input in Developer Mode.
 - [ ] Test portrait and landscape layouts, including the mode toggle and HUD.
