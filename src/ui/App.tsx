@@ -277,6 +277,7 @@ export default function App(){
                   <span>{slot.icon??'＋'}</span>
                   {cooldown && cooldown.remaining>0 && <span className="hud-skill-cooldown">{cooldown.remaining.toFixed(1)}</span>}
                 </button>
+                {equipped && <span className="hud-skill-name">{slot.name?.toUpperCase()}</span>}
                 <span className="hud-skill-key hud-slot-hotkey">[{slot.label}]</span>
               </div>;
             })}
