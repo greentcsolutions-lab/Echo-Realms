@@ -283,11 +283,16 @@ export default function App(){
             {SKILL_SLOT_BINDINGS.map(slot=>{
               const cooldown=skillCooldowns[slot.index];
               const hotkey=slotLabel(slot);
+              const equipped=slot.skillId!==null;
               return <div className="hud-skill-entry" key={slot.index}>
-                <button className="hud-skill-slot empty" type="button" disabled aria-label={`Skill slot ${slot.index+1}, empty, hotkey ${hotkey}`} title={`Skill slot ${slot.index+1} · [${hotkey}]`}>
-                  <span>＋</span>
+                <button className={`hud-skill-slot ${equipped?'equipped':'empty'}`} type="button" disabled={!equipped}
+                  onClick={()=>sceneRef.current?.requestSkillSlot(slot.index)}
+                  aria-label={equipped?`${slot.name}, activate, hotkey ${hotkey}`:`Skill slot ${slot.index+1}, empty, hotkey ${hotkey}`}
+                  title={equipped?`${slot.name} · [${hotkey}]`:`Skill slot ${slot.index+1} · [${hotkey}]`}>
+                  <span>{slot.icon??'＋'}</span>
                   {cooldown && cooldown.remaining>0 && <span className="hud-skill-cooldown">{cooldown.remaining.toFixed(1)}</span>}
                 </button>
+                {equipped && <span className="hud-skill-name">{slot.name?.toUpperCase()}</span>}
                 <span className="hud-skill-key hud-slot-hotkey">[{hotkey}]</span>
               </div>;
             })}

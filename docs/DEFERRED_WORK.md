@@ -8,7 +8,7 @@ This file records work that is intentionally not part of the current implementat
 - Data-driven realm/condition/echo modifiers that materially change environment, enemies, encounters and rewards.
 - Real enemy framework, enemy archetypes, AI, navigation, telegraphs, attacks, hit/death states and drops.
 - Combat encounter and boss progression; current target is a training dummy.
-- Populate the five implemented active-skill HUD slots with real abilities; add skill definitions, unlock/equip flow, resource costs and slot reassignment. Desktop profile hotkeys currently reach empty placeholders only; the cooldown overlay is wired but has no equipped skill timers to display yet.
+- Implement the remaining active skills, especially Whirlwind and Dash Strike, and populate the four still-empty slots. Both are exclusive actions; Dash must remain unavailable until Whirlwind finishes. Add background buff/AoE/DoT execution, skill definitions, unlock/equip flow, resource costs and slot reassignment.
 - Inventory, equipment slots, item affixes, loot tables, pickups and reward flow.
 - Enemy/loot rewards and return-to-hub loop.
 - Local character/world persistence, save versioning, import/export.
@@ -26,9 +26,9 @@ This file records work that is intentionally not part of the current implementat
 
 - Enemy AI and player-versus-enemy encounter loop.
 - Shared damage/mitigation contract, status effects, crowd control and damage types.
-- Production ability execution using SkillCooldowns, including per-skill animation clips, animation-independent cooldown timing, damage windows, hit detection and cancellation rules.
+- Expand ability execution beyond the Cleave prototype: per-skill authored animation coverage, damage windows, multi-target enemy hit detection, interruption/cancellation rules, and background buff/AoE/DoT execution. Preserve animation-independent cooldown timing.
 - Robust handling for missing/alternate character rigs and animation naming conventions.
-- Combat animation timing, hit windows and attack cancellation tests across device frame rates.
+- Combat animation timing, Cleave hit windows, exclusive-skill lock release, background-skill coexistence, both desktop profiles, mouse/joystick interruption and basic-attack interruption tests across device frame rates.
 
 ## Mobile and presentation
 

@@ -90,3 +90,11 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** The two desktop styles serve different play preferences. Separate maps avoid assigning W to both movement and a skill, while Space prevents J from colliding with a Keyboard Only skill binding.
 
 **Implication:** Keep settings persistence in `src/world/input/ControlSettings.ts` and runtime input handling in GameScene. Any future remapping must update the central slot definition, settings UI, runtime router, HUD labels and documentation together. Click-to-attack must remain an independent preference that affects target clicks but not ground movement.
+
+## ADR-012 — Separate exclusive skill actions from background effects
+
+**Decision:** Active skills declare whether they occupy the character's exclusive action lock. Cleave, Whirlwind and Dash Strike are exclusive actions; buffs and persistent AoE/DoT effects may run as background actions. A second exclusive action cannot start until the current exclusive animation completes.
+
+**Reason:** Committed attacks and dashes should not overlap or be cancelled by another skill, while long-lived effects should not unnecessarily prevent the player from using an active ability. Skills also take priority over basic attacks and cancel the movement/attack intents already in progress when they begin.
+
+**Implication:** Keep action ownership in `src/world/combat/SkillActionLock.ts`; let PlayerCharacter own animation completion and lock release, and let GameScene clear input/navigation intents. Keep cooldowns keyed by skill ID rather than HUD slot ID, and keep cooldown time independent of animation playback speed. The policy is implemented; only Cleave currently exercises it. Whirlwind, Dash Strike and background-effect execution remain deferred.

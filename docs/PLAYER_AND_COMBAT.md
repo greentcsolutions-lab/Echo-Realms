@@ -2,7 +2,7 @@
 
 ## Responsibilities and boundaries
 
-- `PlayerCharacter` owns the player model, animation mixer, sword attachment, sword-trail effect, attack timing and the player's `CharacterStats`.
+- `PlayerCharacter` owns the player model, animation mixer, sword attachment, sword-trail effect, basic-attack and active-skill timing, the exclusive skill action lock and the player's `CharacterStats`.
 - `GameScene` owns movement input, collision-resolved world movement, camera follow, target selection, training-dummy combat resolution, hit feedback and the render loop.
 - `CharacterStats` owns attributes, derived stats, health, XP and developer/equipment-style bonus inputs.
 - `SkillCooldowns` is a reusable active-skill timer manager. Basic attacks deliberately use a separate timer owned by `PlayerCharacter`.
@@ -13,7 +13,7 @@ Keeping the model/animation lifecycle separate from input and movement allows al
 
 `src/world/player/PlayerCharacter.ts` loads `/assets/characters/player/knight.glb` with Three.js `GLTFLoader`. It measures the model bounds and normalizes its visual height to approximately 2 world units, then offsets the model so its feet meet the player root's ground plane.
 
-Animation clips are selected by name patterns for idle, walk, run and melee attack. Missing clips fall back to another available locomotion action where possible. The model is expected to contain a right-hand bone for sword attachment; if no matching bone is found, the sword cannot be attached and a warning is logged.
+Animation clips are selected by name patterns for idle, walk, run, melee attack and (when available) a dedicated Cleave/heavy swing. Cleave falls back to a slowed basic sword clip if no dedicated clip exists. Missing locomotion clips fall back to another available locomotion action where possible. The model is expected to contain a right-hand bone for sword attachment; if no matching bone is found, the sword cannot be attached and a warning is logged.
 
 The sword is currently constructed procedurally and attached to the right hand. A dynamic ribbon samples the sword tip during the attack animation to create the swing trail. Resources and the animation mixer are cleaned up when the player is disposed.
 
@@ -43,15 +43,36 @@ Current prototype behavior visible in source:
 
 This is a combat-sandbox proof of attack timing and feedback. It is not a complete combat loop: no enemy AI, enemy attacks, enemy archetypes, loot drops, boss, full ability system or encounter progression are documented as implemented here.
 
-## Active-skill HUD and input slots
+## Active-skill HUD, Cleave and action priority
 
-**Implemented in source: HUD and keyboard bindings only.** The Playing Mode HUD reserves five active-skill positions beside the basic-attack control. The slots are intentionally empty and disabled in this stage; no Whirlwind, Cleave, Dash Strike or other skill activation is implemented by the placeholder UI.
+**Implemented in source: Cleave is the first playable active-skill prototype.** The Playing Mode HUD retains five slots and the two existing desktop control profiles. Slot 1 is equipped with Cleave; slots 2–5 remain empty and disabled. Mouse & Keyboard activates slot 1 with Q; Keyboard Only activates it with I. The remaining slots retain their existing Q/W/E/R/T and I/O/J/K/L profile maps. Space remains the keyboard basic-attack binding in both profiles, and mobile continues to use the touch HUD and virtual joystick.
 
-`src/world/combat/SkillSlots.ts` is the shared source of truth for the five slot indices and the two desktop key maps. Mouse & Keyboard uses Q/W/E/R/T; Keyboard Only uses I/O/J/K/L. The UI displays the active profile's key beneath each slot on desktop and hides those labels on touch-first layouts.
+`src/world/combat/SkillSlots.ts` is the single source of truth for slot indices, profile-specific keys and equipped skill metadata. Cooldown timers are keyed by the actual skill ID (for example, `cleave`), not by the HUD slot ID. Moving an ability between slots therefore preserves its cooldown identity. React renders the slot and numeric cooldown overlay; GameScene routes profile-specific keyboard and HUD activation; PlayerCharacter owns skill animation, cooldown and action-lock state.
 
-`src/world/GameScene.ts` routes these keys through `requestSkillSlot`; the method currently returns without activating anything because the slots are not equipped yet. This is an intentional extension point for later skill stages, not a claim that abilities are playable. Each binding also has a stable slot cooldown ID. GameScene exposes the five timers to React, and the HUD can display a dark numeric cooldown overlay when a slot timer is active. No timer is started by the empty placeholders. The existing `SkillCooldowns` manager applies CDR to timer duration only; it does not scale animation playback. The same React HUD renders the five slots and the basic attack button. Space is the keyboard basic-attack binding in both desktop profiles; Mouse & Keyboard can additionally use left-click when its click-to-attack setting is enabled. The basic-attack button supports pointer hold on desktop and touch; it is 1.10× the previous 48 px desktop HUD size (53 px) and 1.10× the previous 60 px mobile control size (66 px).
+### Cleave behavior
 
-The existing `SkillCooldowns` manager remains the timer foundation for later skills. Preserve the rule in [COMBAT-STATS.md](COMBAT-STATS.md): CDR changes cooldown duration only and must not alter skill animation playback speed. Skill-specific animation, damage windows and cooldown behavior will be added with each ability, not inferred from the HUD slot.
+Cleave is a forward-facing sword sweep intended to hit multiple targets in a short arc:
+- Damage is 1.3× the normal basic-attack base (26 before physical-damage modifiers), with the existing 10% critical chance and 2× critical damage.
+- Hit range is 4.35 world units, with a 62-degree half-angle from the character's facing direction.
+- Base cooldown is 5 seconds. Cooldown Reduction modifies the timer only, not animation playback speed.
+- Damage is resolved during the animation: at 34% of a dedicated Cleave clip, or 31% of the fallback clip.
+- The character loader prefers an authored clip whose name matches Cleave/heavy-swing patterns. If none exists, it uses the basic sword clip at 0.84× playback speed and a wider warm-gold sword trail. This fallback distinguishes the skill without assuming the current GLB contains a dedicated Cleave animation.
+- The training dummy is currently the only combat target. The hit query iterates the scene combat-target list, but an enemy roster and enemy AI are not implemented.
+
+### Action priority and interruption
+
+Exclusive skills take priority over basic attacks and ordinary movement:
+1. Activating a ready exclusive skill interrupts a basic attack immediately, including its recovery, and cancels active movement intents: keyboard movement, virtual joystick input, held mouse steering, click-to-move waypoints, target approach and held basic attack.
+2. The interrupted basic-attack cooldown is not refunded.
+3. While an exclusive skill is active, basic attacks and other exclusive skills are rejected. The lock releases when the skill animation finishes; the completed clamped animation is faded out before locomotion resumes.
+4. Movement input held before skill activation is cleared. A joystick already held must return to neutral before it can provide movement again. New movement input is ignored during the skill; the player must issue movement again after completion.
+5. Background skills (buffs and persistent AoE/DoT effects) are intended not to occupy the exclusive action lock, allowing them to coexist with an exclusive action. Their actual gameplay execution is future work.
+
+`src/world/combat/SkillActionLock.ts` expresses the distinction between **exclusive** and **background** skill actions. Cleave uses exclusive mode. Whirlwind and Dash Strike should also use exclusive mode; therefore Dash cannot start while Whirlwind is executing. Future buffs and persistent AoE/DoT skills may use background mode. The lock policy is implemented, but those additional abilities are not playable yet.
+
+`PlayerCharacter` owns animation playback, cooldown timers and the exclusive action lock. `GameScene` owns input interruption, target-facing and hit resolution while preserving both current desktop control profiles and mouse-navigation behavior. Cooldown duration remains independent of animation playback speed.
+
+The basic-attack HUD button remains separate from the five skill slots and supports pointer hold on desktop and touch. Its existing profile-specific Space/left-click behavior is preserved.
 
 ## Stat model
 
@@ -80,6 +101,6 @@ Free stat overrides are gated by Developer Mode both in the UI and in `GameScene
 1. Replace or complement the training dummy with the first actual enemy archetype and a data-driven enemy interface.
 2. Define damage application and mitigation as a shared combat contract before adding more targets.
 3. Add enemy detection, approach, telegraph, attack, hit, stagger and death states.
-4. Add skill definitions that use `SkillCooldowns`, while keeping animation timing an explicit separate concern.
+4. Implement Whirlwind and Dash Strike as exclusive skills using `SkillActionLock`; preserve the rule that Dash cannot start until Whirlwind finishes. Add buffs and persistent AoE/DoT as background skills.
 5. Add automated tests for stat formulas, XP thresholds, attack timing and cooldown calculations.
 6. Add hit/miss/crit feedback and movement/attack interruption tests across keyboard and touch.

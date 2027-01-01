@@ -35,11 +35,11 @@ npm run preview
 - Character attributes, derived stats, XP/level progression and attribute allocation.
 - Developer-only free stat overrides, grouped under Settings > Developer.
 - Unified Settings menu with selectable desktop Mouse & Keyboard / Keyboard Only profiles, optional click-to-attack, nested graphics options, fullscreen and camera zoom actions.
-- Five active-skill HUD slots with profile-specific Q/W/E/R/T or I/O/J/K/L desktop bindings; Space basic attack and mobile joystick/touch controls remain available.
+- Five active-skill HUD slots with profile-specific Q/W/E/R/T or I/O/J/K/L desktop bindings; Cleave is the first playable skill in slot 1. Space basic attack and mobile joystick/touch controls remain available.
 - Versioned, serializable level definition with structural and entry-to-exit route validation.
 - A non-gameplay asset inspection gallery accessible as the third GameScene world index.
 
-This is a working prototype foundation, not yet a complete action RPG. In particular, the training dummy is not enemy AI; full skills, inventory/equipment, loot, saves, Echo Gate word combinations, encounters and bosses are not implemented in the inspected runtime.
+This is a working prototype foundation, not yet a complete action RPG. In particular, the training dummy is not enemy AI; Cleave is an initial skill prototype, while Whirlwind, Dash Strike, background buffs/AoE/DoT skills, skill unlock/equip flow, inventory/equipment, loot, saves, Echo Gate word combinations, encounters and bosses are not implemented in the inspected runtime.
 
 ## Visual direction
 
