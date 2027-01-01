@@ -42,7 +42,8 @@ This file records work that is intentionally not part of the current implementat
 
 ## Performance / quality
 
-- Measure representative frame time, draw calls, triangle count and texture memory on target desktop/mobile devices.
+- Capture browser Performance traces while reproducing slow HUD interactions; identify any remaining long tasks and verify basic-attack input delay against the <200 ms target. The current Vercel interaction timing does not identify the blocking task by itself.
+- Measure representative frame time, draw calls, triangle count and texture memory on target desktop/mobile devices. Profile synchronous world construction, static-geometry merging, first-frame shader compilation and asynchronous GLTF processing before deciding which should be moved into incremental work.
 - Expand automated asset checks beyond manifest/file/GLB-header validation.
 - Add runtime screenshot/contact-sheet workflow and GLB structural inspection.
 - Test many world seeds for route quality, collision integrity, wall gaps and spawn/exit accessibility.
