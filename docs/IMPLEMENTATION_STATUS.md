@@ -44,7 +44,7 @@ Status labels:
 | Basic attack against training dummy | Prototype | Damage, hit feedback, floating damage number, critical chance and camera shake exist for the training target. |
 | Character attributes and XP model | Implemented in source | Power, Toughness, Agility; level cap 100; three attribute points per level. |
 | Active-skill cooldown manager | Implemented in source | Reusable timer manager; cooldowns remain independent from skill animation playback. |
-| Four-slot active-skill HUD | Implemented in source | Four reserved empty slots are shown in Playing Mode; slot data and desktop hotkeys are defined in `src/world/combat/SkillSlots.ts`. No abilities are equipped yet. |
+| Four-slot active-skill HUD | Implemented in source | Four reserved empty slots are shown in Playing Mode; slot data, stable cooldown IDs and desktop hotkeys are defined in `src/world/combat/SkillSlots.ts`. React displays a numeric overlay if a slot cooldown is active. No abilities are equipped yet. |
 | Active-skill keyboard routing | Implemented in source | Q/E/R/F route to slots 1–4 in Playing Mode. W remains reserved for WASD movement. Slot requests are intentionally inert until abilities are added. |
 | Enlarged shared basic-attack HUD control | Implemented in source | The React HUD attack button is 1.10× the previous desktop and mobile dimensions and supports pointer hold. Visual/device behavior needs verification. |
 | Enemy framework and AI | Planned | Training dummy is not an enemy archetype or enemy AI. |
