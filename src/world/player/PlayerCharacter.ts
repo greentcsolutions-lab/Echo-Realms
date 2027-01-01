@@ -183,7 +183,13 @@ export class PlayerCharacter {
     if (!this.loaded || !this.attackAction || !this.skillCooldowns.isReady(PlayerCharacter.BASIC_ATTACK_SKILL_ID)) return false;
     const stats = this.stats.getSnapshot();
     const animationSpeed = stats.attackSpeedMultiplier * 1.08;
-    this.skillCooldowns.start(PlayerCharacter.BASIC_ATTACK_SKILL_ID, this.attackAction.getClip().duration, animationSpeed, stats.cooldownReduction);
+    this.skillCooldowns.start(
+      PlayerCharacter.BASIC_ATTACK_SKILL_ID,
+      this.attackAction.getClip().duration,
+      animationSpeed,
+      stats.cooldownReduction,
+      (this.attackAction.getClip().duration * 0.24) / animationSpeed
+    );
     this.moving = false;
     this.attackLocked = true;
     this.attackCancelable = false;
