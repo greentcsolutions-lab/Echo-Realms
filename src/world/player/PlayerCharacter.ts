@@ -23,8 +23,12 @@ export class PlayerCharacter {
   private running = true;
   private attackImpactTriggered = false;
   private attackImpactHandler: (() => void) | null = null;
-  private swipeEffect: THREE.Mesh | null = null;
-  private swipeRemaining = 0;
+  private sword: THREE.Object3D | null = null;
+  private trailMesh: THREE.Mesh | null = null;
+  private trailGeometry: THREE.BufferGeometry | null = null;
+  private readonly trailSamples: Array<{ position: THREE.Vector3; bladeDirection: THREE.Vector3; age: number }> = [];
+  private readonly trailLifetime = 0.19;
+  private readonly maxTrailSamples = 32;
   /** After the impact frame, movement input can cancel the remaining attack recovery. */
   private attackCancelable = false;
 
@@ -37,14 +41,28 @@ export class PlayerCharacter {
     this.root.name = 'EchoRealms_Player';
     this.root.position.set(x, 0.25, z);
     this.scene.add(this.root);
-    const swipeGeometry = new THREE.TorusGeometry(0.82, 0.055, 5, 28, Math.PI * 0.92);
-    const swipeMaterial = new THREE.MeshBasicMaterial({ color: '#e6f4ff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-    this.swipeEffect = new THREE.Mesh(swipeGeometry, swipeMaterial);
-    this.swipeEffect.name = 'Sword_Swipe_Trail';
-    this.swipeEffect.position.set(0, 1.22, 0.82);
-    this.swipeEffect.rotation.z = -Math.PI * 0.42;
-    this.swipeEffect.visible = false;
-    this.root.add(this.swipeEffect);
+    // A dynamic ribbon is updated from the sword tip's world-space motion each frame.
+    const trailPositions = new Float32Array(this.maxTrailSamples * 2 * 3);
+    const trailColors = new Float32Array(this.maxTrailSamples * 2 * 3);
+    const trailIndices: number[] = [];
+    for (let i = 0; i < this.maxTrailSamples - 1; i++) {
+      const a = i * 2;
+      trailIndices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    this.trailGeometry = new THREE.BufferGeometry();
+    this.trailGeometry.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3).setUsage(THREE.DynamicDrawUsage));
+    this.trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3).setUsage(THREE.DynamicDrawUsage));
+    this.trailGeometry.setIndex(trailIndices);
+    this.trailGeometry.setDrawRange(0, 0);
+    const trailMaterial = new THREE.MeshBasicMaterial({
+      color: '#bfeaff', vertexColors: true, transparent: true, opacity: 0.9,
+      depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+    });
+    this.trailMesh = new THREE.Mesh(this.trailGeometry, trailMaterial);
+    this.trailMesh.name = 'Sword_Tip_Trailing_Ribbon';
+    this.trailMesh.frustumCulled = false;
+    this.trailMesh.renderOrder = 5;
+    this.scene.add(this.trailMesh);
     const shadowCanvas=document.createElement('canvas');
     shadowCanvas.width=128;shadowCanvas.height=128;
     const context=shadowCanvas.getContext('2d');
@@ -164,6 +182,8 @@ export class PlayerCharacter {
     this.attackLocked = true;
     this.attackCancelable = false;
     this.attackImpactTriggered = false;
+    this.trailSamples.length = 0;
+    this.updateTrailGeometry();
     this.attackAction.reset();
     this.attackAction.setEffectiveTimeScale(this.stats.getSnapshot().attackSpeedMultiplier * 1.08);
     this.attackAction.setLoop(THREE.LoopOnce, 1);
@@ -221,6 +241,7 @@ export class PlayerCharacter {
 
     if (rightHand) {
       const sword = this.createSword();
+      this.sword = sword;
       sword.name = 'Knight_Sword';
       sword.scale.setScalar(2);
       alignToModel(sword, rightHand, new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)));
@@ -263,29 +284,73 @@ export class PlayerCharacter {
     return sword;
   }
 
+  private updateTrailGeometry() {
+    const geometry = this.trailGeometry;
+    const mesh = this.trailMesh;
+    if (!geometry || !mesh) return;
+    const samples = this.trailSamples;
+    const positions = geometry.getAttribute('position') as THREE.BufferAttribute;
+    const colors = geometry.getAttribute('color') as THREE.BufferAttribute;
+    const count = Math.min(samples.length, this.maxTrailSamples);
+    for (let i = 0; i < count; i++) {
+      const sample = samples[i];
+      const progress = i / Math.max(count - 1, 1);
+      const ageFade = THREE.MathUtils.clamp(1 - sample.age / this.trailLifetime, 0, 1);
+      const taper = 0.012 + 0.075 * progress;
+      const tangent = i < count - 1
+        ? samples[i + 1].position.clone().sub(sample.position)
+        : (count > 1 ? sample.position.clone().sub(samples[i - 1].position) : new THREE.Vector3(0, 0, 1));
+      if (tangent.lengthSq() < 0.000001) tangent.set(0, 0, 1);
+      tangent.normalize();
+      const side = sample.bladeDirection.clone().cross(tangent);
+      if (side.lengthSq() < 0.000001) side.set(1, 0, 0);
+      side.normalize().multiplyScalar(taper * ageFade);
+      const left = sample.position.clone().add(side);
+      const right = sample.position.clone().sub(side);
+      positions.setXYZ(i * 2, left.x, left.y, left.z);
+      positions.setXYZ(i * 2 + 1, right.x, right.y, right.z);
+      const brightness = ageFade * (0.35 + 0.65 * progress);
+      colors.setXYZ(i * 2, brightness, brightness, brightness);
+      colors.setXYZ(i * 2 + 1, brightness, brightness, brightness);
+    }
+    positions.needsUpdate = true;
+    colors.needsUpdate = true;
+    geometry.setDrawRange(0, Math.max(0, (count - 1) * 6));
+    mesh.visible = count > 1;
+  }
+
+  private sampleSwordTip(deltaSeconds: number) {
+    if (!this.sword || !this.attackAction) return;
+    this.sword.updateWorldMatrix(true, false);
+    const tip = this.sword.localToWorld(new THREE.Vector3(0, 0.645, 0));
+    const base = this.sword.localToWorld(new THREE.Vector3(0, 0.08, 0));
+    const bladeDirection = tip.clone().sub(base).normalize();
+    const previous = this.trailSamples[this.trailSamples.length - 1];
+    if (!previous || previous.position.distanceToSquared(tip) > 0.000004) {
+      this.trailSamples.push({ position: tip, bladeDirection, age: 0 });
+      if (this.trailSamples.length > this.maxTrailSamples) this.trailSamples.shift();
+    }
+    for (const sample of this.trailSamples) sample.age += deltaSeconds;
+    while (this.trailSamples.length && this.trailSamples[0].age > this.trailLifetime) this.trailSamples.shift();
+    this.updateTrailGeometry();
+  }
+
   update(deltaSeconds: number) {
-    if (this.loaded && deltaSeconds > 0) {
-      this.mixer?.update(deltaSeconds);
-      if (this.attackLocked && !this.attackImpactTriggered && this.attackAction &&
-          this.attackAction.time >= this.attackAction.getClip().duration * 0.38) {
-        this.attackImpactTriggered = true;
-        this.attackCancelable = true;
-        this.swipeRemaining = 0.22;
-        if (this.swipeEffect) {
-          this.swipeEffect.visible = true;
-          (this.swipeEffect.material as THREE.MeshBasicMaterial).opacity = 0.95;
-        }
-        this.attackImpactHandler?.();
-      }
-      if (this.swipeRemaining > 0) {
-        this.swipeRemaining = Math.max(0, this.swipeRemaining - deltaSeconds);
-        if (this.swipeEffect) {
-          const material = this.swipeEffect.material as THREE.MeshBasicMaterial;
-          material.opacity = 0.95 * (this.swipeRemaining / 0.22);
-          this.swipeEffect.rotation.z += deltaSeconds * 2.2;
-          if (this.swipeRemaining === 0) this.swipeEffect.visible = false;
-        }
-      }
+    if (!this.loaded || deltaSeconds <= 0) return;
+    this.mixer?.update(deltaSeconds);
+    // Sample continuously during the actual swing, not at the impact event.
+    if (this.attackLocked && this.attackAction?.isRunning()) {
+      this.sampleSwordTip(deltaSeconds);
+    } else if (this.trailSamples.length) {
+      for (const sample of this.trailSamples) sample.age += deltaSeconds;
+      while (this.trailSamples.length && this.trailSamples[0].age > this.trailLifetime) this.trailSamples.shift();
+      this.updateTrailGeometry();
+    }
+    if (this.attackLocked && !this.attackImpactTriggered && this.attackAction &&
+        this.attackAction.time >= this.attackAction.getClip().duration * 0.38) {
+      this.attackImpactTriggered = true;
+      this.attackCancelable = true;
+      this.attackImpactHandler?.();
     }
   }
 
@@ -328,7 +393,17 @@ export class PlayerCharacter {
     this.attackLocked = false;
     this.attackCancelable = false;
     this.attackImpactHandler = null;
-    this.swipeEffect = null;
+    this.sword = null;
+    if (this.trailMesh) {
+      this.trailMesh.removeFromParent();
+      this.trailGeometry?.dispose();
+      const material = this.trailMesh.material;
+      if (Array.isArray(material)) material.forEach(item => item.dispose());
+      else material.dispose();
+    }
+    this.trailMesh = null;
+    this.trailGeometry = null;
+    this.trailSamples.length = 0;
     this.disposeObject(this.root);
     this.root.removeFromParent();
   }
