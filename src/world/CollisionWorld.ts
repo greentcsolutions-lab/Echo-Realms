@@ -111,6 +111,105 @@ export class CollisionWorld {
     return {x,z};
   }
 
+  /**
+   * Find a walkable route through the tile network. Generated floor cells are
+   * represented as adjacent walkable rectangles; their centers form a compact
+   * navigation graph. Every edge is checked against the same collision rules
+   * used by runtime movement, so walls and solid profiles remain authoritative.
+   */
+  findPath(fromX:number,fromZ:number,toX:number,toZ:number,radius=0.35):Array<{x:number;z:number}>|null {
+    const segmentIsClear=(ax:number,az:number,bx:number,bz:number)=>{
+      const distance=Math.hypot(bx-ax,bz-az);
+      const steps=Math.max(1,Math.ceil(distance/0.5));
+      for(let i=1;i<=steps;i++){
+        const t=i/steps;
+        if(!this.canOccupy(ax+(bx-ax)*t,az+(bz-az)*t,radius))return false;
+      }
+      return true;
+    };
+
+    // Preserve the most direct response for unobstructed clicks.
+    if(this.canOccupy(toX,toZ,radius)&&segmentIsClear(fromX,fromZ,toX,toZ)) {
+      return [{x:toX,z:toZ}];
+    }
+    if(!this.walkable.length)return null;
+
+    const stepX=Math.min(...this.walkable.map(rect=>rect.halfWidth*2));
+    const stepZ=Math.min(...this.walkable.map(rect=>rect.halfDepth*2));
+    if(!Number.isFinite(stepX)||!Number.isFinite(stepZ)||stepX<=0||stepZ<=0)return null;
+    const key=(x:number,z:number)=>`${Math.round(x/stepX)},${Math.round(z/stepZ)}`;
+    const nodes=new Map<string,{x:number;z:number}>();
+    for(const rect of this.walkable){
+      const node={x:rect.x,z:rect.z};
+      nodes.set(key(node.x,node.z),node);
+    }
+
+    const nearestNode=(x:number,z:number)=>{
+      let nearest:{x:number;z:number}|null=null;
+      let best=Number.POSITIVE_INFINITY;
+      for(const node of nodes.values()){
+        const distance=(node.x-x)**2+(node.z-z)**2;
+        if(distance<best&&this.canOccupy(node.x,node.z,radius)){best=distance;nearest=node;}
+      }
+      return nearest;
+    };
+    const start=nearestNode(fromX,fromZ);
+    const goal=nearestNode(toX,toZ);
+    if(!start||!goal)return null;
+    const startKey=key(start.x,start.z),goalKey=key(goal.x,goal.z);
+    const queue=[start];
+    const visited=new Set<string>([startKey]);
+    const previous=new Map<string,string>();
+    const directions=[[stepX,0],[-stepX,0],[0,stepZ],[0,-stepZ]] as const;
+
+    // Breadth-first search is sufficient: all adjacent floor-cell transitions
+    // have equal cost, and the generated navigation graph is intentionally small.
+    for(let cursor=0;cursor<queue.length&&!visited.has(goalKey);cursor++){
+      const current=queue[cursor];
+      const currentKey=key(current.x,current.z);
+      for(const [dx,dz] of directions){
+        const next={x:current.x+dx,z:current.z+dz};
+        const nextKey=key(next.x,next.z);
+        if(visited.has(nextKey)||!nodes.has(nextKey)||!this.canOccupy(next.x,next.z,radius))continue;
+        if(!segmentIsClear(current.x,current.z,next.x,next.z))continue;
+        visited.add(nextKey);
+        previous.set(nextKey,currentKey);
+        queue.push(next);
+      }
+    }
+    if(!visited.has(goalKey))return null;
+
+    const reversed=[goal];
+    let cursor=goalKey;
+    while(cursor!==startKey){
+      const parent=previous.get(cursor);
+      if(!parent)return null;
+      cursor=parent;
+      const node=nodes.get(cursor);
+      if(!node)return null;
+      reversed.push(node);
+    }
+    const route=reversed.reverse();
+    const waypoints:Array<{x:number;z:number}>=[];
+    if(segmentIsClear(fromX,fromZ,route[0].x,route[0].z)) {
+      // The first graph node is only needed when the player cannot move
+      // directly to the following waypoint.
+      if(route.length===1||!segmentIsClear(fromX,fromZ,route[1].x,route[1].z)) {
+        waypoints.push(route[0]);
+      }
+    } else {
+      waypoints.push(route[0]);
+    }
+    for(let i=1;i<route.length;i++){
+      const previousPoint=waypoints[waypoints.length-1]??{x:fromX,z:fromZ};
+      if(!segmentIsClear(previousPoint.x,previousPoint.z,route[i].x,route[i].z))waypoints.push(route[i-1]);
+      waypoints.push(route[i]);
+    }
+    const last=waypoints[waypoints.length-1]??{x:fromX,z:fromZ};
+    if(this.canOccupy(toX,toZ,radius)&&segmentIsClear(last.x,last.z,toX,toZ))waypoints.push({x:toX,z:toZ});
+    return waypoints.length?waypoints:[{x:goal.x,z:goal.z}];
+  }
+
   toLevelCollisionData(): LevelCollisionData {
     const serialize=(rectangles:CollisionRect[],prefix:string)=>rectangles.map((rect,index)=>({
       id:`${prefix}-${index}`,x:rect.x,z:rect.z,width:rect.halfWidth*2,depth:rect.halfDepth*2,...(rect.tag?{tag:rect.tag}:{})
