@@ -36,7 +36,7 @@ This file records work that is intentionally not part of the current implementat
 - Desktop regression testing for both control profiles, mouse ground targeting, click-to-attack toggle and profile persistence.
 - Mobile browser fullscreen behavior is browser-controlled and cannot be guaranteed.
 - Camera obstruction/occlusion handling.
-- Mouse click-to-move navigation/pathfinding around blocking collision profiles; current direct destination movement stops when a wall or solid prop blocks the straight route.
+- Expand click-navigation beyond the generated regular tile graph: weighted terrain costs, moving-obstacle replanning, diagonal shortcuts where safe, and reusable navigation metadata for authored levels.
 - Texture shimmer/vibration at tile-type or architecture transitions remains a known visual issue to revisit; do not silently mark resolved.
 - Automated visual capture, performance budgets and repeatable mobile profiling.
 
