@@ -187,40 +187,6 @@
   .hud-health,.hud-experience{width:100%}
 }
 
-/* Mobile attack button — Playing Mode, touch devices. */
-.mobile-attack-button{display:none}
-@media (hover:none) and (pointer:coarse), (max-width:650px){
-  .mobile-attack-button{
-    display:grid;
-    place-items:center;
-    position:absolute;
-    z-index:4;
-    right:max(22px,env(safe-area-inset-right));
-    bottom:max(28px,env(safe-area-inset-bottom));
-    width:72px;
-    height:72px;
-    border-radius:50%;
-    border:1px solid #d2b18b;
-    background:radial-gradient(circle at 35% 28%,#e8c48a 0%,#a07848 55%,#3d2a18 100%);
-    color:#1a120c;
-    font-size:28px;
-    box-shadow:0 6px 22px #000a, inset 0 1px #ffffff33;
-    touch-action:manipulation;
-    user-select:none;
-    -webkit-user-select:none;
-    cursor:pointer;
-  }
-  .mobile-attack-button:active{
-    transform:scale(0.94);
-    background:radial-gradient(circle at 35% 28%,#f0d4a0 0%,#c09050 55%,#4a321c 100%);
-  }
-}
-@media (max-width:380px){
-  .mobile-attack-button{width:62px;height:62px;font-size:24px;right:14px;bottom:20px}
-}
-
-
-
 /* Mobile game-first layout: hide desktop chrome and keep only essential HUD. */
 .fullscreen-toggle{margin-left:6px;width:34px;height:30px;border:1px solid #6a5b48;background:#18232a;color:#e4d2b8;font:20px Manrope,sans-serif;cursor:pointer}
 @media (hover:none) and (pointer:coarse), (max-width:650px){
