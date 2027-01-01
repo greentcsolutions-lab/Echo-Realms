@@ -13,6 +13,7 @@ Status labels:
 | Area | Status | Notes |
 |---|---|---|
 | React + TypeScript + Vite + Three.js application | Implemented in source | `src/main.tsx`, `src/ui/App.tsx`, `src/world/GameScene.ts`. |
+| React HUD snapshot polling | Implemented in source; performance needs browser verification | UI snapshots are sampled every 250 ms; unchanged character/cooldown/debug values retain their state references, and render diagnostics are not polled in Playing Mode. See [PERFORMANCE.md](PERFORMANCE.md). |
 | Orthographic isometric camera | Implemented in source | Fixed camera offset; player follow in Playing Mode. |
 | Developer camera inspection | Implemented in source | WASD screen-plane pan is enabled in Developer Mode. |
 | Browser resize handling | Implemented in source | GameScene observes host size. |
