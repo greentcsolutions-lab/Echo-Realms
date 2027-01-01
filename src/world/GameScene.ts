@@ -47,6 +47,7 @@ export class GameScene {
   private pinchStartZoom = 1;
   private readonly heldKeys = new Set<string>();
   private readonly virtualStick = new THREE.Vector2();
+  private virtualStickSuppressedUntilNeutral = false;
   private moveTarget: THREE.Vector3 | null = null;
   private lastFrameTime = 0;
   private debugStats = { fps: 0, renderedTiles: 0, renderedFloors: 0, terrainPlanes: 0, visibleDecorations: 0, totalDecorations: 0, drawCalls: 0, triangles: 0 };
@@ -283,7 +284,14 @@ export class GameScene {
   }
 
   setVirtualJoystick(x: number, y: number) {
-    this.virtualStick.set(THREE.MathUtils.clamp(x, -1, 1), THREE.MathUtils.clamp(y, -1, 1));
+    const nextX = THREE.MathUtils.clamp(x, -1, 1);
+    const nextY = THREE.MathUtils.clamp(y, -1, 1);
+    if (this.virtualStickSuppressedUntilNeutral) {
+      if (nextX * nextX + nextY * nextY <= 0.0001) this.virtualStickSuppressedUntilNeutral = false;
+      this.virtualStick.set(0, 0);
+      return;
+    }
+    this.virtualStick.set(nextX, nextY);
   }
 
   setAttackHeld(held: boolean) {
@@ -309,6 +317,7 @@ export class GameScene {
     // Only consume movement/attack input after confirming the skill can start.
     this.attackHeld = false;
     this.heldKeys.clear();
+    this.virtualStickSuppressedUntilNeutral = this.virtualStick.lengthSq() > 0.0001;
     this.virtualStick.set(0, 0);
     this.moveTarget = null;
     const target = this.getNearestCombatTarget(GameScene.SOFT_LOCK_RANGE);
@@ -362,6 +371,7 @@ export class GameScene {
   }
 
   private keyDown = (event: KeyboardEvent) => {
+    if (event.repeat) return;
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
@@ -695,6 +705,7 @@ export class GameScene {
     this.setAttackHeld(false);
     this.heldKeys.clear();
     this.virtualStick.set(0, 0);
+    this.virtualStickSuppressedUntilNeutral = false;
     this.moveTarget = null;
     this.selectedAttackTarget = null;
     if (enabled && this.playerCharacter) {
