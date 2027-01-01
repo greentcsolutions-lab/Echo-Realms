@@ -164,7 +164,7 @@
 .hud-experience{justify-self:center;width:min(100%,340px);padding:10px 14px;border:1px solid #7a6a4eaa;background:linear-gradient(100deg,#1a1610ed,#101820e8 80%);box-shadow:0 8px 28px #0009}
 .hud-xp-heading span{font:9px 'DM Mono',monospace;color:#c4b49a}
 .hud-xp-track i{display:block;height:100%;background:linear-gradient(90deg,#b28d64,#d4b07a);transition:width .2s}
-.hud-skills{justify-self:end;display:flex;align-items:flex-end;gap:16px}
+.hud-skills{justify-self:end;display:flex;align-items:flex-end;gap:16px;pointer-events:auto}
 .hud-skill-placeholders{display:grid;grid-template-columns:repeat(2,58px);grid-template-rows:repeat(2,64px);gap:6px 8px}
 .hud-skill-entry{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 .hud-skill-slot{width:48px;height:48px;display:grid;place-items:center;border:1px solid #5a6a70;background:radial-gradient(circle at 35% 25%,#34434a,#111a20 72%);color:#9aa7a8;font-size:18px;box-shadow:0 4px 12px #0008,inset 0 1px #ffffff18}
@@ -220,7 +220,6 @@
   .game-shell .hud-skill-placeholders{grid-template-columns:repeat(2,44px);grid-template-rows:repeat(2,49px);gap:4px 5px}
   .game-shell .hud-skill-entry{gap:0}
   .game-shell .hud-skill-slot.empty{width:40px;height:40px;border-radius:50%;font-size:16px}
-  .game-shell .hud-slot-hotkey,.game-shell .hud-basic-skill strong,.game-shell .hud-basic-skill>.hud-skill-key{display:none}
   .game-shell .hud-skill-slot.basic{width:66px;height:66px;font-size:26px}
   .game-shell .hud-sword-mark{font-size:28px}
   .game-shell .mobile-joystick{left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:112px;gap:3px}
@@ -238,6 +237,10 @@
   .game-shell{height:100dvh}
 }
 
+
+@media (hover:none) and (pointer:coarse){
+  .game-shell .hud-slot-hotkey,.game-shell .hud-basic-skill strong,.game-shell .hud-basic-skill>.hud-skill-key{display:none}
+}
 
 /* Developer-only character stat overrides */
 .developer-stat-section{margin-top:4px;padding:13px 10px;border:1px solid #8e765b66;background:#171f24aa}
