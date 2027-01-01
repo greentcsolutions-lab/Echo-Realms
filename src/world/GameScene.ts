@@ -4,6 +4,7 @@ import { createTrainingDummy } from './environment/StylizedAssets';
 import { createAssetLibraryWorld } from './environment/AssetLibrary';
 import { PlayerCharacter } from './player/PlayerCharacter';
 import { CharacterStats, type AttributeName } from './combat/CharacterStats';
+import type { CollisionWorld } from './CollisionWorld';
 
 export type GraphicsSettings = {
   pixelRatio: number;
@@ -52,6 +53,7 @@ export class GameScene {
   private worldGroup: THREE.Group | null = null;
   private playerCharacter: PlayerCharacter | null = null;
   private trainingDummy: THREE.Group | null = null;
+  private collisionWorld: CollisionWorld | null = null;
   private selectedAttackTarget: THREE.Object3D | null = null;
   /** Soft-lock: engage / attack range, keep-facing range, and distance at which lock is broken. */
   private static readonly ATTACK_RANGE = 3.9;
@@ -143,6 +145,8 @@ export class GameScene {
   private buildRealm(index: number) {
     this.playerCharacter?.dispose();
     this.playerCharacter = null;
+    this.trainingDummy = null;
+    this.collisionWorld = null;
     this.selectedAttackTarget = null;
     this.realmIndex = index;
     if (index === 2) {
@@ -153,6 +157,19 @@ export class GameScene {
     const seed = Math.floor(Math.random() * 0x7fffffff);
     const world = generateWorld({ seed, biome: index === 0 ? 'shattered-reach' : 'hollow-march' });
     this.worldGroup = world.group;
+    this.collisionWorld = world.collision;
+    // Collision profiles are registered independently of streamed visual meshes.
+    const assetRadii: Record<string, number> = {
+      treeOak: 0.72, treePine: 0.65, rockLarge: 0.9, rockSmall: 0.45,
+      bush: 0.45, stump: 0.5, cliffRock: 1.0
+    };
+    world.assetPlacements.forEach((asset, index) => {
+      this.collisionWorld?.addProfile({
+        id: `environment-${asset.key}-${index}`, x: asset.x, z: asset.z,
+        shape: { type: 'circle', radius: assetRadii[asset.key] ?? 0.5 },
+        behavior: 'solid', metadata: { assetKey: asset.key }
+      });
+    });
     this.scene.add(world.group);
     this.playerCharacter = new PlayerCharacter(this.scene, world.entrance.x, world.entrance.z, message => this.onAssetStatus(message));
     const trainingDummy = createTrainingDummy();
@@ -160,6 +177,11 @@ export class GameScene {
     trainingDummy.userData.characterStats = new CharacterStats({ power: 0, toughness: 0, agility: 0 }, true);
     trainingDummy.userData.combatTarget = true;
     trainingDummy.position.set(world.entrance.x + 2.8, 0, world.entrance.z);
+    this.collisionWorld.addProfile({
+      id: 'training-dummy', x: trainingDummy.position.x, z: trainingDummy.position.z,
+      shape: { type: 'circle', radius: 0.72 }, behavior: 'solid',
+      metadata: { kind: 'training-dummy', interactive: true }
+    });
     this.scene.add(trainingDummy);
     this.playerCharacter?.setAttackImpactHandler(() => this.resolvePlayerAttack());
   }
@@ -167,9 +189,11 @@ export class GameScene {
   private resolvePlayerAttack() {
     const player = this.playerCharacter;
     if (!player || this.realmIndex === 2) return;
-    const target = this.selectedAttackTarget && this.getCombatTargets().includes(this.selectedAttackTarget)
-      ? this.selectedAttackTarget : this.getNearestCombatTarget(GameScene.ATTACK_RANGE);
-    if (!target || this.targetDistance(target) > GameScene.ATTACK_RANGE || target !== this.trainingDummy || !this.trainingDummy) return;
+    const selected = this.selectedAttackTarget && this.getCombatTargets().includes(this.selectedAttackTarget)
+      && this.targetDistance(this.selectedAttackTarget) <= GameScene.ATTACK_RANGE
+      ? this.selectedAttackTarget : null;
+    const target = selected ?? this.getNearestCombatTarget(GameScene.ATTACK_RANGE);
+    if (!target || target !== this.trainingDummy || !this.trainingDummy) return;
     const damage = Math.max(1, Math.round(20 * player.stats.getSnapshot().physicalDamageMultiplier));
     this.spawnDamageNumber(damage, this.trainingDummy.position.x, this.trainingDummy.position.z);
   }
@@ -206,19 +230,13 @@ export class GameScene {
     if (!this.selectedAttackTarget || !this.getCombatTargets().includes(this.selectedAttackTarget)) {
       this.selectedAttackTarget = this.getNearestCombatTarget(GameScene.SOFT_LOCK_RANGE);
     }
-    if (this.selectedAttackTarget && this.targetDistance(this.selectedAttackTarget) <= GameScene.ATTACK_RANGE) {
-      this.playerCharacter.attack();
-    } else if (this.selectedAttackTarget) {
-      const player = this.playerCharacter;
-      const dx = player.position.x - this.selectedAttackTarget.position.x;
-      const dz = player.position.z - this.selectedAttackTarget.position.z;
-      const length = Math.max(Math.hypot(dx, dz), 0.001);
-      this.moveTarget = new THREE.Vector3(
-        this.selectedAttackTarget.position.x + dx / length * 2.1,
-        0,
-        this.selectedAttackTarget.position.z + dz / length * 2.1
-      );
+    // Soft-lock is an aiming aid only. It never gates the attack animation.
+    if (this.selectedAttackTarget) {
+      const dx = this.selectedAttackTarget.position.x - this.playerCharacter.position.x;
+      const dz = this.selectedAttackTarget.position.z - this.playerCharacter.position.z;
+      this.playerCharacter.setFacing(Math.atan2(dx, dz));
     }
+    this.playerCharacter.attack();
   }
 
   private updateSoftLock() {
@@ -346,7 +364,12 @@ export class GameScene {
     const from = player.position;
     const speed = 9.0 * player.stats.getSnapshot().moveSpeedMultiplier;
     const step = speed * deltaSeconds;
-    player.setPosition(from.x + direction.x * step, from.z + direction.z * step);
+    const destinationX = from.x + direction.x * step;
+    const destinationZ = from.z + direction.z * step;
+    const resolved = this.collisionWorld
+      ? this.collisionWorld.move(from.x, from.z, destinationX, destinationZ, 0.35)
+      : { x: destinationX, z: destinationZ };
+    player.setPosition(resolved.x, resolved.z);
     player.setFacing(Math.atan2(direction.x, direction.z));
     this.updateSoftLock();
   }
@@ -390,6 +413,7 @@ export class GameScene {
     cancelAnimationFrame(this.frame);
     this.resizeObserver.disconnect();
     this.playerCharacter?.dispose();
+    this.collisionWorld = null;
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
