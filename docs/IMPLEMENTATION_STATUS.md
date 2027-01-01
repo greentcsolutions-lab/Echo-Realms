@@ -49,7 +49,8 @@ Status labels:
 | Sword attachment and swing trail | Implemented in source | Sword attaches to a detected right-hand bone; dynamic ribbon samples sword-tip movement. |
 | Basic attack against training dummy | Prototype | Damage, hit feedback, floating damage number, critical chance and camera shake exist for the training target. |
 | Character attributes and XP model | Implemented in source | Power, Toughness, Agility; level cap 100; three attribute points per level. |
-| Active-skill cooldown manager | Implemented in source | Reusable timer manager; cooldowns remain independent from skill animation playback. |
+| Active-skill cooldown manager | Implemented in source | Reusable timer manager; cooldowns are keyed by skill ID and remain independent from skill animation playback. |
+| Skill action-priority policy | Implemented in source | `SkillActionLock` distinguishes exclusive actions from non-locking background actions. Cleave is the only currently executable skill using the policy. |
 | Five-slot active-skill HUD | Implemented in source | Five slots are shown in Playing Mode. Cleave is equipped in slot 1; slots 2–5 remain empty. Profile-specific desktop hotkeys remain defined in `src/world/combat/SkillSlots.ts`; cooldowns are keyed by skill ID. |
 | Active-skill keyboard routing | Implemented in source | Keyboard Only maps I/O/J/K/L; Mouse & Keyboard maps Q/W/E/R/T. I or Q activates Cleave in slot 1; other slots remain inert. |
 | Enlarged shared basic-attack HUD control | Implemented in source | The React HUD attack button is 1.10× the previous desktop and mobile dimensions and supports pointer hold. Visual/device behavior needs verification. |
@@ -68,7 +69,7 @@ Status labels:
 | Mobile pinch zoom | Implemented in source | Touch gesture state exists in GameScene; verify on target devices after changes. |
 | Mobile basic-attack HUD control | Implemented in source | Shared HUD button supports held pointer input in Playing Mode; touch-device sizing is enlarged 1.10×. |
 | Mouse steering / target approach | Implemented in source; needs browser verification | Held ground pointer is re-raycast every frame and supplies a continuous direction vector resolved through collision movement; target clicks optionally route to an attack-range point and attack on arrival using the generated tile graph. Verify cursor tracking, wall contact, target approach and attack/release behavior in browser. |
-| Mobile layout / landscape controls | Needs verification | Five skill placeholders and enlarged attack button are positioned bottom-right; verify portrait/landscape and small screens on real devices. |
+| Mobile layout / landscape controls | Needs verification | Five skill slots (Cleave equipped in slot 1) and enlarged attack button are positioned bottom-right; verify portrait/landscape and small screens on real devices. |
 
 ## Quality and verification
 
