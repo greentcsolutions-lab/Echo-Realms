@@ -347,7 +347,7 @@ export class PlayerCharacter {
       this.updateTrailGeometry();
     }
     if (this.attackLocked && !this.attackImpactTriggered && this.attackAction &&
-        this.attackAction.time >= this.attackAction.getClip().duration * 0.38) {
+        this.attackAction.time >= this.attackAction.getClip().duration * 0.24) {
       this.attackImpactTriggered = true;
       this.attackCancelable = true;
       this.attackImpactHandler?.();
