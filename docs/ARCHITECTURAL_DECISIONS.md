@@ -65,3 +65,12 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** It enables stat/combat testing before the full itemization loop exists.
 
 **Implication:** Keep both UI visibility and GameScene API gating. Do not treat override values as persistent player progression or equipped items.
+
+
+## ADR-009 — Preserve WASD movement when assigning active-skill hotkeys
+
+**Decision:** The four active-skill slots use Q, E, R and F on desktop. W is not assigned to a skill because WASD remains the Playing Mode movement scheme. The basic attack remains on J and the on-screen HUD button.
+
+**Reason:** Assigning W to both movement and a skill would create ambiguous simultaneous input and make ordinary movement unreliable. The chosen keys provide four dedicated slot bindings without changing the established movement contract.
+
+**Implication:** Keep slot indices and key labels centralized in `src/world/combat/SkillSlots.ts`. If the movement scheme changes later, revisit the mapping deliberately and update the UI, input routing and documentation together. The current slots are placeholders; key routing must not be mistaken for implemented abilities.
