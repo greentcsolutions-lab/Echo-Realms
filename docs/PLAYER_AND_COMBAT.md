@@ -47,7 +47,7 @@ This is a combat-sandbox proof of attack timing and feedback. It is not a comple
 
 **Implemented in source: the first playable skill is Cleave.** The Playing Mode HUD reserves four active-skill positions beside the basic-attack control. Slot 1 is equipped with Cleave and activates from Q or its HUD button. Slots 2–4 remain empty and disabled; their desktop bindings remain E, R and F. W remains reserved for WASD movement.
 
-`src/world/combat/SkillSlots.ts` is the shared source of truth for slot indices, hotkeys, equipped skill IDs and display metadata. `src/world/GameScene.ts` routes keyboard and HUD requests to the equipped skill. Cooldown presentation still uses the stable slot IDs, so assigning or changing a skill does not require React to own combat timing. `SkillCooldowns` applies Cooldown Reduction to the skill timer only; it does not change animation playback speed.
+`src/world/combat/SkillSlots.ts` is the shared source of truth for slot indices, hotkeys, equipped skill IDs and display metadata. `src/world/GameScene.ts` routes keyboard and HUD requests to the equipped skill. Cooldown timers are keyed by the equipped skill ID rather than the HUD slot ID. Moving a skill to another slot therefore preserves the ability's cooldown identity. `SkillCooldowns` applies Cooldown Reduction to the skill timer only; it does not change animation playback speed. Empty slots have no cooldown timer.
 
 ### Cleave behavior
 
