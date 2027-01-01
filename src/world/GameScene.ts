@@ -42,6 +42,8 @@ export class GameScene {
   private readonly cameraTarget = new THREE.Vector3(0, 1.2, 0);
   private readonly cameraOffset = new THREE.Vector3(22, 23.8, 22);
   private zoomLevel = 1;
+  private pinchStartDistance = 0;
+  private pinchStartZoom = 1;
   private readonly heldKeys = new Set<string>();
   private readonly virtualStick = new THREE.Vector2();
   private moveTarget: THREE.Vector3 | null = null;
@@ -108,11 +110,13 @@ export class GameScene {
     if (recreateContext) {
       const oldCanvas = this.renderer.domElement;
       oldCanvas.removeEventListener('wheel', this.wheel);
+      this.unbindCanvasTouchControls(oldCanvas);
       const nextRenderer = this.createRenderer();
       this.host.replaceChild(nextRenderer.domElement, oldCanvas);
       this.renderer.dispose();
       this.renderer = nextRenderer;
       this.renderer.domElement.addEventListener('wheel', this.wheel, { passive: false });
+      this.bindCanvasTouchControls(this.renderer.domElement);
     } else {
       this.renderer.setPixelRatio(Math.min(settings.pixelRatio, Math.max(window.devicePixelRatio, 1)));
       this.renderer.setSize(this.host.clientWidth, this.host.clientHeight);
@@ -264,6 +268,7 @@ export class GameScene {
 
   private bindControls() {
     this.renderer.domElement.addEventListener('wheel', this.wheel, { passive: false });
+    this.bindCanvasTouchControls(this.renderer.domElement);
     window.addEventListener('keydown', this.keyDown);
     window.addEventListener('keyup', this.keyUp);
     window.addEventListener('blur', this.clearKeys);
@@ -297,6 +302,47 @@ export class GameScene {
   private wheel = (event: WheelEvent) => {
     event.preventDefault();
     this.adjustZoom(event.deltaY > 0 ? -0.1 : 0.1);
+  };
+
+  private bindCanvasTouchControls(canvas: HTMLCanvasElement) {
+    canvas.addEventListener('touchstart', this.pinchStart, { passive: false });
+    canvas.addEventListener('touchmove', this.pinchMove, { passive: false });
+    canvas.addEventListener('touchend', this.pinchEnd, { passive: false });
+    canvas.addEventListener('touchcancel', this.pinchEnd, { passive: false });
+  }
+
+  private unbindCanvasTouchControls(canvas: HTMLCanvasElement) {
+    canvas.removeEventListener('touchstart', this.pinchStart);
+    canvas.removeEventListener('touchmove', this.pinchMove);
+    canvas.removeEventListener('touchend', this.pinchEnd);
+    canvas.removeEventListener('touchcancel', this.pinchEnd);
+  }
+
+  private pinchStart = (event: TouchEvent) => {
+    if (event.touches.length !== 2) {
+      this.pinchStartDistance = 0;
+      return;
+    }
+    event.preventDefault();
+    const first = event.touches[0];
+    const second = event.touches[1];
+    this.pinchStartDistance = Math.hypot(second.clientX - first.clientX, second.clientY - first.clientY);
+    this.pinchStartZoom = this.zoomLevel;
+  };
+
+  private pinchMove = (event: TouchEvent) => {
+    if (event.touches.length !== 2 || this.pinchStartDistance <= 0) return;
+    event.preventDefault();
+    const first = event.touches[0];
+    const second = event.touches[1];
+    const distance = Math.hypot(second.clientX - first.clientX, second.clientY - first.clientY);
+    if (distance <= 0) return;
+    this.zoomLevel = THREE.MathUtils.clamp(this.pinchStartZoom * distance / this.pinchStartDistance, 0.6, 3.5);
+    this.updateFrustum();
+  };
+
+  private pinchEnd = (event: TouchEvent) => {
+    if (event.touches.length < 2) this.pinchStartDistance = 0;
   };
 
   private updateFrustum() {
@@ -430,7 +476,7 @@ export class GameScene {
 
   adjustZoom(delta: number) {
     if (!Number.isFinite(delta) || delta === 0) return;
-    this.zoomLevel = THREE.MathUtils.clamp(this.zoomLevel + delta, 0.6, 2.5);
+    this.zoomLevel = THREE.MathUtils.clamp(this.zoomLevel + delta, 0.6, 3.5);
     this.updateFrustum();
   }
 
@@ -448,6 +494,8 @@ export class GameScene {
     this.resizeObserver.disconnect();
     this.playerCharacter?.dispose();
     this.collisionWorld = null;
+    this.unbindCanvasTouchControls(this.renderer.domElement);
+    this.renderer.domElement.removeEventListener('wheel', this.wheel);
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
