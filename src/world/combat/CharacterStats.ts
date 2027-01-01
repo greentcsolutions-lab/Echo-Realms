@@ -160,8 +160,8 @@ export class CharacterStats {
       }
     }
     this.itemBonuses = {
-      maxHealth: finiteOrZero(bonuses.maxHealth),
-      armor: finiteOrZero(bonuses.armor),
+      maxHealth: Math.max(0, finiteOrZero(bonuses.maxHealth)),
+      armor: Math.max(0, finiteOrZero(bonuses.armor)),
       hpRegen: Math.max(0, finiteOrZero(bonuses.hpRegen)),
       attackSpeed: finiteOrZero(bonuses.attackSpeed),
       cooldownReduction: Math.max(0, Math.min(0.75, finiteOrZero(bonuses.cooldownReduction))),
