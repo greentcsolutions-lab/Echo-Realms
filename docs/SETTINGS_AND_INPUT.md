@@ -6,7 +6,7 @@ The Settings panel is the single entry point for player configuration while a re
 
 The Controls section exposes two desktop profiles:
 
-- **Mouse & Keyboard (default):** left-clicking walkable ground issues a move destination. The skill slots use Q, W, E, R and T. Left-clicking a combat target attacks only when **Left-click to attack** is enabled. Space and the on-screen attack control remain available as explicit basic-attack alternatives.
+- **Mouse & Keyboard (default):** left-clicking walkable ground issues a move destination. The skill slots use Q, W, E, R and T. Holding left-click on a combat target repeats basic attacks only when **Left-click to attack** is enabled. Space and the on-screen attack control remain available as explicit basic-attack alternatives.
 - **Keyboard Only:** WASD moves the player; I, O, J, K and L activate skill slots 1–5. Space performs the basic attack. The player does not need a mouse for gameplay.
 
 The optional click-to-attack preference applies only to the Mouse & Keyboard profile. It defaults to enabled. Turning it off means a click on a target is treated as a ground-movement command rather than an attack.
@@ -49,7 +49,7 @@ The `GraphicsSettings` type also contains a legacy `textureFiltering` value; the
 - [ ] Switch between both desktop profiles and verify the HUD labels update.
 - [ ] In Keyboard Only, verify WASD movement, I/O/J/K/L slot routing and Space basic attack; mouse clicks must not move or attack.
 - [ ] In Mouse & Keyboard, verify left-click ground movement and Q/W/E/R/T slot routing.
-- [ ] With click-to-attack enabled, verify clicking the training dummy attacks it.
+- [ ] With click-to-attack enabled, verify holding left-click on the training dummy repeats basic attacks and releasing stops them.
 - [ ] With click-to-attack disabled, verify clicking the training dummy does not attack and instead requests movement.
 - [ ] Verify Space and the on-screen basic-attack button work in both desktop profiles.
 - [ ] Reload and verify control and graphics preferences persist.
