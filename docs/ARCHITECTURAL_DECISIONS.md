@@ -67,10 +67,10 @@ This is the concise decision record for choices that future implementation work 
 **Implication:** Keep both UI visibility and GameScene API gating. Do not treat override values as persistent player progression or equipped items.
 
 
-## ADR-009 — Preserve WASD movement when assigning active-skill hotkeys
+## ADR-009 — Separate desktop control profiles and centralize skill bindings
 
-**Decision:** The four active-skill slots use Q, E, R and F on desktop. W is not assigned to a skill because WASD remains the Playing Mode movement scheme. The basic attack remains on J and the on-screen HUD button.
+**Decision:** Provide two selectable desktop profiles. Mouse & Keyboard uses left-click ground movement, optional left-click-to-attack, Q/W/E/R/T skills and Space as a keyboard basic-attack fallback. Keyboard Only uses WASD movement, I/O/J/K/L skills and Space basic attack. Mobile retains joystick and touch HUD controls. The five skill slots and profile maps are centralized in `src/world/combat/SkillSlots.ts`.
 
-**Reason:** Assigning W to both movement and a skill would create ambiguous simultaneous input and make ordinary movement unreliable. The chosen keys provide four dedicated slot bindings without changing the established movement contract.
+**Reason:** The two desktop styles serve different play preferences. Separate maps avoid assigning W to both movement and a skill, while Space prevents J from colliding with a Keyboard Only skill binding.
 
-**Implication:** Keep slot indices and key labels centralized in `src/world/combat/SkillSlots.ts`. If the movement scheme changes later, revisit the mapping deliberately and update the UI, input routing and documentation together. The current slots are placeholders; key routing must not be mistaken for implemented abilities.
+**Implication:** Keep settings persistence in `src/world/input/ControlSettings.ts` and runtime input handling in GameScene. Any future remapping must update the central slot definition, settings UI, runtime router, HUD labels and documentation together. Click-to-attack must remain an independent preference that affects target clicks but not ground movement.
