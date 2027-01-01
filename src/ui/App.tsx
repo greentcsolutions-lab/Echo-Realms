@@ -11,6 +11,31 @@ type DebugStats = { fps:number; renderedTiles:number; renderedFloors:number; ter
 type DeveloperStatValues = { power:number; toughness:number; agility:number; maxHealth:number; armor:number; hpRegen:number; attackSpeed:number; cooldownReduction:number; moveSpeed:number };
 type SkillCooldownView = { index:number; remaining:number; duration:number };
 const DEFAULT_DEVELOPER_STATS:DeveloperStatValues = { power:10, toughness:10, agility:10, maxHealth:0, armor:0, hpRegen:0, attackSpeed:0, cooldownReduction:0, moveSpeed:0 };
+function sameCharacterStats(a:CharacterStatsSnapshot|null,b:CharacterStatsSnapshot|null) {
+  if(a===b)return true;
+  if(!a||!b)return false;
+  return a.level===b.level&&a.experience===b.experience
+    &&a.experienceToNextLevel===b.experienceToNextLevel&&a.experienceProgress===b.experienceProgress
+    &&a.attributes.power===b.attributes.power&&a.attributes.toughness===b.attributes.toughness
+    &&a.attributes.agility===b.attributes.agility&&a.unspentAttributePoints===b.unspentAttributePoints
+    &&a.currentHealth===b.currentHealth&&a.maxHealth===b.maxHealth&&a.armor===b.armor
+    &&a.physicalDamageMultiplier===b.physicalDamageMultiplier
+    &&a.attackSpeedMultiplier===b.attackSpeedMultiplier&&a.evadeChance===b.evadeChance
+    &&a.hpRegen===b.hpRegen&&a.cooldownReduction===b.cooldownReduction
+    &&a.moveSpeedMultiplier===b.moveSpeedMultiplier;
+}
+
+function sameSkillCooldowns(a:SkillCooldownView[],b:SkillCooldownView[]) {
+  return a.length===b.length&&a.every((item,index)=>item.index===b[index].index
+    &&item.remaining===b[index].remaining&&item.duration===b[index].duration);
+}
+
+function sameDebugStats(a:DebugStats,b:DebugStats) {
+  return a.fps===b.fps&&a.renderedTiles===b.renderedTiles&&a.renderedFloors===b.renderedFloors
+    &&a.terrainPlanes===b.terrainPlanes&&a.visibleDecorations===b.visibleDecorations
+    &&a.totalDecorations===b.totalDecorations&&a.drawCalls===b.drawCalls&&a.triangles===b.triangles;
+}
+
 
 function VirtualJoystick({onMove}:{onMove:(x:number,y:number)=>void}) {
   const baseRef=useRef<HTMLDivElement>(null);
@@ -74,6 +99,8 @@ export default function App(){
   const [selectedRealm,setSelectedRealm]=useState<RealmId>('hollow-march');
   const [ready,setReady]=useState(false);
   const [gameMode,setGameMode]=useState<GameMode>('developer');
+  const gameModeRef=useRef<GameMode>(gameMode);
+  useEffect(()=>{gameModeRef.current=gameMode;},[gameMode]);
   const [assetStatus,setAssetStatus]=useState('Preparing environment…');
   const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,terrainPlanes:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
   const [settingsOpen,setSettingsOpen]=useState(false);
@@ -100,7 +127,18 @@ export default function App(){
     sceneRef.current=scene;
     scene.setDeveloperMode(gameMode==='developer');
     setReady(true);
-    const statsTimer=window.setInterval(()=>{setDebugStats(scene.getDebugStats());setCharacterStats(scene.getPlayerStats());setSkillCooldowns(scene.getSkillCooldowns());},100);
+    // UI snapshots are sampled at 4 Hz, but unchanged values do not trigger React renders.
+    // Render diagnostics are hidden in Playing Mode, so do not poll them there.
+    const statsTimer=window.setInterval(()=>{
+      if(gameModeRef.current==='developer'){
+        const nextDebugStats=scene.getDebugStats();
+        setDebugStats(current=>sameDebugStats(current,nextDebugStats)?current:nextDebugStats);
+      }
+      const nextCharacterStats=scene.getPlayerStats();
+      setCharacterStats(current=>sameCharacterStats(current,nextCharacterStats)?current:nextCharacterStats);
+      const nextSkillCooldowns=scene.getSkillCooldowns();
+      setSkillCooldowns(current=>sameSkillCooldowns(current,nextSkillCooldowns)?current:nextSkillCooldowns);
+    },250);
     setCharacterStats(scene.getPlayerStats());
     setSkillCooldowns(scene.getSkillCooldowns());
     return()=>{
