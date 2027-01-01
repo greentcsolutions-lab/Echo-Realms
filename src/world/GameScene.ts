@@ -491,15 +491,20 @@ export class GameScene {
     this.camera.updateMatrixWorld(true);
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
     if (this.controlSettings.clickToAttack) {
-      const targetHit = this.getCombatTargets()
-        .map(target => ({ target, hit: this.raycaster.intersectObject(target, true)[0] }))
-        .filter(result => result.hit)
-        .sort((a, b) => a.hit.distance - b.hit.distance)[0];
+      let targetHit: THREE.Object3D | null = null;
+      let nearestHitDistance = Number.POSITIVE_INFINITY;
+      for (const target of this.getCombatTargets()) {
+        const hit = this.raycaster.intersectObject(target, true)[0];
+        if (hit && hit.distance < nearestHitDistance) {
+          targetHit = target;
+          nearestHitDistance = hit.distance;
+        }
+      }
       if (targetHit) {
-        this.selectedAttackTarget = targetHit.target;
-        this.targetApproachTarget = targetHit.target;
+        this.selectedAttackTarget = targetHit;
+        this.targetApproachTarget = targetHit;
         this.attackOnArrival = true;
-        this.moveWaypoints = this.createTargetApproachRoute(targetHit.target);
+        this.moveWaypoints = this.createTargetApproachRoute(targetHit);
         this.moveTarget = this.moveWaypoints.length ? this.moveWaypoints[this.moveWaypoints.length - 1].clone() : null;
         this.setAttackHeld(true);
         return;
@@ -947,6 +952,7 @@ export class GameScene {
     this.unbindCanvasTouchControls(this.renderer.domElement);
     this.renderer.domElement.removeEventListener('wheel', this.wheel);
     this.renderer.domElement.removeEventListener('pointerdown', this.canvasPointerDown);
+    this.renderer.domElement.removeEventListener('pointermove', this.canvasPointerMove);
     this.renderer.domElement.removeEventListener('pointerup', this.canvasPointerUp);
     this.renderer.domElement.removeEventListener('pointercancel', this.canvasPointerUp);
     this.renderer.dispose();
