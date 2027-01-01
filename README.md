@@ -29,12 +29,13 @@ npm run preview
 - Two selectable realm environments: Shattered Reach and Hollow March.
 - Seeded procedural tile topology with a primary route, side branches, walkable clearings, entrance and exit.
 - Modular environment geometry, floor chunks, exposed-edge wall runs, portal and biome ground.
-- X/Z collision world with walkable regions, solid boundaries and configurable collision profiles.
+- X/Z collision world with walkable regions, solid boundaries, configurable collision profiles, continuous held-cursor movement and collision-aware target approach around generated-map corners.
 - Knight GLB player with idle/walk/run/attack animation selection, procedural sword, swing trail and collision-aware movement.
 - Basic-attack test loop against a training dummy, including hit response, damage numbers and critical feedback.
 - Character attributes, derived stats, XP/level progression and attribute allocation.
-- Developer-only free stat overrides.
-- Mobile virtual joystick, attack control, zoom UI and pinch-zoom support in the scene input layer.
+- Developer-only free stat overrides, grouped under Settings > Developer.
+- Unified Settings menu with selectable desktop Mouse & Keyboard / Keyboard Only profiles, optional click-to-attack, nested graphics options, fullscreen and camera zoom actions.
+- Five active-skill HUD slots with profile-specific Q/W/E/R/T or I/O/J/K/L desktop bindings; Space basic attack and mobile joystick/touch controls remain available.
 - Versioned, serializable level definition with structural and entry-to-exit route validation.
 - A non-gameplay asset inspection gallery accessible as the third GameScene world index.
 

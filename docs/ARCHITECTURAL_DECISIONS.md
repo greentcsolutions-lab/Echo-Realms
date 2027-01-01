@@ -65,3 +65,28 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** It enables stat/combat testing before the full itemization loop exists.
 
 **Implication:** Keep both UI visibility and GameScene API gating. Do not treat override values as persistent player progression or equipped items.
+
+
+## ADR-010 — Plan mouse movement on the walkable tile graph
+
+**Decision:** Mouse click-to-move first uses a direct collision-checked segment. If that segment is blocked, it searches the generated walkable-rectangle graph and follows cardinal tile-center waypoints. Every candidate edge is checked with the same occupancy rules used by runtime collision resolution.
+
+**Reason:** The generated maps contain winding corridors and walls. A direct destination vector makes a valid click on the other side of a corner look like broken input because the player walks into the first wall and stops. The existing walkable floor cells already provide a compact navigation graph, avoiding a separate navmesh asset or duplicated map topology.
+
+**Implication:** Keep `CollisionWorld` authoritative for both route planning and per-frame movement. Do not let a planned route bypass `CollisionWorld.move`. This first implementation is tuned to the generated regular tile grid; authored navigation metadata, terrain costs, moving obstacles and dynamic replanning remain future work.
+ 
+## ADR-011 — Treat held mouse movement and target clicks as continuous intents
+
+**Decision:** In Mouse & Keyboard mode, a held ground click samples the cursor's ground-plane direction every frame and steers continuously until release. A click on a target (when click-to-attack is enabled) creates a persistent target-approach intent: the player follows a collision-safe route to the target's attack-range perimeter, faces it and starts an attack on arrival. Holding the target click repeats attacks; releasing stops subsequent repeats without cancelling the approach or an attack already started.
+
+**Reason:** ARPG mouse controls are cursor-directed rather than one-shot destination selection. Target clicks should express the player's combat intent, not require the player to manually click the ground near each enemy.
+
+**Implication:** Keep pointer sampling and target intent in `GameScene`, use `CollisionWorld.move` as the authority for held steering and `CollisionWorld.findPath` for target approach routes, and keep `PlayerCharacter` responsible for animation and attack timing. The current target registry contains only the training dummy; extend it as enemy and interactable target types are introduced. The target route is planned at click time, so moving targets will require route replanning later.
+
+## ADR-009 — Separate desktop control profiles and centralize skill bindings
+
+**Decision:** Provide two selectable desktop profiles. Mouse & Keyboard uses left-click ground movement, optional left-click-to-attack, Q/W/E/R/T skills and Space as a keyboard basic-attack fallback. Keyboard Only uses WASD movement, I/O/J/K/L skills and Space basic attack. Mobile retains joystick and touch HUD controls. The five skill slots and profile maps are centralized in `src/world/combat/SkillSlots.ts`.
+
+**Reason:** The two desktop styles serve different play preferences. Separate maps avoid assigning W to both movement and a skill, while Space prevents J from colliding with a Keyboard Only skill binding.
+
+**Implication:** Keep settings persistence in `src/world/input/ControlSettings.ts` and runtime input handling in GameScene. Any future remapping must update the central slot definition, settings UI, runtime router, HUD labels and documentation together. Click-to-attack must remain an independent preference that affects target clicks but not ground movement.

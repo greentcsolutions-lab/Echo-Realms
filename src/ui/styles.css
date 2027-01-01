@@ -164,54 +164,29 @@
 .hud-experience{justify-self:center;width:min(100%,340px);padding:10px 14px;border:1px solid #7a6a4eaa;background:linear-gradient(100deg,#1a1610ed,#101820e8 80%);box-shadow:0 8px 28px #0009}
 .hud-xp-heading span{font:9px 'DM Mono',monospace;color:#c4b49a}
 .hud-xp-track i{display:block;height:100%;background:linear-gradient(90deg,#b28d64,#d4b07a);transition:width .2s}
-.hud-skills{justify-self:end;display:flex;align-items:flex-end;gap:14px}
-.hud-skill-placeholders{display:flex;gap:8px}
-.hud-skill-slot{width:48px;height:48px;display:grid;place-items:center;border:1px solid #5a6a70;background:#142028cc;color:#6a7a80;font-size:18px}
-.hud-skill-slot.empty{opacity:.5}
-.hud-skill-slot.basic{border-color:#c5a87a;background:#2a2218cc;color:#e8d4b0}
+.hud-skills{justify-self:end;display:flex;align-items:flex-end;gap:16px;pointer-events:auto}
+.hud-skill-placeholders{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,64px);gap:6px 8px}
+.hud-skill-entry{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.hud-skill-slot{width:48px;height:48px;display:grid;place-items:center;border:1px solid #5a6a70;background:radial-gradient(circle at 35% 25%,#34434a,#111a20 72%);color:#9aa7a8;font-size:18px;box-shadow:0 4px 12px #0008,inset 0 1px #ffffff18}
+.hud-skill-slot.empty{position:relative;overflow:hidden;opacity:.76;cursor:not-allowed}
+.hud-skill-slot.empty:disabled{color:#8a9698}
+.hud-skill-cooldown{position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;background:#080d13c9;color:#f4e6d0;font:600 13px 'DM Mono',monospace;font-variant-numeric:tabular-nums;text-shadow:0 1px 5px #000}
+.hud-skill-slot.basic{width:53px;height:53px;border:1px solid #c5a87a;border-radius:50%;background:radial-gradient(circle at 35% 28%,#e8c48a 0%,#a07848 55%,#3d2a18 100%);color:#1a120c;cursor:pointer;touch-action:manipulation;box-shadow:0 6px 22px #000a,inset 0 1px #ffffff33}
+.hud-skill-slot.basic:active{transform:scale(.94);background:radial-gradient(circle at 35% 28%,#f0d4a0 0%,#c09050 55%,#4a321c 100%)}
 .hud-basic-skill{display:flex;flex-direction:column;align-items:center;gap:4px}
 .hud-basic-skill strong{font:600 9px 'DM Mono',monospace;letter-spacing:1px;color:#e8d4b0}
 .hud-skill-key{font:8px 'DM Mono',monospace;color:#a89878}
-.hud-sword-mark{font-size:22px}
+.hud-slot-hotkey{min-height:10px}
+.hud-sword-mark{font-size:24px}
+@media (hover:hover) and (pointer:fine){
+  .hud-skill-entry:hover .hud-skill-slot.empty{border-color:#a98b69;color:#d6c4a7}
+  .hud-skill-slot.basic:hover{filter:brightness(1.12)}
+}
 @media(max-width:650px){
   .combat-hud{grid-template-columns:1fr;gap:10px;padding:0 12px;bottom:12px}
   .hud-skills{justify-self:start}
   .hud-health,.hud-experience{width:100%}
 }
-
-/* Mobile attack button — Playing Mode, touch devices. */
-.mobile-attack-button{display:none}
-@media (hover:none) and (pointer:coarse), (max-width:650px){
-  .mobile-attack-button{
-    display:grid;
-    place-items:center;
-    position:absolute;
-    z-index:4;
-    right:max(22px,env(safe-area-inset-right));
-    bottom:max(28px,env(safe-area-inset-bottom));
-    width:72px;
-    height:72px;
-    border-radius:50%;
-    border:1px solid #d2b18b;
-    background:radial-gradient(circle at 35% 28%,#e8c48a 0%,#a07848 55%,#3d2a18 100%);
-    color:#1a120c;
-    font-size:28px;
-    box-shadow:0 6px 22px #000a, inset 0 1px #ffffff33;
-    touch-action:manipulation;
-    user-select:none;
-    -webkit-user-select:none;
-    cursor:pointer;
-  }
-  .mobile-attack-button:active{
-    transform:scale(0.94);
-    background:radial-gradient(circle at 35% 28%,#f0d4a0 0%,#c09050 55%,#4a321c 100%);
-  }
-}
-@media (max-width:380px){
-  .mobile-attack-button{width:62px;height:62px;font-size:24px;right:14px;bottom:20px}
-}
-
-
 
 /* Mobile game-first layout: hide desktop chrome and keep only essential HUD. */
 .fullscreen-toggle{margin-left:6px;width:34px;height:30px;border:1px solid #6a5b48;background:#18232a;color:#e4d2b8;font:20px Manrope,sans-serif;cursor:pointer}
@@ -241,13 +216,18 @@
   .game-shell .hud-health-heading strong{font-size:8px;letter-spacing:.7px}
   .game-shell .hud-health-heading b{font-size:10px}
   .game-shell .hud-health-track{height:5px}
-  .game-shell .hud-experience,.game-shell .hud-skills{display:none}
+  .game-shell .hud-experience{display:none}
+  .game-shell .hud-skills{position:fixed;z-index:5;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:9px}
+  .game-shell .hud-skill-placeholders{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,49px);gap:4px 5px}
+  .game-shell .hud-skill-entry{gap:0}
+  .game-shell .hud-skill-slot.empty{width:40px;height:40px;border-radius:50%;font-size:16px}
+  .game-shell .hud-skill-slot.basic{width:66px;height:66px;font-size:26px}
+  .game-shell .hud-sword-mark{font-size:28px}
   .game-shell .mobile-joystick{left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:112px;gap:3px}
   .game-shell .joystick-base{width:96px;height:96px}
   .game-shell .joystick-ring{inset:12px}
   .game-shell .joystick-knob{width:40px;height:40px}
   .game-shell .joystick-caption{font-size:7px;letter-spacing:1.2px}
-  .game-shell .mobile-attack-button{right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:60px;height:60px;font-size:23px}
   .game-shell .mobile-zoom-controls{right:max(18px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 72px);width:40px;gap:4px}
   .game-shell .zoom-button{width:38px;height:38px;border-radius:11px;font-size:20px}
   .game-shell .zoom-reset{height:27px;font-size:8px}
@@ -258,6 +238,10 @@
   .game-shell{height:100dvh}
 }
 
+
+@media (hover:none) and (pointer:coarse){
+  .game-shell .hud-slot-hotkey,.game-shell .hud-basic-skill strong,.game-shell .hud-basic-skill>.hud-skill-key{display:none}
+}
 
 /* Developer-only character stat overrides */
 .developer-stat-section{margin-top:4px;padding:13px 10px;border:1px solid #8e765b66;background:#171f24aa}
@@ -275,4 +259,51 @@
   .developer-stat-section{padding:11px 8px}
   .developer-stat-group label{font-size:9px}
   .developer-stat-group input{padding:6px 5px;font-size:10px}
+}
+
+
+/* Unified settings menu: graphics is a section, not a separate top-level panel. */
+.settings-panel{position:absolute;z-index:9;top:18px;right:24px;width:min(480px,calc(100vw - 32px));max-height:calc(100% - 36px);overflow:auto;padding:18px;border:1px solid #a88a6688;background:#0b141df2;box-shadow:0 18px 55px #000b;backdrop-filter:blur(12px);color:#e8e5dd}
+.settings-panel-header{display:flex;align-items:flex-start;justify-content:space-between;padding-bottom:13px;border-bottom:1px solid #334047}
+.settings-panel-header h2{margin:5px 0 0;font:400 27px Georgia,serif;color:#f1e6d4}
+.settings-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:12px 0;border-bottom:1px solid #334047}
+.settings-tabs button{padding:9px 6px;border:1px solid #39484d;background:#142129;color:#9eabad;font:600 9px 'DM Mono',monospace;letter-spacing:.8px;cursor:pointer}
+.settings-tabs button.active{border-color:#b28d64;background:#2a251f;color:#e7c79e}
+.settings-section{padding-top:14px}
+.settings-section h3{margin:0 0 9px;color:#d8b78f;font:600 10px 'DM Mono',monospace;letter-spacing:1.3px}
+.settings-intro,.settings-footnote{margin:0 0 12px;color:#9eabad;font:10px 'DM Mono',monospace;line-height:1.55}
+.control-profile-options{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.control-profile-options button{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;padding:12px;border:1px solid #3b4a50;background:#111d24;color:#e7e5dc;text-align:left;cursor:pointer}
+.control-profile-options button.selected{border-color:#c09a6d;background:linear-gradient(145deg,#30271e,#17232a);box-shadow:inset 0 0 0 1px #c09a6d44}
+.control-profile-options strong{font:600 11px Manrope,sans-serif}
+.control-profile-options small{min-height:28px;color:#9eabad;font:9px 'DM Mono',monospace;line-height:1.45}
+.control-profile-options span{color:#d6b58d;font:8px 'DM Mono',monospace;letter-spacing:.4px}
+.settings-check-row,.settings-info-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #26343a}
+.settings-check-row>span,.settings-info-row{min-width:0}
+.settings-check-row>span{display:flex;flex-direction:column;gap:4px}
+.settings-check-row strong,.settings-info-row strong,.settings-action-row strong{font:600 11px Manrope,sans-serif;color:#e9e5dc}
+.settings-check-row small,.settings-info-row span,.settings-action-row small{color:#9eabad;font:9px 'DM Mono',monospace;line-height:1.5}
+.settings-check-row input{width:19px;height:19px;flex:0 0 auto;accent-color:#b28d64}
+.settings-info-row span{text-align:right}
+.settings-footnote{margin:12px 0 0}
+.settings-options .graphics-option{padding:11px 0}
+.settings-action-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid #26343a}
+.settings-action-row>div{display:flex;flex-direction:column;gap:4px}
+.settings-action-row button{flex:0 0 auto;padding:8px 9px;border:1px solid #80694f;background:#29251f;color:#e0c29a;font:9px 'DM Mono',monospace;letter-spacing:.5px;cursor:pointer}
+@media(max-width:650px){
+  .settings-panel{top:calc(env(safe-area-inset-top) + 44px);right:8px;width:min(420px,calc(100vw - 16px));max-height:calc(100% - env(safe-area-inset-top) - 52px);padding:14px}
+  .settings-panel-header h2{font-size:23px}
+  .control-profile-options{grid-template-columns:1fr}
+  .control-profile-options small{min-height:0}
+}
+
+@media(max-width:380px){
+  .game-shell .hud-skills{gap:6px}
+  .game-shell .hud-skill-placeholders{grid-template-columns:repeat(3,36px);grid-template-rows:repeat(2,39px);gap:3px}
+  .game-shell .hud-skill-slot.empty{width:33px;height:33px;font-size:14px}
+  .game-shell .hud-skill-slot.basic{width:58px;height:58px}
+  .game-shell .hud-sword-mark{font-size:25px}
+  .game-shell .mobile-joystick{width:100px}
+  .game-shell .joystick-base{width:88px;height:88px}
+  .game-shell .joystick-knob{width:36px;height:36px}
 }

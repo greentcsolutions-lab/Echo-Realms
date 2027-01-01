@@ -5,6 +5,8 @@ import { createAssetLibraryWorld } from './environment/AssetLibrary';
 import { PlayerCharacter } from './player/PlayerCharacter';
 import { CharacterStats, type AttributeName, type ItemStatBonuses } from './combat/CharacterStats';
 import type { CollisionWorld } from './CollisionWorld';
+import { SKILL_SLOT_BINDINGS, type SkillSlotIndex } from './combat/SkillSlots';
+import { DEFAULT_CONTROL_SETTINGS, type ControlSettings } from './input/ControlSettings';
 
 export type GraphicsSettings = {
   pixelRatio: number;
@@ -45,8 +47,17 @@ export class GameScene {
   private pinchStartDistance = 0;
   private pinchStartZoom = 1;
   private readonly heldKeys = new Set<string>();
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly pointerNdc = new THREE.Vector2();
+  private mouseMoveHeld = false;
+  private mousePointerId: number | null = null;
+  private mousePointerX = 0;
+  private mousePointerY = 0;
+  private readonly mouseSteerDirection = new THREE.Vector3();
+  private controlSettings: ControlSettings;
   private readonly virtualStick = new THREE.Vector2();
   private moveTarget: THREE.Vector3 | null = null;
+  private moveWaypoints: THREE.Vector3[] = [];
   private lastFrameTime = 0;
   private debugStats = { fps: 0, renderedTiles: 0, renderedFloors: 0, terrainPlanes: 0, visibleDecorations: 0, totalDecorations: 0, drawCalls: 0, triangles: 0 };
   private readonly host: HTMLElement;
@@ -72,16 +83,20 @@ export class GameScene {
   private cameraShakeDuration = 0;
   private cameraShakeStrength = 0;
   private selectedAttackTarget: THREE.Object3D | null = null;
+  private targetApproachTarget: THREE.Object3D | null = null;
+  private attackOnArrival = false;
   private attackHeld = false;
   /** Soft-lock: engage / attack range, keep-facing range, and distance at which lock is broken. */
   private static readonly ATTACK_RANGE = 3.9;
+  private static readonly TARGET_APPROACH_DISTANCE = 3.7;
   private static readonly SOFT_LOCK_RANGE = 6.5;
   private static readonly LOCK_BREAK_RANGE = 7.5;
   private realmIndex = 1;
 
-  constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined, initialRealmIndex = 1, graphicsSettings: GraphicsSettings = DEFAULT_GRAPHICS_SETTINGS) {
+  constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined, initialRealmIndex = 1, graphicsSettings: GraphicsSettings = DEFAULT_GRAPHICS_SETTINGS, controlSettings: ControlSettings = DEFAULT_CONTROL_SETTINGS) {
     this.host = host;
     this.graphicsSettings = { ...graphicsSettings };
+    this.controlSettings = { ...controlSettings };
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#111a22');
     this.scene.fog = this.graphicsSettings.fog ? new THREE.Fog('#111a22', 42, this.graphicsSettings.renderDistance) : null;
@@ -124,14 +139,23 @@ export class GameScene {
     const recreateContext = settings.antialias !== this.graphicsSettings.antialias;
     this.graphicsSettings = { ...settings };
     if (recreateContext) {
+      this.setAttackHeld(false);
       const oldCanvas = this.renderer.domElement;
       oldCanvas.removeEventListener('wheel', this.wheel);
+      oldCanvas.removeEventListener('pointerdown', this.canvasPointerDown);
+      oldCanvas.removeEventListener('pointermove', this.canvasPointerMove);
+      oldCanvas.removeEventListener('pointerup', this.canvasPointerUp);
+      oldCanvas.removeEventListener('pointercancel', this.canvasPointerUp);
       this.unbindCanvasTouchControls(oldCanvas);
       const nextRenderer = this.createRenderer();
       this.host.replaceChild(nextRenderer.domElement, oldCanvas);
       this.renderer.dispose();
       this.renderer = nextRenderer;
       this.renderer.domElement.addEventListener('wheel', this.wheel, { passive: false });
+      this.renderer.domElement.addEventListener('pointerdown', this.canvasPointerDown);
+      this.renderer.domElement.addEventListener('pointermove', this.canvasPointerMove);
+      this.renderer.domElement.addEventListener('pointerup', this.canvasPointerUp);
+      this.renderer.domElement.addEventListener('pointercancel', this.canvasPointerUp);
       this.bindCanvasTouchControls(this.renderer.domElement);
     } else {
       this.renderer.setPixelRatio(Math.min(settings.pixelRatio, Math.max(window.devicePixelRatio, 1)));
@@ -173,6 +197,8 @@ export class GameScene {
     this.trainingDummy = null;
     this.collisionWorld = null;
     this.selectedAttackTarget = null;
+    this.targetApproachTarget = null;
+    this.attackOnArrival = false;
     this.realmIndex = index;
     if (index === 2) {
       this.worldGroup = createAssetLibraryWorld();
@@ -254,6 +280,14 @@ export class GameScene {
     return player ? Math.hypot(target.position.x - player.position.x, target.position.z - player.position.z) : Number.POSITIVE_INFINITY;
   }
 
+  setControlSettings(settings: ControlSettings) {
+    this.controlSettings = { ...settings };
+    this.clearKeys();
+    this.moveWaypoints.length = 0;
+    this.targetApproachTarget = null;
+    this.attackOnArrival = false;
+  }
+
   setVirtualJoystick(x: number, y: number) {
     this.virtualStick.set(THREE.MathUtils.clamp(x, -1, 1), THREE.MathUtils.clamp(y, -1, 1));
   }
@@ -262,9 +296,27 @@ export class GameScene {
     this.attackHeld = held && !this.developerMode;
   }
 
+  /** Current cooldown presentation data for the four HUD slots. */
+  getSkillCooldowns() {
+    return SKILL_SLOT_BINDINGS.map(slot => ({
+      index: slot.index,
+      remaining: this.playerCharacter?.getSkillCooldownRemaining(slot.id) ?? 0,
+      duration: this.playerCharacter?.getSkillCooldownDuration(slot.id) ?? 0
+    }));
+  }
+
+  /** Active-skill hotkey/button entry point. Slots remain empty until abilities are equipped. */
+  requestSkillSlot(_slotIndex: SkillSlotIndex) {
+    if (this.developerMode || !this.playerCharacter) return false;
+    return false;
+  }
+
   requestAttack() {
     if (this.developerMode || !this.playerCharacter) return;
-    this.moveTarget = null;
+    if (!this.targetApproachTarget) {
+      this.moveTarget = null;
+      this.moveWaypoints.length = 0;
+    }
     if (!this.selectedAttackTarget || !this.getCombatTargets().includes(this.selectedAttackTarget)) {
       this.selectedAttackTarget = this.getNearestCombatTarget(GameScene.SOFT_LOCK_RANGE);
     }
@@ -297,6 +349,10 @@ export class GameScene {
 
   private bindControls() {
     this.renderer.domElement.addEventListener('wheel', this.wheel, { passive: false });
+    this.renderer.domElement.addEventListener('pointerdown', this.canvasPointerDown);
+    this.renderer.domElement.addEventListener('pointermove', this.canvasPointerMove);
+    this.renderer.domElement.addEventListener('pointerup', this.canvasPointerUp);
+    this.renderer.domElement.addEventListener('pointercancel', this.canvasPointerUp);
     this.bindCanvasTouchControls(this.renderer.domElement);
     window.addEventListener('keydown', this.keyDown);
     window.addEventListener('keyup', this.keyUp);
@@ -304,31 +360,188 @@ export class GameScene {
   }
 
   private keyDown = (event: KeyboardEvent) => {
+    if (event.repeat) return;
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
-    if (key === 'j' && !this.developerMode) {
+    if (this.developerMode) {
+      if (['w', 'a', 's', 'd'].includes(key)) {
+        event.preventDefault();
+        this.heldKeys.add(key);
+      }
+      return;
+    }
+    if (event.code === 'Space') {
       event.preventDefault();
       this.setAttackHeld(true);
       return;
     }
-    if (['w', 'a', 's', 'd'].includes(key)) {
+    const skillSlot = SKILL_SLOT_BINDINGS.find(slot =>
+      slot[this.controlSettings.desktopProfile === 'keyboard-only' ? 'keyboardOnlyKey' : 'mouseKeyboardKey'] === key
+    );
+    if (skillSlot) {
+      event.preventDefault();
+      this.requestSkillSlot(skillSlot.index);
+      return;
+    }
+    if (this.controlSettings.desktopProfile === 'keyboard-only' && ['w', 'a', 's', 'd'].includes(key)) {
       event.preventDefault();
       this.heldKeys.add(key);
       this.moveTarget = null;
+      this.moveWaypoints.length = 0;
     }
   };
 
   private keyUp = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
     this.heldKeys.delete(key);
-    if (key === 'j') this.setAttackHeld(false);
+    if (event.code === 'Space') this.setAttackHeld(false);
   };
 
   private clearKeys = () => {
     this.setAttackHeld(false);
     this.heldKeys.clear();
     this.moveTarget = null;
+    this.moveWaypoints.length = 0;
+    this.mouseMoveHeld = false;
+    this.mousePointerId = null;
+    this.mouseSteerDirection.set(0, 0, 0);
+    this.targetApproachTarget = null;
+    this.attackOnArrival = false;
+  };
+
+  /** Project a screen pointer onto the ground plane using the active camera. */
+  private getGroundPoint(clientX: number, clientY: number) {
+    const canvas = this.renderer.domElement;
+    const bounds = canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return null;
+    this.pointerNdc.set(
+      ((clientX - bounds.left) / bounds.width) * 2 - 1,
+      -((clientY - bounds.top) / bounds.height) * 2 + 1
+    );
+    this.camera.updateMatrixWorld(true);
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    const destination = new THREE.Vector3();
+    return this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), destination)
+      ? destination : null;
+  }
+
+  /** Sample the held cursor every frame and steer in its current ground-plane direction. */
+  private updateHeldMouseMovement() {
+    if (!this.mouseMoveHeld || this.mousePointerId === null || this.developerMode || !this.playerCharacter) {
+      this.mouseSteerDirection.set(0, 0, 0);
+      return;
+    }
+    const destination = this.getGroundPoint(this.mousePointerX, this.mousePointerY);
+    if (!destination) {
+      this.mouseSteerDirection.set(0, 0, 0);
+      return;
+    }
+    this.mouseSteerDirection.set(
+      destination.x - this.playerCharacter.position.x,
+      0,
+      destination.z - this.playerCharacter.position.z
+    );
+    if (this.mouseSteerDirection.lengthSq() > 0.04) this.mouseSteerDirection.normalize();
+    else this.mouseSteerDirection.set(0, 0, 0);
+    this.moveTarget = null;
+    this.moveWaypoints.length = 0;
+  }
+
+  /** Choose the shortest collision-safe point on the attack-range ring around a target. */
+  private createTargetApproachRoute(target: THREE.Object3D) {
+    const player = this.playerCharacter;
+    const collision = this.collisionWorld;
+    if (!player || !collision || this.targetDistance(target) <= GameScene.ATTACK_RANGE) {
+      return [] as THREE.Vector3[];
+    }
+    let bestRoute: Array<{ x: number; z: number }> | null = null;
+    let bestCost = Number.POSITIVE_INFINITY;
+    const desiredRange = GameScene.TARGET_APPROACH_DISTANCE;
+    for (let i = 0; i < 24; i++) {
+      const angle = (i / 24) * Math.PI * 2;
+      const x = target.position.x + Math.sin(angle) * desiredRange;
+      const z = target.position.z + Math.cos(angle) * desiredRange;
+      if (!collision.canOccupy(x, z, 0.35)) continue;
+      const route = collision.findPath(player.position.x, player.position.z, x, z, 0.35);
+      if (!route?.length) continue;
+      let cost = 0;
+      let previousX = player.position.x;
+      let previousZ = player.position.z;
+      for (const point of route) {
+        cost += Math.hypot(point.x - previousX, point.z - previousZ);
+        previousX = point.x;
+        previousZ = point.z;
+      }
+      if (cost < bestCost) {
+        bestCost = cost;
+        bestRoute = route;
+      }
+    }
+    return (bestRoute ?? []).map(point => new THREE.Vector3(point.x, 0, point.z));
+  }
+
+  private canvasPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0 || event.pointerType !== 'mouse' || this.developerMode
+      || this.controlSettings.desktopProfile !== 'mouse-keyboard') return;
+    const canvas = this.renderer.domElement;
+    canvas.setPointerCapture(event.pointerId);
+    this.mousePointerId = event.pointerId;
+    this.mousePointerX = event.clientX;
+    this.mousePointerY = event.clientY;
+    this.mouseMoveHeld = false;
+    this.mouseSteerDirection.set(0, 0, 0);
+    const bounds = canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    this.pointerNdc.set(
+      ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
+      -((event.clientY - bounds.top) / bounds.height) * 2 + 1
+    );
+    this.camera.updateMatrixWorld(true);
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    if (this.controlSettings.clickToAttack) {
+      let targetHit: THREE.Object3D | null = null;
+      let nearestHitDistance = Number.POSITIVE_INFINITY;
+      for (const target of this.getCombatTargets()) {
+        const hit = this.raycaster.intersectObject(target, true)[0];
+        if (hit && hit.distance < nearestHitDistance) {
+          targetHit = target;
+          nearestHitDistance = hit.distance;
+        }
+      }
+      if (targetHit) {
+        this.selectedAttackTarget = targetHit;
+        this.targetApproachTarget = targetHit;
+        this.attackOnArrival = true;
+        this.moveWaypoints = this.createTargetApproachRoute(targetHit);
+        this.moveTarget = this.moveWaypoints.length ? this.moveWaypoints[this.moveWaypoints.length - 1].clone() : null;
+        this.setAttackHeld(true);
+        return;
+      }
+    }
+    const destination = this.getGroundPoint(event.clientX, event.clientY);
+    if (destination) {
+      this.selectedAttackTarget = null;
+      this.targetApproachTarget = null;
+      this.attackOnArrival = false;
+      this.setAttackHeld(false);
+      this.mouseMoveHeld = true;
+      this.updateHeldMouseMovement();
+    }
+  };
+
+  private canvasPointerMove = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse' || this.mousePointerId !== event.pointerId) return;
+    this.mousePointerX = event.clientX;
+    this.mousePointerY = event.clientY;
+  };
+
+  private canvasPointerUp = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse' || this.mousePointerId !== event.pointerId) return;
+    this.mouseMoveHeld = false;
+    this.mousePointerId = null;
+    this.mouseSteerDirection.set(0, 0, 0);
+    this.setAttackHeld(false);
   };
 
   private wheel = (event: WheelEvent) => {
@@ -567,9 +780,25 @@ export class GameScene {
     this.frame = requestAnimationFrame(this.animate);
     const delta = Math.min(0.05, (now - this.lastFrameTime) / 1000);
     this.lastFrameTime = now;
+    this.updateHeldMouseMovement();
     this.playerCharacter?.update(delta);
     this.updatePlayerMovement(delta);
-    if (this.attackHeld && this.playerCharacter?.canStartAttack) this.requestAttack();
+    const target = this.targetApproachTarget;
+    const targetInRange = Boolean(target && this.getCombatTargets().includes(target)
+      && this.targetDistance(target) <= GameScene.ATTACK_RANGE);
+    if (targetInRange && target && this.playerCharacter) {
+      const dx = target.position.x - this.playerCharacter.position.x;
+      const dz = target.position.z - this.playerCharacter.position.z;
+      this.playerCharacter.setFacing(Math.atan2(dx, dz));
+      if (this.attackOnArrival && this.playerCharacter.canStartAttack) {
+        this.requestAttack();
+        if (this.playerCharacter.isAttacking) this.attackOnArrival = false;
+      } else if (this.attackHeld && this.playerCharacter.canStartAttack) {
+        this.requestAttack();
+      }
+    } else if (!target && this.attackHeld && this.playerCharacter?.canStartAttack) {
+      this.requestAttack();
+    }
     this.updateDummyHit(delta);
     this.updateDamageNumbers(delta);
     if (this.cameraShakeElapsed < this.cameraShakeDuration) this.cameraShakeElapsed += delta;
@@ -583,27 +812,65 @@ export class GameScene {
   private updatePlayerMovement(deltaSeconds: number) {
     const player = this.playerCharacter;
     if (this.developerMode || !player || deltaSeconds <= 0) return;
+    const keyboardMovement = this.controlSettings.desktopProfile === 'keyboard-only';
+    const hasKeyboardMove = keyboardMovement && ['w', 'a', 's', 'd'].some(key => this.heldKeys.has(key));
+    const hasDirectMove = hasKeyboardMove || this.virtualStick.lengthSq() > 0.01
+      || this.mouseSteerDirection.lengthSq() > 0.01;
+    const target = this.targetApproachTarget;
+    const targetIsValid = Boolean(target && this.getCombatTargets().includes(target));
+    if (target && !targetIsValid) {
+      this.targetApproachTarget = null;
+      this.attackOnArrival = false;
+    }
+    if (targetIsValid && target && this.targetDistance(target) <= GameScene.ATTACK_RANGE) {
+      this.moveTarget = null;
+      this.moveWaypoints.length = 0;
+    }
     if (player.isAttacking && !player.canCancelAttack) return;
     if (player.isAttacking && player.canCancelAttack) {
-      const hasMoveIntent = this.heldKeys.has('w') || this.heldKeys.has('a') || this.heldKeys.has('s') || this.heldKeys.has('d')
-        || this.virtualStick.lengthSq() > 0.01 || this.moveTarget !== null;
+      const hasMoveIntent = hasDirectMove || this.moveTarget !== null || this.moveWaypoints.length > 0
+        || Boolean(targetIsValid && target && this.targetDistance(target) > GameScene.ATTACK_RANGE);
       if (hasMoveIntent) player.cancelAttack();
       else return;
     }
-    this.camera.updateMatrixWorld(true);
-    const screenRight = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
-    screenRight.y = 0;
-    screenRight.normalize();
-    const screenUp = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
-    screenUp.y = 0;
-    screenUp.normalize();
     const direction = new THREE.Vector3();
-    if (this.heldKeys.has('d')) direction.add(screenRight);
-    if (this.heldKeys.has('a')) direction.sub(screenRight);
-    if (this.heldKeys.has('w')) direction.add(screenUp);
-    if (this.heldKeys.has('s')) direction.sub(screenUp);
-    direction.addScaledVector(screenRight, this.virtualStick.x);
-    direction.addScaledVector(screenUp, this.virtualStick.y);
+    if (hasDirectMove) {
+      this.camera.updateMatrixWorld(true);
+      const screenRight = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+      screenRight.y = 0;
+      screenRight.normalize();
+      const screenUp = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+      screenUp.y = 0;
+      screenUp.normalize();
+      if (keyboardMovement && this.heldKeys.has('d')) direction.add(screenRight);
+      if (keyboardMovement && this.heldKeys.has('a')) direction.sub(screenRight);
+      if (keyboardMovement && this.heldKeys.has('w')) direction.add(screenUp);
+      if (keyboardMovement && this.heldKeys.has('s')) direction.sub(screenUp);
+      direction.addScaledVector(screenRight, this.virtualStick.x);
+      direction.addScaledVector(screenUp, this.virtualStick.y);
+      direction.add(this.mouseSteerDirection);
+      this.moveTarget = null;
+      this.moveWaypoints.length = 0;
+      this.targetApproachTarget = null;
+      this.attackOnArrival = false;
+    } else if (this.moveWaypoints.length) {
+      while (this.moveWaypoints.length) {
+        const waypoint = this.moveWaypoints[0];
+        const dx = waypoint.x - player.position.x;
+        const dz = waypoint.z - player.position.z;
+        if (Math.hypot(dx, dz) > 0.18) {
+          direction.set(dx, 0, dz);
+          break;
+        }
+        this.moveWaypoints.shift();
+      }
+      if (!this.moveWaypoints.length) this.moveTarget = null;
+    } else if (this.moveTarget) {
+      const dx = this.moveTarget.x - player.position.x;
+      const dz = this.moveTarget.z - player.position.z;
+      if (Math.hypot(dx, dz) <= 0.18) this.moveTarget = null;
+      else direction.set(dx, 0, dz);
+    }
     const moving = direction.lengthSq() > 0.0001;
     player.setMoving(moving, !this.heldKeys.has('shift'));
     if (!moving) {
@@ -621,6 +888,9 @@ export class GameScene {
       : { x: destinationX, z: destinationZ };
     player.setPosition(resolved.x, resolved.z);
     player.setFacing(Math.atan2(direction.x, direction.z));
+    if (this.moveTarget && Math.hypot(resolved.x - from.x, resolved.z - from.z) < 0.0005) {
+      this.moveTarget = null;
+    }
     this.updateSoftLock();
   }
 
@@ -630,7 +900,13 @@ export class GameScene {
     this.heldKeys.clear();
     this.virtualStick.set(0, 0);
     this.moveTarget = null;
+    this.moveWaypoints.length = 0;
     this.selectedAttackTarget = null;
+    this.targetApproachTarget = null;
+    this.attackOnArrival = false;
+    this.mouseMoveHeld = false;
+    this.mousePointerId = null;
+    this.mouseSteerDirection.set(0, 0, 0);
     if (enabled && this.playerCharacter) {
       this.cameraTarget.set(this.playerCharacter.position.x, 1.2, this.playerCharacter.position.z);
       this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
@@ -686,6 +962,9 @@ export class GameScene {
     this.collisionWorld = null;
     this.unbindCanvasTouchControls(this.renderer.domElement);
     this.renderer.domElement.removeEventListener('wheel', this.wheel);
+    this.renderer.domElement.removeEventListener('pointerdown', this.canvasPointerDown);
+    this.renderer.domElement.removeEventListener('pointerup', this.canvasPointerUp);
+    this.renderer.domElement.removeEventListener('pointercancel', this.canvasPointerUp);
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

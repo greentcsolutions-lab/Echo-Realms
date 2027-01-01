@@ -40,6 +40,14 @@ The player movement controller requests a move from current to desired X/Z coord
 
 The current player controller uses a radius of 0.35 world units. This corresponds to the environment scale standard's approximate character capsule radius, but collision is evaluated in the ground plane rather than as a full 3D capsule.
 
+## Held mouse steering and target approach
+
+Held mouse movement is directional steering, not a fixed click destination. While the left button is held on the ground, GameScene reprojects the cursor onto the ground plane every frame and derives a normalized X/Z direction from the player toward that point. The player moves continuously in that direction until the button is released or the cursor points back toward the player. Moving the cursor changes the direction immediately, while the camera can continue following the player without dragging a world destination along with it. Every movement step passes through `CollisionWorld.move`, which resolves wall/prop contact and sliding; this steering mode does not automatically path around an obstacle.
+
+Target approach uses the walkable tile rectangles as a navigation graph. Each walkable rectangle contributes a node at its center; cardinally adjacent tile centers form candidate graph edges. When a target is clicked, GameScene evaluates candidate approach points around the target's attack-range perimeter and uses breadth-first search to find the shortest collision-safe route. Candidate edges and the final approach are sampled against `canOccupy`, so the same walkable bounds, wall rectangles and solid collision profiles used by movement also constrain route planning. The selected route ends outside the target's collision footprint. The collision resolver remains authoritative for actual movement.
+
+The current navigation graph is appropriate for the generated world, whose walkable cells are regular 4-by-4 tiles. It uses cardinal tile transitions, not diagonal shortcuts. It is not a general-purpose navmesh and does not yet provide weighted terrain costs, moving-obstacle replanning, enemy navigation, or authored-level graph metadata.
+
 ## Current integration
 
 - Generated floor cells register walkable rectangles.
@@ -61,4 +69,4 @@ The current player controller uses a radius of 0.35 world units. This correspond
 - No dynamic rigid-body simulation or physics response.
 - Collision profile data is not fully serialized in the current version-1 level format; only walkable/solid rectangle arrays are serialized.
 - Environmental damage/slow profiles are data-supported but not yet wired into player health/movement in the inspected gameplay loop.
-- Add visual collision-debug overlays and automated tests for edge sliding, corner cases, overlapping profiles and narrow passages.
+- Add visual collision-debug overlays and automated tests for edge sliding, corner cases, overlapping profiles, narrow passages and click-navigation routes across turns.

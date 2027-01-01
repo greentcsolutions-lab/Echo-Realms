@@ -8,7 +8,7 @@ This file records work that is intentionally not part of the current implementat
 - Data-driven realm/condition/echo modifiers that materially change environment, enemies, encounters and rewards.
 - Real enemy framework, enemy archetypes, AI, navigation, telegraphs, attacks, hit/death states and drops.
 - Combat encounter and boss progression; current target is a training dummy.
-- Full active-skill definitions, skill unlocks, skill slots and resource costs.
+- Populate the five implemented active-skill HUD slots with real abilities; add skill definitions, unlock/equip flow, resource costs and slot reassignment. Desktop profile hotkeys currently reach empty placeholders only; the cooldown overlay is wired but has no equipped skill timers to display yet.
 - Inventory, equipment slots, item affixes, loot tables, pickups and reward flow.
 - Enemy/loot rewards and return-to-hub loop.
 - Local character/world persistence, save versioning, import/export.
@@ -26,15 +26,17 @@ This file records work that is intentionally not part of the current implementat
 
 - Enemy AI and player-versus-enemy encounter loop.
 - Shared damage/mitigation contract, status effects, crowd control and damage types.
-- Production ability system using SkillCooldowns.
+- Production ability execution using SkillCooldowns, including per-skill animation clips, animation-independent cooldown timing, damage windows, hit detection and cancellation rules.
 - Robust handling for missing/alternate character rigs and animation naming conventions.
 - Combat animation timing, hit windows and attack cancellation tests across device frame rates.
 
 ## Mobile and presentation
 
-- Real-device regression testing for pinch zoom, joystick, attack hold/release and portrait/landscape layout.
+- Real-device regression testing for pinch zoom, joystick, attack hold/release, five-slot skill HUD and portrait/landscape layout.
+- Desktop regression testing for both control profiles, held-cursor steering, target approach to attack range, click-to-attack toggle, attack hold/release and profile persistence.
 - Mobile browser fullscreen behavior is browser-controlled and cannot be guaranteed.
 - Camera obstruction/occlusion handling.
+- Expand target approach beyond the generated regular tile graph: weighted terrain costs, moving-obstacle replanning, diagonal shortcuts where safe, and reusable navigation metadata for authored levels. Target routes are planned at selection time rather than continuously replanned for moving targets. Held mouse steering is directional and collision-resolved but does not yet auto-route around walls.
 - Texture shimmer/vibration at tile-type or architecture transitions remains a known visual issue to revisit; do not silently mark resolved.
 - Automated visual capture, performance budgets and repeatable mobile profiling.
 

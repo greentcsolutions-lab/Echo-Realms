@@ -31,7 +31,7 @@ Locomotion playback time scale is refreshed from the same move-speed multiplier 
 
 ## Basic attack prototype
 
-The current combat target is a training dummy, not an autonomous enemy. The player uses a held attack input; desktop input and mobile attack control are routed through GameScene. The player attack animation triggers its impact callback at 24% of the clip duration. That callback resolves target selection/range and applies damage.
+The current combat target is a training dummy, not an autonomous enemy. The player uses a held attack input; desktop input and mobile attack control are routed through GameScene. A Mouse & Keyboard target click selects the target and creates a collision-safe approach route to a point inside the configured attack range. The knight stops there, faces the target and begins one basic attack on arrival. Keeping the target click held repeats attacks; releasing prevents subsequent repeats while preserving the approach and the first attack request. The player attack animation triggers its impact callback at 24% of the clip duration. That callback resolves target selection/range and applies damage.
 
 Current prototype behavior visible in source:
 - Attack range: 3.9 world units.
@@ -42,6 +42,16 @@ Current prototype behavior visible in source:
 - Hit feedback includes a dummy reaction/flash, floating damage number and camera shake on critical hits.
 
 This is a combat-sandbox proof of attack timing and feedback. It is not a complete combat loop: no enemy AI, enemy attacks, enemy archetypes, loot drops, boss, full ability system or encounter progression are documented as implemented here.
+
+## Active-skill HUD and input slots
+
+**Implemented in source: HUD and keyboard bindings only.** The Playing Mode HUD reserves five active-skill positions beside the basic-attack control. The slots are intentionally empty and disabled in this stage; no Whirlwind, Cleave, Dash Strike or other skill activation is implemented by the placeholder UI.
+
+`src/world/combat/SkillSlots.ts` is the shared source of truth for the five slot indices and the two desktop key maps. Mouse & Keyboard uses Q/W/E/R/T; Keyboard Only uses I/O/J/K/L. The UI displays the active profile's key beneath each slot on desktop and hides those labels on touch-first layouts.
+
+`src/world/GameScene.ts` routes these keys through `requestSkillSlot`; the method currently returns without activating anything because the slots are not equipped yet. This is an intentional extension point for later skill stages, not a claim that abilities are playable. Each binding also has a stable slot cooldown ID. GameScene exposes the five timers to React, and the HUD can display a dark numeric cooldown overlay when a slot timer is active. No timer is started by the empty placeholders. The existing `SkillCooldowns` manager applies CDR to timer duration only; it does not scale animation playback. The same React HUD renders the five slots and the basic attack button. Space is the keyboard basic-attack binding in both desktop profiles; Mouse & Keyboard can additionally use left-click when its click-to-attack setting is enabled. The basic-attack button supports pointer hold on desktop and touch; it is 1.10× the previous 48 px desktop HUD size (53 px) and 1.10× the previous 60 px mobile control size (66 px).
+
+The existing `SkillCooldowns` manager remains the timer foundation for later skills. Preserve the rule in [COMBAT-STATS.md](COMBAT-STATS.md): CDR changes cooldown duration only and must not alter skill animation playback speed. Skill-specific animation, damage windows and cooldown behavior will be added with each ability, not inferred from the HUD slot.
 
 ## Stat model
 

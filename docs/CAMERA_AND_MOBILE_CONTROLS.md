@@ -14,16 +14,32 @@ The current GameScene source contains two-touch pinch state (`pinchStartDistance
 
 ## Input mapping
 
-- Desktop movement: WASD in Playing Mode.
+Desktop input is selected in the unified Settings panel. The preference is stored locally on the device.
+
+**Mouse & Keyboard**
+- Left-click walkable ground: move toward the clicked ground position. If a wall blocks the straight route, GameScene searches the generated walkable tile graph and follows collision-checked waypoints around the corner.
+- Hold left-click on a combat target: repeat basic attacks when the independent **Left-click to attack** setting is enabled.
+- Q/W/E/R/T: active skill slots 1–5.
+- Space: basic-attack fallback.
+- When click-to-attack is disabled, clicking a target requests movement instead of attacking.
+
+**Keyboard Only**
+- WASD: screen-relative player movement.
+- I/O/J/K/L: active skill slots 1–5.
+- Space: basic attack.
+- Mouse clicks do not move or attack.
+
+**Shared / developer input**
 - Mobile movement: pointer-captured virtual joystick; normalized stick values feed the same movement vector as keyboard input.
-- Basic attack: held desktop/mobile attack input; mobile uses a dedicated attack button in Playing Mode.
 - Character panel: C key or UI button.
-- Developer/Playing Mode: backtick on desktop and a mobile mode toggle.
-- Fullscreen: UI button requests browser fullscreen; support and permission are browser-dependent.
+- Developer/Playing Mode: backtick on desktop and a mobile mode toggle. Developer Mode keeps WASD camera inspection controls.
+- Fullscreen and reset camera zoom: available from Settings > Display.
+
+`src/world/combat/SkillSlots.ts` is the single source of truth for the five skill-slot indices and both desktop key maps. `src/world/input/ControlSettings.ts` owns the saved desktop profile and click-to-attack preference. `GameScene` routes runtime input and performs mouse raycasts.
 
 ## Mobile layout
 
-The React UI renders a mobile joystick and zoom controls in Developer Mode, and a joystick plus attack button in Playing Mode. The HUD and character/graphics panels are responsive UI elements.
+The React UI renders a mobile joystick and zoom controls in Developer Mode. In Playing Mode, the joystick remains at bottom-left and the combat HUD's five circular skill placeholders plus enlarged basic-attack button sit at bottom-right. Desktop shows the active profile's five key labels beneath skill slots; touch-first layouts hide these labels. Pointer hold on the basic-attack HUD button uses the same held-attack input path on desktop and mobile.
 
 Mobile browser chrome cannot be forcibly hidden by ordinary page code. Fullscreen can be requested by user action where the browser supports it; the browser decides whether to honor the request. Keep touch controls reachable and avoid relying on hover-only interactions.
 
@@ -31,7 +47,11 @@ Mobile browser chrome cannot be forcibly hidden by ordinary page code. Fullscree
 
 - [ ] Test pinch zoom on iOS Safari and Android Chrome.
 - [ ] Test joystick pointer capture, cancel and finger-lift reset.
-- [ ] Test attack hold/release and interruption.
+- [ ] Test Space and basic-attack HUD pointer hold/release on desktop and touch, including pointer cancellation.
+- [ ] Test mouse ground click-to-move on direct routes and around multiple corridor corners; confirm walls and solid props remain blocking.
+- [ ] Test both states of the click-to-attack setting, including hold/release.
+- [ ] Verify Q/W/E/R/T in Mouse & Keyboard and I/O/J/K/L in Keyboard Only route to the matching empty slots.
+- [ ] Verify WASD moves only in Keyboard Only mode and remains camera inspection input in Developer Mode.
 - [ ] Test portrait and landscape layouts, including the mode toggle and HUD.
 - [ ] Test fullscreen request/exit behavior on supported browsers.
 - [ ] Confirm zoom min/max and UI controls remain reachable at small viewports.
