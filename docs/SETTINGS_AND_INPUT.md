@@ -2,7 +2,7 @@
 
 ## Purpose and player-facing behavior
 
-The Settings panel is the single entry point for player configuration. It is owned by the React UI and groups configuration into Controls, Graphics and Display sections. Graphics is intentionally a subsection of Settings rather than a separate top-level menu. Settings are saved in browser local storage on the current device.
+The Settings panel is the single entry point for player configuration while a realm is active. Preferences are loaded before scene creation, so the selected controls and graphics are already applied when entering a realm. It is owned by the React UI and groups configuration into Controls, Graphics and Display sections. Graphics is intentionally a subsection of Settings rather than a separate top-level menu. Settings are saved in browser local storage on the current device.
 
 The Controls section exposes two desktop profiles:
 
