@@ -73,7 +73,7 @@ This is the concise decision record for choices that future implementation work 
 
 **Reason:** Assigning W to both movement and a skill would create ambiguous simultaneous input and make ordinary movement unreliable. The chosen keys provide four dedicated slot bindings without changing the established movement contract.
 
-**Implication:** Keep slot indices and key labels centralized in `src/world/combat/SkillSlots.ts`. If the movement scheme changes later, revisit the mapping deliberately and update the UI, input routing and documentation together. The current slots are placeholders; key routing must not be mistaken for implemented abilities.
+**Implication:** Keep slot indices and key labels centralized in `src/world/combat/SkillSlots.ts`. If the movement scheme changes later, revisit the mapping deliberately and update the UI, input routing and documentation together. Slot 1 is now equipped with Cleave; slots 2–4 remain placeholders until their abilities are implemented.
 
 ## ADR-010 — Exclusive skill actions take priority over basic attacks
 
