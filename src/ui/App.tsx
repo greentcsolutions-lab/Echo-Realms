@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {GameScene, DEFAULT_GRAPHICS_SETTINGS, type GraphicsSettings} from '../world/GameScene';
 import type { AttributeName, CharacterStatsSnapshot } from '../world/combat/CharacterStats';
 import { SKILL_SLOT_BINDINGS } from '../world/combat/SkillSlots';
-import { DEFAULT_CONTROL_SETTINGS, loadControlSettings, type ControlSettings } from '../world/input/ControlSettings';
+import { loadControlSettings, type ControlSettings } from '../world/input/ControlSettings';
 
 type RealmId = 'shattered-reach' | 'hollow-march';
 type GameMode = 'developer' | 'playing';
@@ -96,7 +96,7 @@ export default function App(){
     if(!activeRealm)return;
     const host=hostRef.current;
     if(!host)return;
-    const scene=new GameScene(host,setAssetStatus,activeRealm==='shattered-reach'?0:1,graphicsSettings);
+    const scene=new GameScene(host,setAssetStatus,activeRealm==='shattered-reach'?0:1,graphicsSettings,controlSettings);
     sceneRef.current=scene;
     scene.setDeveloperMode(gameMode==='developer');
     setReady(true);
@@ -288,7 +288,7 @@ export default function App(){
                   <span>＋</span>
                   {cooldown && cooldown.remaining>0 && <span className="hud-skill-cooldown">{cooldown.remaining.toFixed(1)}</span>}
                 </button>
-                <span className="hud-skill-key hud-slot-hotkey">[{slot.label}]</span>
+                <span className="hud-skill-key hud-slot-hotkey">[{hotkey}]</span>
               </div>;
             })}
           </div>
