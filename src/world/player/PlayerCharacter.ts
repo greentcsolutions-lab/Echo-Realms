@@ -11,7 +11,6 @@ import { SkillCooldowns } from '../combat/SkillCooldowns';
 export class PlayerCharacter {
   readonly stats = new CharacterStats();
   private readonly skillCooldowns = new SkillCooldowns();
-  private static readonly BASIC_ATTACK_SKILL_ID = 'basicAttack';
   private basicAttackCooldownRemainingSeconds = 0;
   private basicAttackCooldownDurationSeconds = 0;
   private readonly root = new THREE.Group();
