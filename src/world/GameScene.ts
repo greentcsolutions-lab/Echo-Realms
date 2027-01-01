@@ -130,6 +130,7 @@ export class GameScene {
     const recreateContext = settings.antialias !== this.graphicsSettings.antialias;
     this.graphicsSettings = { ...settings };
     if (recreateContext) {
+      this.setAttackHeld(false);
       const oldCanvas = this.renderer.domElement;
       oldCanvas.removeEventListener('wheel', this.wheel);
       oldCanvas.removeEventListener('pointerdown', this.canvasPointerDown);
