@@ -43,7 +43,10 @@ Status labels:
 | Sword attachment and swing trail | Implemented in source | Sword attaches to a detected right-hand bone; dynamic ribbon samples sword-tip movement. |
 | Basic attack against training dummy | Prototype | Damage, hit feedback, floating damage number, critical chance and camera shake exist for the training target. |
 | Character attributes and XP model | Implemented in source | Power, Toughness, Agility; level cap 100; three attribute points per level. |
-| Active-skill cooldown manager | Implemented in source | Reusable timer manager; no complete player ability roster or skill-slot flow is established by this manager alone. |
+| Active-skill cooldown manager | Implemented in source | Reusable timer manager; cooldowns remain independent from skill animation playback. |
+| Four-slot active-skill HUD | Implemented in source | Four reserved empty slots are shown in Playing Mode; slot data and desktop hotkeys are defined in `src/world/combat/SkillSlots.ts`. No abilities are equipped yet. |
+| Active-skill keyboard routing | Implemented in source | Q/E/R/F route to slots 1–4 in Playing Mode. W remains reserved for WASD movement. Slot requests are intentionally inert until abilities are added. |
+| Enlarged shared basic-attack HUD control | Implemented in source | The React HUD attack button is 1.10× the previous desktop and mobile dimensions and supports pointer hold. Visual/device behavior needs verification. |
 | Enemy framework and AI | Planned | Training dummy is not an enemy archetype or enemy AI. |
 | Inventory/equipment/loot | Planned | Item bonus inputs exist in stats model; inventory/equipment loop is not implemented by that fact alone. |
 | Persistent saves | Planned | Not part of the inspected current runtime. |
@@ -57,8 +60,8 @@ Status labels:
 | Player collision-aware movement | Implemented in source | Uses radius 0.35 and substepped movement resolution. |
 | Mobile joystick | Implemented in source | Pointer-captured virtual stick. |
 | Mobile pinch zoom | Implemented in source | Touch gesture state exists in GameScene; verify on target devices after changes. |
-| Mobile attack button | Implemented in source | Held pointer input requests basic attacks in Playing Mode. |
-| Mobile layout / landscape controls | Needs verification | UI has responsive controls and a mobile mode toggle; test current CSS on real device sizes. |
+| Mobile basic-attack HUD control | Implemented in source | Shared HUD button supports held pointer input in Playing Mode; touch-device sizing is enlarged 1.10×. |
+| Mobile layout / landscape controls | Needs verification | Four skill placeholders and enlarged attack button are positioned bottom-right; verify portrait/landscape and small screens on real devices. |
 
 ## Quality and verification
 
