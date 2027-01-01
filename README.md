@@ -38,7 +38,7 @@ npm run preview
 - Versioned, serializable level definition with structural and entry-to-exit route validation.
 - A non-gameplay asset inspection gallery accessible as the third GameScene world index.
 
-This is a working prototype foundation, not yet a complete action RPG. In particular, the training dummy is not enemy AI; full skills, inventory/equipment, loot, saves, Echo Gate word combinations, encounters and bosses are not implemented in the inspected runtime.
+This is a working prototype foundation, not yet a complete action RPG. In particular, the training dummy is not enemy AI; Cleave is the first playable active skill; the remaining mapped skills, skill unlock/equip flow, inventory/equipment, loot, saves, Echo Gate word combinations, encounters and bosses are not implemented in the inspected runtime.
 
 ## Visual direction
 
