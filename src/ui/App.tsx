@@ -293,7 +293,7 @@ export default function App(){
             })}
           </div>
           <div className="hud-basic-skill">
-            <button className="hud-skill-slot basic" type="button" aria-label="Basic attack, hold to attack, hotkey Space"
+            <button className="hud-skill-slot basic" type="button" aria-label={controlSettings.desktopProfile==='mouse-keyboard'&&controlSettings.clickToAttack?"Basic attack, hold to attack, left mouse button or Space":"Basic attack, hold to attack, Space"}
               onPointerDown={event=>{event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);sceneRef.current?.setAttackHeld(true);}}
               onPointerUp={()=>sceneRef.current?.setAttackHeld(false)}
               onPointerCancel={()=>sceneRef.current?.setAttackHeld(false)}
@@ -301,7 +301,7 @@ export default function App(){
               <span className="hud-sword-mark">⚔</span>
             </button>
             <strong>BASIC ATTACK</strong>
-            <span className="hud-skill-key">[SPACE]</span>
+            <span className="hud-skill-key">{controlSettings.desktopProfile==='mouse-keyboard'&&controlSettings.clickToAttack?'[LMB / SPACE]':'[SPACE]'}</span>
           </div>
         </section>
       </div>}
