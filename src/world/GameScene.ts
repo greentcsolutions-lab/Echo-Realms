@@ -5,6 +5,7 @@ import { createAssetLibraryWorld } from './environment/AssetLibrary';
 import { PlayerCharacter } from './player/PlayerCharacter';
 import { CharacterStats, type AttributeName, type ItemStatBonuses } from './combat/CharacterStats';
 import type { CollisionWorld } from './CollisionWorld';
+import { SKILL_SLOT_BINDINGS, type SkillSlotIndex } from './combat/SkillSlots';
 
 export type GraphicsSettings = {
   pixelRatio: number;
@@ -262,6 +263,12 @@ export class GameScene {
     this.attackHeld = held && !this.developerMode;
   }
 
+  /** Active-skill hotkey/button entry point. Slots remain empty until abilities are equipped. */
+  requestSkillSlot(_slotIndex: SkillSlotIndex) {
+    if (this.developerMode || !this.playerCharacter) return false;
+    return false;
+  }
+
   requestAttack() {
     if (this.developerMode || !this.playerCharacter) return;
     this.moveTarget = null;
@@ -311,6 +318,14 @@ export class GameScene {
       event.preventDefault();
       this.setAttackHeld(true);
       return;
+    }
+    if (!this.developerMode) {
+      const skillSlot = SKILL_SLOT_BINDINGS.find(slot => slot.key === key);
+      if (skillSlot) {
+        event.preventDefault();
+        this.requestSkillSlot(skillSlot.index);
+        return;
+      }
     }
     if (['w', 'a', 's', 'd'].includes(key)) {
       event.preventDefault();
