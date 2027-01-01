@@ -33,7 +33,7 @@ npm run preview
 - Knight GLB player with idle/walk/run/attack animation selection, procedural sword, swing trail and collision-aware movement.
 - Basic-attack test loop against a training dummy, including hit response, damage numbers and critical feedback.
 - Character attributes, derived stats, XP/level progression and attribute allocation.
-- Developer-only free stat overrides.
+- Developer-only free stat overrides, grouped under Settings > Developer.
 - Unified Settings menu with selectable desktop Mouse & Keyboard / Keyboard Only profiles, optional click-to-attack, nested graphics options, fullscreen and camera zoom actions.
 - Five active-skill HUD slots with profile-specific Q/W/E/R/T or I/O/J/K/L desktop bindings; Space basic attack and mobile joystick/touch controls remain available.
 - Versioned, serializable level definition with structural and entry-to-exit route validation.
