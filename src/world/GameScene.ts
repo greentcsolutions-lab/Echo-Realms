@@ -53,7 +53,7 @@ export class GameScene {
   private mousePointerId: number | null = null;
   private mousePointerX = 0;
   private mousePointerY = 0;
-  private lastMouseMoveDestination: THREE.Vector3 | null = null;
+  private readonly mouseSteerDirection = new THREE.Vector3();
   private controlSettings: ControlSettings;
   private readonly virtualStick = new THREE.Vector2();
   private moveTarget: THREE.Vector3 | null = null;
@@ -405,7 +405,7 @@ export class GameScene {
     this.moveWaypoints.length = 0;
     this.mouseMoveHeld = false;
     this.mousePointerId = null;
-    this.lastMouseMoveDestination = null;
+    this.mouseSteerDirection.set(0, 0, 0);
     this.targetApproachTarget = null;
     this.attackOnArrival = false;
   };
@@ -426,19 +426,26 @@ export class GameScene {
       ? destination : null;
   }
 
-  /** Re-read a held ground pointer every frame so cursor movement continuously steers the knight. */
+  /** Sample the held cursor every frame and steer in its current ground-plane direction. */
   private updateHeldMouseMovement() {
-    if (!this.mouseMoveHeld || this.mousePointerId === null || this.developerMode) return;
+    if (!this.mouseMoveHeld || this.mousePointerId === null || this.developerMode || !this.playerCharacter) {
+      this.mouseSteerDirection.set(0, 0, 0);
+      return;
+    }
     const destination = this.getGroundPoint(this.mousePointerX, this.mousePointerY);
-    if (!destination) return;
-    if (this.lastMouseMoveDestination && this.lastMouseMoveDestination.distanceTo(destination) < 0.22) return;
-    this.lastMouseMoveDestination = destination.clone();
-    const player = this.playerCharacter;
-    const route = player && this.collisionWorld
-      ? this.collisionWorld.findPath(player.position.x, player.position.z, destination.x, destination.z, 0.35)
-      : null;
-    this.moveWaypoints = (route ?? []).map(point => new THREE.Vector3(point.x, 0, point.z));
-    this.moveTarget = this.moveWaypoints.length ? this.moveWaypoints[this.moveWaypoints.length - 1].clone() : null;
+    if (!destination) {
+      this.mouseSteerDirection.set(0, 0, 0);
+      return;
+    }
+    this.mouseSteerDirection.set(
+      destination.x - this.playerCharacter.position.x,
+      0,
+      destination.z - this.playerCharacter.position.z
+    );
+    if (this.mouseSteerDirection.lengthSq() > 0.04) this.mouseSteerDirection.normalize();
+    else this.mouseSteerDirection.set(0, 0, 0);
+    this.moveTarget = null;
+    this.moveWaypoints.length = 0;
   }
 
   /** Choose the shortest collision-safe point on the attack-range ring around a target. */
@@ -481,7 +488,7 @@ export class GameScene {
     this.mousePointerX = event.clientX;
     this.mousePointerY = event.clientY;
     this.mouseMoveHeld = false;
-    this.lastMouseMoveDestination = null;
+    this.mouseSteerDirection.set(0, 0, 0);
     const bounds = canvas.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
     this.pointerNdc.set(
@@ -526,7 +533,7 @@ export class GameScene {
     if (event.pointerType !== 'mouse' || this.mousePointerId !== event.pointerId) return;
     this.mouseMoveHeld = false;
     this.mousePointerId = null;
-    this.lastMouseMoveDestination = null;
+    this.mouseSteerDirection.set(0, 0, 0);
     this.setAttackHeld(false);
   };
 
@@ -800,7 +807,8 @@ export class GameScene {
     if (this.developerMode || !player || deltaSeconds <= 0) return;
     const keyboardMovement = this.controlSettings.desktopProfile === 'keyboard-only';
     const hasKeyboardMove = keyboardMovement && ['w', 'a', 's', 'd'].some(key => this.heldKeys.has(key));
-    const hasDirectMove = hasKeyboardMove || this.virtualStick.lengthSq() > 0.01;
+    const hasDirectMove = hasKeyboardMove || this.virtualStick.lengthSq() > 0.01
+      || this.mouseSteerDirection.lengthSq() > 0.01;
     const target = this.targetApproachTarget;
     const targetIsValid = Boolean(target && this.getCombatTargets().includes(target));
     if (target && !targetIsValid) {
@@ -833,6 +841,7 @@ export class GameScene {
       if (keyboardMovement && this.heldKeys.has('s')) direction.sub(screenUp);
       direction.addScaledVector(screenRight, this.virtualStick.x);
       direction.addScaledVector(screenUp, this.virtualStick.y);
+      direction.add(this.mouseSteerDirection);
       this.moveTarget = null;
       this.moveWaypoints.length = 0;
       this.targetApproachTarget = null;
@@ -890,7 +899,7 @@ export class GameScene {
     this.attackOnArrival = false;
     this.mouseMoveHeld = false;
     this.mousePointerId = null;
-    this.lastMouseMoveDestination = null;
+    this.mouseSteerDirection.set(0, 0, 0);
     if (enabled && this.playerCharacter) {
       this.cameraTarget.set(this.playerCharacter.position.x, 1.2, this.playerCharacter.position.z);
       this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
