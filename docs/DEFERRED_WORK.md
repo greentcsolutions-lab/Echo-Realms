@@ -8,7 +8,7 @@ This file records work that is intentionally not part of the current implementat
 - Data-driven realm/condition/echo modifiers that materially change environment, enemies, encounters and rewards.
 - Real enemy framework, enemy archetypes, AI, navigation, telegraphs, attacks, hit/death states and drops.
 - Combat encounter and boss progression; current target is a training dummy.
-- Populate the four implemented active-skill HUD slots with real abilities; add skill definitions, unlock/equip flow, resource costs and slot reassignment. Q/E/R/F keyboard routing currently reaches empty placeholders only; the cooldown overlay is wired but has no equipped skill timers to display yet.
+- Populate the five implemented active-skill HUD slots with real abilities; add skill definitions, unlock/equip flow, resource costs and slot reassignment. Desktop profile hotkeys currently reach empty placeholders only; the cooldown overlay is wired but has no equipped skill timers to display yet.
 - Inventory, equipment slots, item affixes, loot tables, pickups and reward flow.
 - Enemy/loot rewards and return-to-hub loop.
 - Local character/world persistence, save versioning, import/export.
@@ -32,9 +32,11 @@ This file records work that is intentionally not part of the current implementat
 
 ## Mobile and presentation
 
-- Real-device regression testing for pinch zoom, joystick, attack hold/release and portrait/landscape layout.
+- Real-device regression testing for pinch zoom, joystick, attack hold/release, five-slot skill HUD and portrait/landscape layout.
+- Desktop regression testing for both control profiles, mouse ground targeting, click-to-attack toggle and profile persistence.
 - Mobile browser fullscreen behavior is browser-controlled and cannot be guaranteed.
 - Camera obstruction/occlusion handling.
+- Mouse click-to-move navigation/pathfinding around blocking collision profiles; current direct destination movement stops when a wall or solid prop blocks the straight route.
 - Texture shimmer/vibration at tile-type or architecture transitions remains a known visual issue to revisit; do not silently mark resolved.
 - Automated visual capture, performance budgets and repeatable mobile profiling.
 
