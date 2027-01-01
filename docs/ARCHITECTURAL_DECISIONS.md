@@ -74,3 +74,11 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** Assigning W to both movement and a skill would create ambiguous simultaneous input and make ordinary movement unreliable. The chosen keys provide four dedicated slot bindings without changing the established movement contract.
 
 **Implication:** Keep slot indices and key labels centralized in `src/world/combat/SkillSlots.ts`. If the movement scheme changes later, revisit the mapping deliberately and update the UI, input routing and documentation together. The current slots are placeholders; key routing must not be mistaken for implemented abilities.
+
+## ADR-010 — Exclusive skill actions take priority over basic attacks
+
+**Decision:** Activating an exclusive active skill interrupts ordinary movement and any basic attack immediately. Only one exclusive skill may execute at a time. Buffs and persistent AoE/DoT skills are classified as background actions and do not occupy the exclusive action lock.
+
+**Reason:** Skills should feel deliberate and responsive, with a clear action hierarchy. A player should not be able to overlap two committed attacks/dashes, while passive or persistent effects should not unnecessarily prevent active combat choices.
+
+**Implication:** Keep action ownership in `SkillActionLock` rather than scattering skill-specific checks through input handlers. Character animation completion releases the exclusive lock. Skill cooldowns remain independent from animation playback. GameScene must stop held movement/basic-attack input when an exclusive skill is accepted. Background mode is a policy extension point; individual buff/AoE/DoT execution still needs to be implemented and tested.
