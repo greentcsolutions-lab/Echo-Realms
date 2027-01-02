@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CharacterStats } from '../combat/CharacterStats';
 import { SkillCooldowns } from '../combat/SkillCooldowns';
 import { SkillActionLock } from '../combat/SkillActionLock';
+import { getSkillDefinition } from '../combat/SkillDefinitions';
 import { GroundSurfaceSystem, type GroundSurfaceSample } from '../GroundSurfaceSystem';
 
 /**
@@ -205,9 +206,9 @@ export class PlayerCharacter {
     const changed = this.moving !== moving || (moving && this.running !== running);
     this.moving = moving;
     this.running = running;
-    if (this.activeSkillId === 'cleave' && this.activeSkillRecoveryCancelable && moving) {
-      // Cleave movement cancels only the post-impact recovery, never the committed hit.
-      // Whirlwind already permits movement and should complete its spin naturally.
+    const movementRules = getSkillDefinition(this.activeSkillId)?.movement;
+    if (this.activeSkillRecoveryCancelable && moving && movementRules?.cancelRecoveryOnMovement) {
+      // Recovery cancellation is configured per skill rather than inferred from its ID.
       this.finishActiveSkill();
       this.playLocomotion();
       return;
@@ -227,8 +228,8 @@ export class PlayerCharacter {
    */
   attack() {
     if (!this.canStartAttack || !this.attackAction) return false;
-    // A basic attack can cancel an exclusive skill's recovery after its hit.
-    if (this.activeSkillId && this.activeSkillRecoveryCancelable) this.finishActiveSkill();
+    // A basic attack can cancel recovery only when the active skill allows it.
+    if (this.activeSkillId && this.activeSkillRecoveryCancelable && getSkillDefinition(this.activeSkillId)?.movement.cancelRecoveryOnBasicAttack) this.finishActiveSkill();
     const attackSpeed = this.stats.getSnapshot().attackSpeedMultiplier;
     const baseAnimationDuration = this.attackAction.getClip().duration;
     this.basicAttackCooldownDurationSeconds = baseAnimationDuration / attackSpeed;
@@ -255,8 +256,9 @@ export class PlayerCharacter {
   }
 
   get canStartAttack() {
+    const canCancelSkillRecovery = Boolean(this.activeSkillId && this.activeSkillRecoveryCancelable && getSkillDefinition(this.activeSkillId)?.movement.cancelRecoveryOnBasicAttack);
     return this.loaded && Boolean(this.attackAction)
-      && (!this.skillActionLock.isExclusiveActive || this.activeSkillRecoveryCancelable)
+      && (!this.skillActionLock.isExclusiveActive || canCancelSkillRecovery)
       && this.basicAttackCooldownRemainingSeconds <= 0;
   }
 
@@ -273,23 +275,25 @@ export class PlayerCharacter {
     return this.skillActionLock.isExclusiveActive;
   }
 
-  /** True while Cleave owns the committed hit/recovery phase. */
-  get isCleaveActive() {
-    return this.activeSkillId === 'cleave';
+  /** Whether the active skill permits direct movement input during its committed action. */
+  get allowsMovementInputDuringSkill() {
+    return Boolean(this.activeSkillId && getSkillDefinition(this.activeSkillId)?.movement.allowInputDuringCommit);
   }
 
-  /** Cleave unlocks movement after impact; Whirlwind allows movement throughout. */
+  /** Whether the active skill currently blocks character movement. */
   get isMovementLocked() {
     return this.attackLocked && !this.activeSkillAllowsMovement;
   }
 
   /** Check readiness before GameScene interrupts current movement or inputs. */
-  canActivateExclusiveSkill(skillId: string) {
+  canActivateSkill(skillId: string) {
+    const definition = getSkillDefinition(skillId);
+    if (!definition) return false;
     const hasAnimation = skillId === 'whirlwind'
       ? Boolean(this.whirlwindAction || this.attackAction || this.cleaveAction)
-      : Boolean(this.cleaveAction || this.attackAction);
+      : skillId === 'cleave' ? Boolean(this.cleaveAction || this.attackAction) : false;
     return this.loaded && hasAnimation
-      && this.skillActionLock.canStart('exclusive')
+      && this.skillActionLock.canStart(definition.actionMode)
       && this.skillCooldowns.isReady(skillId);
   }
 
@@ -308,19 +312,18 @@ export class PlayerCharacter {
    * a wider gold trail so the skill remains visually distinct.
    */
   activateCleave(skillId: string, onImpact: () => void) {
-    if (!this.canActivateExclusiveSkill(skillId)) return false;
+    if (!this.canActivateSkill(skillId)) return false;
     const action = this.cleaveAction ?? this.attackAction;
-    if (!action || !this.skillActionLock.acquire(skillId, 'exclusive')) return false;
+    const definition = getSkillDefinition(skillId);
+    if (!action || !definition || !this.skillActionLock.acquire(skillId, definition.actionMode)) return false;
 
     this.interruptBasicAttack();
     this.activeSkillId = skillId;
     this.activeSkillAction = action;
     this.activeSkillImpactHandler = onImpact;
-    // The sword reaches its contact point early in both the authored and fallback swings.
-    // Keep damage and the VFX on this same earlier frame so feedback matches the pose.
-    this.activeSkillImpactFraction = 0.20;
-    this.startSkillCooldown(skillId, 5.0);
-    this.activeSkillAllowsMovement = false;
+    this.activeSkillImpactFraction = definition.impactFraction;
+    this.startSkillCooldown(skillId, definition.cooldownSeconds);
+    this.activeSkillAllowsMovement = definition.movement.allowMovementDuringCommit;
     this.activeSkillRecoveryCancelable = false;
     this.moving = false;
     this.attackLocked = true;
@@ -345,18 +348,19 @@ export class PlayerCharacter {
    * while playing the available sword-attack clip.
    */
   activateWhirlwind(skillId: string, onImpact: () => void) {
-    if (!this.canActivateExclusiveSkill(skillId)) return false;
+    if (!this.canActivateSkill(skillId)) return false;
     const action = this.whirlwindAction ?? this.attackAction ?? this.cleaveAction;
-    if (!action || !this.skillActionLock.acquire(skillId, 'exclusive')) return false;
+    const definition = getSkillDefinition(skillId);
+    if (!action || !definition || !this.skillActionLock.acquire(skillId, definition.actionMode)) return false;
 
     this.interruptBasicAttack();
     this.activeSkillId = skillId;
     this.activeSkillAction = action;
     this.activeSkillImpactHandler = onImpact;
-    this.activeSkillImpactFraction = 0.48;
-    this.activeSkillAllowsMovement = true;
+    this.activeSkillImpactFraction = definition.impactFraction;
+    this.activeSkillAllowsMovement = definition.movement.allowMovementDuringCommit;
     this.activeSkillRecoveryCancelable = false;
-    this.startSkillCooldown(skillId, 4.0);
+    this.startSkillCooldown(skillId, definition.cooldownSeconds);
     this.attackLocked = true;
     this.attackCancelable = false;
     this.attackImpactTriggered = false;
@@ -613,7 +617,8 @@ export class PlayerCharacter {
       this.attackImpactTriggered = true;
       // The hit is committed. Movement and a buffered basic attack may now
       // cancel the remaining recovery without interrupting damage resolution.
-      this.activeSkillAllowsMovement = true;
+      const movementRules = getSkillDefinition(this.activeSkillId)?.movement;
+      this.activeSkillAllowsMovement = movementRules?.allowMovementAfterImpact ?? true;
       this.activeSkillRecoveryCancelable = true;
       this.activeSkillImpactHandler?.();
     } else if (this.attackLocked && !this.activeSkillId && !this.attackImpactTriggered && this.attackAction &&

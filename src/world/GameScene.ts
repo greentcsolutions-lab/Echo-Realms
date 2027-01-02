@@ -7,6 +7,7 @@ import { CharacterStats, type AttributeName, type ItemStatBonuses } from './comb
 import type { CollisionWorld } from './CollisionWorld';
 import { GroundSurfaceSystem } from './GroundSurfaceSystem';
 import { SKILL_SLOT_BINDINGS, type SkillSlotIndex } from './combat/SkillSlots';
+import { getSkillDefinition, type SkillAimInput } from './combat/SkillDefinitions';
 import { DEFAULT_CONTROL_SETTINGS, type ControlSettings } from './input/ControlSettings';
 
 export type GraphicsSettings = {
@@ -91,15 +92,20 @@ export class GameScene {
   private mousePointerX = 0;
   private mousePointerY = 0;
   private readonly mouseSteerDirection = new THREE.Vector3();
-  private readonly cleaveAimIndicator = new THREE.Group();
-  private cleaveAimActive = false;
-  private cleaveAimMode: 'mouse' | 'touch' | null = null;
-  private cleaveAimDirection = 0;
-  private cleaveAimPointerX = 0;
-  private cleaveAimPointerY = 0;
-  private cleaveAimPointerValid = false;
+  private readonly skillAimIndicator = new THREE.Group();
+  private skillAimActive = false;
+  private skillAimMode: 'mouse' | 'touch' | null = null;
+  private skillAimDirection = 0;
+  private skillAimPointerX = 0;
+  private skillAimPointerY = 0;
+  private skillAimPointerValid = false;
+  private skillAimSkillId: string | null = null;
+  private skillAimOriginX = 0;
+  private skillAimOriginY = 0;
+  private skillAimInput: SkillAimInput = 'none';
+  private skillAimReleaseKey: string | null = null;
   /** Keeps WASD movement active until its key is released after a Cleave aim. */
-  private cleaveKeyboardMovementActive = false;
+  private skillAimKeyboardMovementActive = false;
   private controlSettings: ControlSettings;
   private readonly virtualStick = new THREE.Vector2();
   private virtualStickSuppressedUntilNeutral = false;
@@ -139,8 +145,6 @@ export class GameScene {
   private attackHeld = false;
   /** Soft-lock retention thresholds; basic-attack damage uses ATTACK_RANGE independently. */
   private static readonly ATTACK_RANGE = 2.4;
-  private static readonly CLEAVE_RANGE = 3.0;
-  private static readonly CLEAVE_HALF_ANGLE_DEGREES = 78;
   private static readonly TARGET_APPROACH_DISTANCE = 2.15;
   private static readonly SOFT_LOCK_RANGE = 6.5;
   private static readonly LOCK_BREAK_RANGE = 7.5;
@@ -182,13 +186,15 @@ export class GameScene {
 
   /** Build a floor-space Cleave telegraph whose sector exactly matches hit resolution. */
   private createCleaveAimIndicator() {
+    const definition = getSkillDefinition('cleave');
+    const range = definition?.range ?? 3.0;
+    const halfAngleDegrees = definition?.halfAngleDegrees ?? 78;
     const segments = 48;
     const positions = [0, 0, 0];
     const indices: number[] = [];
     for (let i = 0; i <= segments; i++) {
-      const angle = THREE.MathUtils.degToRad(-GameScene.CLEAVE_HALF_ANGLE_DEGREES
-        + (GameScene.CLEAVE_HALF_ANGLE_DEGREES * 2 * i) / segments);
-      positions.push(Math.sin(angle) * GameScene.CLEAVE_RANGE, 0, Math.cos(angle) * GameScene.CLEAVE_RANGE);
+      const angle = THREE.MathUtils.degToRad(-halfAngleDegrees + (halfAngleDegrees * 2 * i) / segments);
+      positions.push(Math.sin(angle) * range, 0, Math.cos(angle) * range);
       if (i > 0) indices.push(0, i, i + 1);
     }
     const sectorGeometry = new THREE.BufferGeometry();
@@ -200,30 +206,30 @@ export class GameScene {
     }));
     sector.name = 'Cleave_Aim_Range_Sector';
     sector.renderOrder = 2;
-    this.cleaveAimIndicator.name = 'Cleave_Aim_Indicator';
-    this.cleaveAimIndicator.add(sector);
-    this.cleaveAimIndicator.visible = false;
-    this.scene.add(this.cleaveAimIndicator);
+    this.skillAimIndicator.name = 'Cleave_Aim_Indicator';
+    this.skillAimIndicator.add(sector);
+    this.skillAimIndicator.visible = false;
+    this.scene.add(this.skillAimIndicator);
   }
 
-  private updateCleaveAimIndicator() {
+  private updateSkillAimIndicator() {
     const player = this.playerCharacter;
     const surfaces = this.groundSurfaceSystem;
-    if (!this.cleaveAimActive || !player || !surfaces) return;
+    if (!this.skillAimActive || !player || !surfaces) return;
     const sample = surfaces.sampleAt(player.position.x, player.position.z, player.groundSurfaceId);
     if (!sample) {
-      this.cleaveAimIndicator.visible = false;
+      this.skillAimIndicator.visible = false;
       return;
     }
-    GroundSurfaceSystem.placeObject(this.cleaveAimIndicator, sample, this.cleaveAimDirection, sample.renderOffset);
-    this.cleaveAimIndicator.visible = true;
+    GroundSurfaceSystem.placeObject(this.skillAimIndicator, sample, this.skillAimDirection, sample.renderOffset);
+    this.skillAimIndicator.visible = true;
   }
 
-  private clearCleaveMovementIntents(preserveDirectMovement = false, preserveMouseMovement = false) {
+  private clearSkillMovementIntents(preserveDirectMovement = false, preserveMouseMovement = false) {
     this.attackHeld = false;
     if (!preserveDirectMovement) {
       this.heldKeys.clear();
-      this.cleaveKeyboardMovementActive = false;
+      this.skillAimKeyboardMovementActive = false;
       this.virtualStickSuppressedUntilNeutral = this.virtualStick.lengthSq() > 0.0001;
       this.virtualStick.set(0, 0);
     }
@@ -242,71 +248,105 @@ export class GameScene {
     this.attackOnArrival = false;
   }
 
-  /** Begin held directional aiming. Touch uses the captured pointer held on the Cleave HUD button. */
-  beginCleaveAim(mode: 'mouse' | 'touch') {
+  /** Begin a skill's configured held-aim input. Touch origins are local to the HUD press. */
+  beginSkillAim(skillId: string, mode: 'mouse' | 'touch', originX?: number, originY?: number, releaseKey?: string) {
     const player = this.playerCharacter;
-    if (this.developerMode || !player || this.cleaveAimActive || !player.canActivateExclusiveSkill('cleave')) return false;
-    if (mode === 'mouse' && this.controlSettings.desktopProfile !== 'mouse-keyboard') return false;
+    const definition = getSkillDefinition(skillId);
+    if (this.developerMode || !player || this.skillAimActive || !definition || !player.canActivateSkill(skillId)) return false;
+    const aimInput = mode === 'touch' ? definition.aim.touch : definition.aim.mouseKeyboard;
+    if (aimInput === 'none' || (mode === 'mouse' && this.controlSettings.desktopProfile !== 'mouse-keyboard')) return false;
     if (!player.prepareForSkillAim()) return false;
-    // Aiming cancels attack/target navigation, but it must not synthesize a
-    // mouse release. The pointer temporarily controls aim and steering resumes
-    // from its latest position when the aim/committed movement lock ends.
-    this.lastMovementResetReason = this.mouseMoveHeld
-      ? 'Held mouse steering preserved; temporarily paused for Cleave aim'
-      : 'No held mouse-steering intent when Cleave aim started';
-    this.clearCleaveMovementIntents(true, true);
-    this.cleaveAimActive = true;
-    this.cleaveAimMode = mode;
-    this.cleaveAimPointerValid = false;
-    this.cleaveAimDirection = player.getFacing();
-    this.cleaveAimIndicator.visible = true;
-    this.updateCleaveAimIndicator();
+    this.lastMovementResetReason = this.mouseMoveHeld ? 'Held mouse steering preserved; temporarily paused for skill aim' : 'No held mouse-steering intent when skill aim started';
+    this.clearSkillMovementIntents(true, true);
+    this.skillAimActive = true;
+    this.skillAimSkillId = skillId;
+    this.skillAimMode = mode;
+    this.skillAimInput = aimInput;
+    this.skillAimReleaseKey = releaseKey ?? null;
+    this.skillAimOriginX = originX ?? 0;
+    this.skillAimOriginY = originY ?? 0;
+    this.skillAimPointerValid = false;
+    this.skillAimDirection = player.getFacing();
+    this.skillAimIndicator.visible = true;
+    this.updateSkillAimIndicator();
     return true;
   }
 
-  updateCleaveAim(clientX: number, clientY: number) {
-    if (!this.cleaveAimActive || !this.playerCharacter) return;
-    this.cleaveAimPointerX = clientX;
-    this.cleaveAimPointerY = clientY;
-    this.cleaveAimPointerValid = true;
+  /** Update aim using either local touch displacement or an absolute world pointer. */
+  updateSkillAim(clientX: number, clientY: number) {
+    if (!this.skillAimActive || !this.playerCharacter) return;
+    this.skillAimPointerX = clientX;
+    this.skillAimPointerY = clientY;
+    if (this.skillAimInput === 'relative-drag') {
+      const deltaX = clientX - this.skillAimOriginX;
+      const deltaY = clientY - this.skillAimOriginY;
+      if (deltaX * deltaX + deltaY * deltaY < 64) return;
+      const screenRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+      const screenUp = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+      screenRight.y = 0; screenUp.y = 0;
+      if (screenRight.lengthSq() < 0.0001 || screenUp.lengthSq() < 0.0001) return;
+      screenRight.normalize(); screenUp.normalize();
+      const direction = screenRight.multiplyScalar(deltaX).addScaledVector(screenUp, -deltaY);
+      if (direction.lengthSq() < 0.0001) return;
+      direction.normalize();
+      this.skillAimDirection = Math.atan2(direction.x, direction.z);
+      this.skillAimPointerValid = true;
+      this.updateSkillAimIndicator();
+      return;
+    }
+    if (this.skillAimInput !== 'world-pointer') return;
     const point = this.getGroundPoint(clientX, clientY);
     if (!point) return;
     const dx = point.x - this.playerCharacter.position.x;
     const dz = point.z - this.playerCharacter.position.z;
     if (dx * dx + dz * dz < 0.04) return;
-    this.cleaveAimDirection = Math.atan2(dx, dz);
-    this.updateCleaveAimIndicator();
+    this.skillAimDirection = Math.atan2(dx, dz);
+    this.skillAimPointerValid = true;
+    this.updateSkillAimIndicator();
   }
 
-  /** Release commits the last preview direction; cancellation spends no cooldown. */
-  finishCleaveAim(activate: boolean) {
-    if (!this.cleaveAimActive) return false;
+  /** Release commits the current direction; cancellation spends no cooldown. */
+  finishSkillAim(activate: boolean) {
+    if (!this.skillAimActive) return false;
     const player = this.playerCharacter;
-    if (this.cleaveAimPointerValid) {
-      this.updateCleaveAim(this.cleaveAimPointerX, this.cleaveAimPointerY);
+    if (this.skillAimInput === 'world-pointer' && this.skillAimPointerValid) this.updateSkillAim(this.skillAimPointerX, this.skillAimPointerY);
+    const skillId = this.skillAimSkillId;
+    const direction = this.skillAimDirection;
+    this.skillAimActive = false;
+    this.skillAimSkillId = null;
+    this.skillAimMode = null;
+    this.skillAimInput = 'none';
+    this.skillAimReleaseKey = null;
+    this.skillAimPointerValid = false;
+    this.skillAimIndicator.visible = false;
+    if (!activate || !player || !skillId || !player.canActivateSkill(skillId)) return false;
+    return this.activateSkill(skillId, direction);
+  }
+
+  private activateSkill(skillId: string, direction?: number) {
+    const player = this.playerCharacter;
+    const definition = getSkillDefinition(skillId);
+    if (!player || !definition || !player.canActivateSkill(skillId)) return false;
+    if (definition.targeting === 'directional-area') {
+      if (typeof direction === 'number') player.setFacing(direction);
+      return player.activateCleave(skillId, () => this.resolvePlayerCleave());
     }
-    const direction = this.cleaveAimDirection;
-    this.cleaveAimActive = false;
-    this.cleaveAimMode = null;
-    this.cleaveAimPointerValid = false;
-    this.cleaveAimIndicator.visible = false;
-    if (!activate || !player || !player.canActivateExclusiveSkill('cleave')) return false;
-    player.setFacing(direction);
-    return player.activateCleave('cleave', () => this.resolvePlayerCleave());
+    if (definition.targeting === 'self-centered-area') return player.activateWhirlwind(skillId, () => this.resolvePlayerWhirlwind());
+    return false;
   }
 
-  private activateCleaveWithAutoTarget() {
+  private activateSkillWithAutoTarget(skillId: string) {
     const player = this.playerCharacter;
-    if (!player || !player.canActivateExclusiveSkill('cleave')) return false;
-    this.lastMovementResetReason = this.mouseMoveHeld
-      ? 'Held mouse steering preserved through Cleave activation'
-      : this.lastMovementResetReason;
-    this.clearCleaveMovementIntents(false, true);
-    const target = this.getNearestCombatTarget();
-    if (target) player.setFacing(Math.atan2(target.position.x - player.position.x, target.position.z - player.position.z));
-    return player.activateCleave('cleave', () => this.resolvePlayerCleave());
+    const definition = getSkillDefinition(skillId);
+    if (!player || !definition || !player.canActivateSkill(skillId)) return false;
+    if (definition.targeting === 'directional-area') {
+      this.lastMovementResetReason = this.mouseMoveHeld ? 'Held mouse steering preserved through skill activation' : this.lastMovementResetReason;
+      this.clearSkillMovementIntents(false, true);
+      const target = this.getNearestCombatTarget();
+      if (target) player.setFacing(Math.atan2(target.position.x - player.position.x, target.position.z - player.position.z));
+    }
+    return this.activateSkill(skillId);
   }
-
 
   private createRenderer() {
     const renderer = new THREE.WebGLRenderer({ antialias: this.graphicsSettings.antialias, alpha: false, powerPreference: 'low-power' });
@@ -404,7 +444,7 @@ export class GameScene {
   }
 
   private buildRealm(index: number) {
-    this.finishCleaveAim(false);
+    this.finishSkillAim(false);
     this.playerCharacter?.dispose();
     this.playerCharacter = null;
     this.clearTrainingDummies();
@@ -522,8 +562,9 @@ export class GameScene {
     if (!player || this.realmIndex === 2) return;
     const facing = player.getFacing();
     const forward = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));
-    const range = GameScene.CLEAVE_RANGE;
-    const baseDamage = Math.max(1, Math.round(20 * 1.5 * player.stats.getSnapshot().physicalDamageMultiplier));
+    const definition = getSkillDefinition('cleave');
+    const range = definition?.range ?? 3.0;
+    const baseDamage = Math.max(1, Math.round(20 * (definition?.damageMultiplier ?? 1.5) * player.stats.getSnapshot().physicalDamageMultiplier));
 
     for (const target of this.getCombatTargets()) {
       const offset = new THREE.Vector3(
@@ -538,7 +579,7 @@ export class GameScene {
       if (distance < 0.001) continue;
       // Measure the shortest ground-plane distance from the target's circular
       // footprint to the exact sector (two radial edges plus the outer arc).
-      const halfAngle = THREE.MathUtils.degToRad(GameScene.CLEAVE_HALF_ANGLE_DEGREES);
+      const halfAngle = THREE.MathUtils.degToRad(definition?.halfAngleDegrees ?? 78);
       const targetDirection = offset.divideScalar(distance);
       const targetAngle = Math.acos(THREE.MathUtils.clamp(forward.dot(targetDirection), -1, 1));
       let closestDistanceSquared: number;
@@ -573,8 +614,9 @@ export class GameScene {
     const player = this.playerCharacter;
     if (!player || this.realmIndex === 2) return;
     // Match the radius of the entrance-room half-circle dummy formation.
-    const range = 3.2;
-    const baseDamage = Math.max(1, Math.round(20 * player.stats.getSnapshot().physicalDamageMultiplier));
+    const definition = getSkillDefinition('whirlwind');
+    const range = definition?.range ?? 3.2;
+    const baseDamage = Math.max(1, Math.round(20 * (definition?.damageMultiplier ?? 1) * player.stats.getSnapshot().physicalDamageMultiplier));
 
     for (const target of this.getCombatTargets()) {
       const distance = Math.hypot(target.position.x - player.position.x, target.position.z - player.position.z);
@@ -639,7 +681,7 @@ export class GameScene {
     // UI-only preferences (such as debug-monitor visibility) must not interrupt
     // gameplay input, cancel an aim, or clear held movement.
     if (!inputSettingsChanged) return;
-    this.finishCleaveAim(false);
+    this.finishSkillAim(false);
     this.clearKeys();
     this.moveWaypoints.length = 0;
     this.targetApproachTarget = null;
@@ -662,7 +704,7 @@ export class GameScene {
   setAttackHeld(held: boolean) {
     // Holding basic attack during a committed skill buffers the next swing.
     // GameScene only starts it once PlayerCharacter exposes a cancelable recovery.
-    this.attackHeld = held && !this.developerMode && !this.cleaveAimActive;
+    this.attackHeld = held && !this.developerMode && !this.skillAimActive;
   }
 
   /** Current cooldown presentation data for the four HUD slots. */
@@ -677,31 +719,23 @@ export class GameScene {
   /** Route an equipped skill through its action policy and skill-specific movement rules. */
   requestSkillSlot(slotIndex: SkillSlotIndex) {
     const player = this.playerCharacter;
-    if (this.developerMode || !player || this.cleaveAimActive) return false;
+    if (this.developerMode || !player || this.skillAimActive) return false;
     const slot = SKILL_SLOT_BINDINGS.find(entry => entry.index === slotIndex);
-    if (!slot?.skillId || !player.canActivateExclusiveSkill(slot.skillId)) return false;
-
-    if (slot.skillId === 'cleave') return this.activateCleaveWithAutoTarget();
-
-    if (slot.skillId === 'whirlwind') {
-      // Whirlwind never acquires or faces a soft-locked target. Keep ordinary
-      // movement input/pathing intact, but cancel any target-approach intent.
-      this.attackHeld = false;
-      this.selectedAttackTarget = null;
-      if (this.targetApproachTarget) {
-        this.moveTarget = null;
-        this.moveWaypoints.length = 0;
-      }
-      this.targetApproachTarget = null;
-      this.attackOnArrival = false;
-      return player.activateWhirlwind(slot.skillId, () => this.resolvePlayerWhirlwind());
+    const definition = getSkillDefinition(slot?.skillId);
+    if (!slot?.skillId || !definition || !player.canActivateSkill(slot.skillId)) return false;
+    const input = definition.aim[this.controlSettings.desktopProfile === 'keyboard-only' ? 'keyboardOnly' : 'mouseKeyboard'];
+    if (input === 'auto-target') return this.activateSkillWithAutoTarget(slot.skillId);
+    if (input === 'world-pointer' || input === 'relative-drag') return false;
+    if (definition.targeting === 'self-centered-area') {
+      this.attackHeld = false; this.selectedAttackTarget = null;
+      if (this.targetApproachTarget) { this.moveTarget = null; this.moveWaypoints.length = 0; }
+      this.targetApproachTarget = null; this.attackOnArrival = false;
     }
-
-    return false;
+    return this.activateSkill(slot.skillId);
   }
 
   requestAttack() {
-    if (this.developerMode || !this.playerCharacter || this.cleaveAimActive || !this.playerCharacter.canStartAttack) return;
+    if (this.developerMode || !this.playerCharacter || this.skillAimActive || !this.playerCharacter.canStartAttack) return;
     if (!this.targetApproachTarget) {
       this.moveTarget = null;
       this.moveWaypoints.length = 0;
@@ -798,16 +832,16 @@ export class GameScene {
     const key = event.key.toLowerCase();
     this.lastInputEvent = `keydown ${event.key}`;
     this.lastInputEventAt = performance.now();
-    if (this.cleaveAimActive || this.playerCharacter?.isCleaveActive) {
+    if (this.skillAimActive || this.playerCharacter?.allowsMovementInputDuringSkill) {
       if (['w', 'a', 's', 'd'].includes(key)) {
         event.preventDefault();
-        this.cleaveKeyboardMovementActive = true;
+        this.skillAimKeyboardMovementActive = true;
         this.heldKeys.add(key);
         this.moveTarget = null;
         this.moveWaypoints.length = 0;
         return;
       }
-      if (this.cleaveAimActive) {
+      if (this.skillAimActive) {
         event.preventDefault();
         return;
       }
@@ -829,8 +863,10 @@ export class GameScene {
     );
     if (skillSlot) {
       event.preventDefault();
-      if (skillSlot.skillId === 'cleave' && this.controlSettings.desktopProfile === 'mouse-keyboard') this.beginCleaveAim('mouse');
-      else this.requestSkillSlot(skillSlot.index);
+      const definition = getSkillDefinition(skillSlot.skillId);
+      if (skillSlot.skillId && definition?.aim.mouseKeyboard === 'world-pointer' && this.controlSettings.desktopProfile === 'mouse-keyboard') {
+        this.beginSkillAim(skillSlot.skillId, 'mouse', undefined, undefined, key);
+      } else this.requestSkillSlot(skillSlot.index);
       return;
     }
     if (this.controlSettings.desktopProfile === 'keyboard-only' && ['w', 'a', 's', 'd'].includes(key)) {
@@ -848,10 +884,9 @@ export class GameScene {
     this.heldKeys.delete(key);
     if (event.code === 'Space') this.setAttackHeld(false);
     if (['w', 'a', 's', 'd'].includes(key) && !['w', 'a', 's', 'd'].some(moveKey => this.heldKeys.has(moveKey))) {
-      this.cleaveKeyboardMovementActive = false;
+      this.skillAimKeyboardMovementActive = false;
     }
-    if (key === 'q' && this.controlSettings.desktopProfile === 'mouse-keyboard'
-      && this.cleaveAimActive && this.cleaveAimMode === 'mouse') this.finishCleaveAim(true);
+    if (this.skillAimActive && this.skillAimMode === 'mouse' && key === this.skillAimReleaseKey) this.finishSkillAim(true);
   };
 
   private trackPointerInput = (event: PointerEvent) => {
@@ -862,10 +897,10 @@ export class GameScene {
   };
 
   private clearKeys = () => {
-    this.finishCleaveAim(false);
+    this.finishSkillAim(false);
     this.setAttackHeld(false);
     this.heldKeys.clear();
-    this.cleaveKeyboardMovementActive = false;
+    this.skillAimKeyboardMovementActive = false;
     this.moveTarget = null;
     this.moveWaypoints.length = 0;
     this.mouseMoveHeld = false;
@@ -917,7 +952,7 @@ export class GameScene {
 
   /** Sample the held cursor each frame; hovering a target changes movement into attack intent. */
   private updateHeldMouseMovement() {
-    if (!this.mouseMoveHeld || this.mousePointerId === null || this.developerMode || this.cleaveAimActive || !this.playerCharacter || this.playerCharacter.isMovementLocked) {
+    if (!this.mouseMoveHeld || this.mousePointerId === null || this.developerMode || this.skillAimActive || !this.playerCharacter || this.playerCharacter.isMovementLocked) {
       this.mouseSteerDirection.set(0, 0, 0);
       return;
     }
@@ -1008,8 +1043,8 @@ export class GameScene {
       canvas.focus({ preventScroll: true });
       if (event.cancelable) event.preventDefault();
     }
-    if (this.cleaveAimActive) {
-      if (event.pointerType === 'mouse' && this.cleaveAimMode === 'mouse') this.updateCleaveAim(event.clientX, event.clientY);
+    if (this.skillAimActive) {
+      if (this.skillAimMode === 'mouse') this.updateSkillAim(event.clientX, event.clientY);
       return;
     }
     if (event.button !== 0 || event.pointerType !== 'mouse' || this.developerMode
@@ -1060,16 +1095,15 @@ export class GameScene {
   };
 
   private canvasPointerMove = (event: PointerEvent) => {
-    if (event.pointerType !== 'mouse') return;
-    if (this.cleaveAimActive && this.cleaveAimMode === 'mouse') {
+    if (this.skillAimActive && this.skillAimMode === 'mouse') {
       // Track the same physical pointer for both aim and any held ground-steer
       // input so steering can resume without requiring a new mouse press.
       this.mousePointerX = event.clientX;
       this.mousePointerY = event.clientY;
-      this.updateCleaveAim(event.clientX, event.clientY);
+      this.updateSkillAim(event.clientX, event.clientY);
       return;
     }
-    if (this.mousePointerId !== event.pointerId) return;
+    if (event.pointerType !== 'mouse' || this.mousePointerId !== event.pointerId) return;
     this.mousePointerX = event.clientX;
     this.mousePointerY = event.clientY;
   };
@@ -1114,7 +1148,7 @@ export class GameScene {
   }
 
   private pinchStart = (event: TouchEvent) => {
-    if (this.cleaveAimActive) {
+    if (this.skillAimActive) {
       this.pinchStartDistance = 0;
       event.preventDefault();
       return;
@@ -1131,7 +1165,7 @@ export class GameScene {
   };
 
   private pinchMove = (event: TouchEvent) => {
-    if (this.cleaveAimActive) {
+    if (this.skillAimActive) {
       event.preventDefault();
       return;
     }
@@ -1444,10 +1478,10 @@ export class GameScene {
     else this.updateCameraFollow();
     // Use the updated camera and player position so a stationary pointer keeps
     // aiming at the same screen-space point while the knight repositions.
-    if (this.cleaveAimActive && this.cleaveAimPointerValid) {
-      this.updateCleaveAim(this.cleaveAimPointerX, this.cleaveAimPointerY);
+    if (this.skillAimActive && this.skillAimMode === 'mouse' && this.skillAimPointerValid) {
+      this.updateSkillAim(this.skillAimPointerX, this.skillAimPointerY);
     }
-    this.updateCleaveAimIndicator();
+    this.updateSkillAimIndicator();
     this.applyCameraShake();
     this.renderer.render(this.scene, this.camera);
   };
@@ -1458,7 +1492,7 @@ export class GameScene {
     // Mouse & Keyboard normally uses cursor steering, but WASD remains active
     // alongside Cleave aim and its committed hit/recovery phase.
     const keyboardMovement = this.controlSettings.desktopProfile === 'keyboard-only'
-      || this.cleaveAimActive || this.cleaveKeyboardMovementActive || player.isCleaveActive;
+      || this.skillAimActive || this.skillAimKeyboardMovementActive || player.allowsMovementInputDuringSkill;
     const hasKeyboardMove = keyboardMovement && ['w', 'a', 's', 'd'].some(key => this.heldKeys.has(key));
     const hasDirectMove = hasKeyboardMove || this.virtualStick.lengthSq() > 0.01
       || this.mouseSteerDirection.lengthSq() > 0.01;
@@ -1546,7 +1580,7 @@ export class GameScene {
   }
 
   setDeveloperMode(enabled: boolean) {
-    this.finishCleaveAim(false);
+    this.finishSkillAim(false);
     this.developerMode = enabled;
     this.setAttackHeld(false);
     this.heldKeys.clear();
@@ -1592,8 +1626,8 @@ export class GameScene {
       heldKeys: [...this.heldKeys].sort().join(' ') || '—',
       virtualStickMagnitude: Number(this.virtualStick.length().toFixed(2)),
       moveTargetActive: this.moveTarget !== null || this.moveWaypoints.length > 0,
-      cleaveAimActive: this.cleaveAimActive,
-      cleaveAimMode: this.cleaveAimMode ?? '—',
+      skillAimActive: this.skillAimActive,
+      skillAimMode: this.skillAimMode ?? '—',
       movementLocked: player?.isMovementLocked ?? false,
       playerAttacking: player?.isAttacking ?? false,
       movementSpeed: Number(this.measuredMovementSpeed.toFixed(2)),
@@ -1633,7 +1667,7 @@ export class GameScene {
 
   dispose() {
     cancelAnimationFrame(this.frame);
-    this.finishCleaveAim(false);
+    this.finishSkillAim(false);
     window.removeEventListener('keydown', this.suppressBrowserDefaults, true);
     window.removeEventListener('keydown', this.keyDown);
     window.removeEventListener('keyup', this.keyUp);
@@ -1654,14 +1688,14 @@ export class GameScene {
     this.clearTrainingDummies();
     this.collisionWorld = null;
     this.groundSurfaceSystem = null;
-    this.cleaveAimIndicator.traverse(object => {
+    this.skillAimIndicator.traverse(object => {
       const renderable = object as THREE.Mesh;
       if (!('geometry' in renderable) || !('material' in renderable)) return;
       renderable.geometry.dispose();
       const materials = Array.isArray(renderable.material) ? renderable.material : [renderable.material];
       materials.forEach(material => material.dispose());
     });
-    this.cleaveAimIndicator.removeFromParent();
+    this.skillAimIndicator.removeFromParent();
     this.unbindCanvasBrowserGuards(this.renderer.domElement);
     this.unbindCanvasTouchControls(this.renderer.domElement);
     this.renderer.domElement.removeEventListener('wheel', this.wheel);
