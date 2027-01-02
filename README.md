@@ -29,7 +29,7 @@ npm run preview
 - Two selectable realm environments: Shattered Reach and Hollow March.
 - Seeded procedural tile topology with a primary route, side branches, walkable clearings, entrance and exit; the entrance begins in a fixed 36 × 36 m training chamber.
 - Modular environment geometry, floor chunks, exposed-edge wall runs, portal and biome ground.
-- X/Z collision world with walkable regions, solid boundaries, configurable collision profiles, continuous held-cursor movement and collision-aware target approach around generated-map corners. A separate mesh-derived ground-surface sampler resolves floor contact height and normal for the player, training dummies, pointer aiming and grounded presentation without assuming a fixed floor Y.
+- X/Z collision world with walkable regions, solid boundaries, configurable collision profiles, continuous held-cursor movement and collision-aware target approach around generated-map corners. A separate mesh-derived ground-surface sampler resolves floor contact height and normal for the player, training dummies, walls, braziers, doorway/portal fixtures, pointer aiming and grounded presentation without assuming a fixed floor Y.
 - Knight GLB player with idle/walk/run/attack animation selection, procedural sword, swing trail and collision-aware movement.
 - Basic-attack, Cleave and Whirlwind test loop in a fixed entrance-room layout: one solo dummy, a row of three and an entrance-open half-circle of six, all positioned in side bays outside the clear main-route lane. Basic attacks only damage targets within 2.4 m; Cleave has a 3.0 m forward-arc range. Each dummy has independent health and hit feedback.
 - Character attributes, derived stats, XP/level progression and attribute allocation.
