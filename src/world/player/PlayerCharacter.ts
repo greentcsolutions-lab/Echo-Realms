@@ -501,7 +501,7 @@ export class PlayerCharacter {
       const ageFade = THREE.MathUtils.clamp(1 - sample.age / this.trailLifetime, 0, 1);
       // Active skills use exactly twice the basic-attack ribbon half-width.
       const ribbonHalfWidth = this.activeSkillId ? 0.15 : 0.075;
-      const taper = 0.025 + ribbonHalfWidth * progress;
+      const taper = ribbonHalfWidth * (0.33 + 0.67 * progress);
       const tangent = i < count - 1
         ? samples[i + 1].position.clone().sub(sample.position)
         : (count > 1 ? sample.position.clone().sub(samples[i - 1].position) : new THREE.Vector3(0, 0, 1));
