@@ -31,11 +31,11 @@ Locomotion playback time scale is refreshed from the same move-speed multiplier 
 
 ## Basic attack prototype
 
-The current combat targets are training dummies, not autonomous enemies. The player uses a held attack input; desktop input and mobile attack control are routed through GameScene. A Mouse & Keyboard target click explicitly selects that dummy and creates a collision-safe approach route to a point inside the configured attack range. The knight stops there, faces the clicked target and begins one basic attack on arrival. Keeping the target click held repeats attacks; releasing prevents subsequent repeats while preserving the approach and the first attack request. For ordinary basic attacks without an active click-to-attack approach, GameScene re-evaluates the target on every swing and prioritizes the nearest dummy already inside attack range; a previous soft-lock cannot pull the knight away from a closer in-range target. Only when no dummy is in attack range does the previous valid soft-lock/nearest engagement target guide facing. The player attack animation triggers its impact callback at 24% of the clip duration, where the same target-priority rule is applied again before damage.
+The current combat targets are training dummies, not autonomous enemies. The player uses a held attack input; desktop input and mobile attack control are routed through GameScene. A Mouse & Keyboard target click explicitly selects that dummy and creates a collision-safe approach route to a point inside the configured attack range. The knight stops there, faces the clicked target and begins one basic attack on arrival. Keeping the target click held repeats attacks; releasing prevents subsequent repeats while preserving the approach and the first attack request. For ordinary basic attacks without an active click-to-attack approach, GameScene re-evaluates the target on every swing and selects only the nearest dummy already inside the actual hit range. A previous soft-lock is never used as a damage fallback, so a target outside range cannot take damage merely because it remains selected. An explicit click-to-attack approach remains authoritative when its chosen target enters range. The player attack animation triggers its impact callback at 24% of the clip duration, where the same strict in-range check is applied again before damage.
 
 Current prototype behavior visible in source:
-- Attack range: 3.9 world units.
-- Soft-lock engagement range: 6.5; lock break range: 7.5.
+- Basic-attack hit range: 2.4 world units (center-to-center); click-to-attack approaches to 2.15 units.
+- Soft-lock engagement range: 6.5; lock break range: 7.5. Soft-lock may guide target awareness, but it does not extend the damage range.
 - Base hit damage: 20 multiplied by the physical-damage multiplier.
 - Critical chance: 10%; critical damage is 2× base damage.
 - Dummy health is restored when depleted so repeated testing can continue.
@@ -53,11 +53,11 @@ This is a combat-sandbox proof of attack timing and feedback. It is not a comple
 
 Cleave is a forward-facing sword sweep intended to hit multiple targets in a short arc:
 - Damage is 1.5× the normal basic-attack base (30 before physical-damage modifiers), with the existing 10% critical chance and 2× critical damage.
-- Hit range is 4.35 world units, with a widened 78-degree half-angle from the character's facing direction (156 degrees total).
+- Hit range is 3.0 world units, with a widened 78-degree half-angle from the character's facing direction (156 degrees total).
 - Base cooldown is 5 seconds. Cooldown Reduction modifies the timer only, not animation playback speed.
 - Damage is resolved during the animation: at 34% of a dedicated Cleave clip, or 31% of the fallback clip.
 - The character loader prefers an authored clip whose name matches Cleave/heavy-swing patterns. If none exists, it uses the basic sword clip at 0.84× playback speed and a wider warm-gold sword trail. This fallback distinguishes the skill without assuming the current GLB contains a dedicated Cleave animation.
-- The combat sandbox currently contains ten training dummies: the original solo target, a wider-spaced row of three and an entrance-open half-circle of six. Their positions are spread farther along the entrance-to-exit axis and across the 12 m path width to make each formation easier to approach and distinguish. The half-circle's curved line faces away from the entrance, leaving a clear approach opening for the player. Every dummy is registered as an independent combat target with its own health bar, health, hit flash/reaction and damage-number origin. Health bars billboard above each dummy and update as its health changes. Cleave evaluates each target independently, so one swing can damage several targets inside its range and widened forward arc. These remain test dummies, not an enemy roster or enemy AI.
+- The combat sandbox begins in a fixed 36 × 36 m (9 × 9 tile) entrance chamber. Its ten training dummies use a fixed pattern: the original solo target, a wider-spaced row of three and an entrance-open half-circle of six. The chamber is authored in the tile topology and rotates with the generated map; the remaining realm stays procedural. The half-circle's curved line faces away from the entrance, leaving a clear approach opening for the player. Every dummy is registered as an independent combat target with its own health bar, health, hit flash/reaction and damage-number origin. Health bars billboard above each dummy and update as its health changes. Cleave evaluates each target independently, so one swing can damage several targets inside its range and widened forward arc. These remain test dummies, not an enemy roster or enemy AI.
 
 ### Action priority and interruption
 

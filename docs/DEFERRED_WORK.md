@@ -33,7 +33,7 @@ This file records work that is intentionally not part of the current implementat
 ## Mobile and presentation
 
 - Real-device regression testing for pinch zoom, joystick, attack hold/release (including confirmation that a long press does not open native text-selection/touch-callout UI), five-slot skill HUD and portrait/landscape layout.
-- Desktop regression testing for both control profiles, held-cursor steering, target approach to attack range, click-to-attack toggle, attack hold/release and profile persistence. Include a regression case where the player is beside one dummy group while a previously soft-locked dummy remains nearby: ordinary basic attacks must face and hit the nearest in-range dummy, while explicit click-to-attack must continue honoring the clicked target.
+- Desktop regression testing for both control profiles, held-cursor steering, target approach to the shortened 2.4 m basic-attack range, click-to-attack toggle, attack hold/release and profile persistence. Verify that a previously soft-locked dummy outside hit range never takes damage, the nearest in-range dummy is hit, and explicit click-to-attack still honors its chosen target after approaching.
 - Mobile browser fullscreen behavior is browser-controlled and cannot be guaranteed.
 - Camera obstruction/occlusion handling.
 - Expand target approach beyond the generated regular tile graph: weighted terrain costs, moving-obstacle replanning, diagonal shortcuts where safe, and reusable navigation metadata for authored levels. Target routes are planned at selection time rather than continuously replanned for moving targets. Held mouse steering is directional and collision-resolved but does not yet auto-route around walls.
@@ -45,7 +45,7 @@ This file records work that is intentionally not part of the current implementat
 - Measure representative frame time, draw calls, triangle count and texture memory on target desktop/mobile devices.
 - Expand automated asset checks beyond manifest/file/GLB-header validation.
 - Add runtime screenshot/contact-sheet workflow and GLB structural inspection.
-- Test many world seeds for route quality, collision integrity, wall gaps and spawn/exit accessibility.
+- Test many world seeds for route quality, collision integrity, wall gaps and spawn/exit accessibility. Verify the fixed 9 × 9 entrance chamber remains enclosed and all ten training-dummy footprints remain inside its walkable floor for every cardinal room orientation.
 
 ## How to maintain this list
 

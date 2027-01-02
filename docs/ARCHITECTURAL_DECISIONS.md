@@ -123,3 +123,12 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** A sticky soft-lock must not make the character turn away from a nearby target and attack a farther one. Explicit target clicks are intentional player selection and should remain authoritative while their approach/attack intent is active.
 
 **Implication:** Keep target choice in GameScene, apply the same priority rule both when starting the attack and when resolving its animation-timed impact, and regression-test switching from a previously selected dummy to a closer in-range dummy. The current training-dummy positions are also spread farther apart to make the solo, row and open half-circle formations easier to read and enter.
+
+
+## ADR-016 — Use a fixed authored entrance training chamber
+
+**Decision:** Keep the first room as a deterministic 9 × 9 tile (36 × 36 m) chamber around the entrance, with a fixed ten-dummy pattern. Rotate the chamber with the generated map, but do not procedurally resize or reposition its test formations. Validate every dummy's circular footprint against the room's walkable collision data before adding it to the scene.
+
+**Reason:** Training targets are a controlled combat test fixture. Allowing them to be placed independently of the generated floor caused targets to appear beyond the room walls. A fixed topology footprint makes the floor, wall perimeter and collision bounds agree, while preserving procedural exploration after the first room.
+
+**Implication:** Keep the room footprint in `TileMapGenerator`, derive floor/walls/collision from the same `walkableCells` in `WorldGenerator`, and keep the target layout in `GameScene`. Preserve the doorway as the intended entrance opening and ensure future changes to target positions or footprint radius remain inside `CollisionWorld.canOccupy`. This is a prototype training space, not a general authored-level editor or encounter-placement system.

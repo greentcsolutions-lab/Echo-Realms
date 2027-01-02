@@ -37,11 +37,20 @@ The key invariant is connectivity: every primary path step must be adjacent (Man
 - Chunked `InstancedMesh` floor groups using 4 m cells. Chunks have independent bounding spheres for frustum culling.
 - Wall runs derived from exposed walkable-cell edges. A wall is not generated on an edge where the neighboring cell is walkable.
 - Entry doorway geometry and a portal at the exit/sanctum.
+- A fixed 9 × 9 tile (36 × 36 m) entrance training chamber. Its floor cells are authored in the tile topology, rotated with the generated map, and enclosed by the same exposed-edge wall assembly as every other room.
 - Occasional braziers on qualifying straight corridor wall edges.
 - A non-walkable surrounding ground plane with a biome-specific appearance.
 - Environment asset placement records outside walkable tiles; GameScene registers their collision profiles independently of when their visuals are visible.
 
 Static wall/doorway meshes are merged by material in spatial chunks. The current code intentionally keeps several possible landmark architecture families disabled; do not assume every semantic landmark enum currently renders a fully dressed landmark.
+
+## Fixed entrance training chamber
+
+The first room is deliberately set-designed rather than procedurally sized. `TileMapGenerator` adds a 9 × 9 cell rectangle around the entrance (36 × 36 m at the standard 4 m tile size). The rectangle extends two cells behind the entrance and six cells forward, with four cells of clearance on either side. It is rotated together with the rest of the generated topology, so the doorway and the room's forward axis remain aligned.
+
+Branch attachment starts beyond the chamber so a random branch cannot punch an unplanned opening through its side or front walls. `WorldGenerator` creates floor tiles and walkable collision rectangles from this exact cell set, then derives walls from exposed edges. The doorway is the intentional opening in the rear wall.
+
+`GameScene` places the existing ten-dummy test pattern at fixed offsets relative to the entrance direction: one solo dummy, a row of three, and an entrance-open half-circle of six. Each dummy's 0.72 m circular footprint is checked with `CollisionWorld.canOccupy` before it is added. This makes the walkable floor/boundary data authoritative for both player movement and training-target placement. The rest of the realm remains seeded and procedural.
 
 ## Level definition and validation
 

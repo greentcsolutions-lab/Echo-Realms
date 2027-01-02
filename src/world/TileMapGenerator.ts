@@ -92,7 +92,16 @@ export function generateTileMap(seed: number, options: {
 
   const branchPaths: GridCell[][] = [];
   const roomCells = new Map<string, GridCell>();
-  const interior = mainPath.slice(6, Math.max(7, mainPath.length - 18));
+  // Fixed 9 x 9 tile entrance chamber (36 x 36 m). The long axis follows
+  // the initial eastbound route before the complete map is rotated.
+  const entrance = mainPath[0];
+  for (let forward = -2; forward <= 6; forward++) {
+    for (let lateral = -4; lateral <= 4; lateral++) {
+      addCell(roomCells, entrance.x + forward, entrance.z + lateral);
+    }
+  }
+  // Branches attach beyond the chamber so they cannot break its perimeter.
+  const interior = mainPath.slice(14, Math.max(15, mainPath.length - 18));
   // Use distinct attachment points so the guaranteed bonus-room branches
   // don't all originate from the same stretch of the main route.
   const availableStarts = [...interior];
@@ -173,8 +182,11 @@ export function generateTileMap(seed: number, options: {
     });
   }
 
-  // Entry, exit and landmark spaces are broad 5 x 5 tile rooms.
-  for (const landmark of landmarks) expandRoom(landmark.cell, 2, roomCells);
+  // The entry is already covered by its fixed 9 x 9 chamber. Other
+  // landmarks retain their broad 5 x 5 tile room footprints.
+  for (const landmark of landmarks) {
+    if (landmark.kind !== 'entry') expandRoom(landmark.cell, 2, roomCells);
+  }
 
   const corridorCells = new Map<string, GridCell>();
   expandPath(mainPath, corridorRadius, corridorCells);

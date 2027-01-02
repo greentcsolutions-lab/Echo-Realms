@@ -101,8 +101,8 @@ export class GameScene {
   private attackOnArrival = false;
   private attackHeld = false;
   /** Soft-lock: engage / attack range, keep-facing range, and distance at which lock is broken. */
-  private static readonly ATTACK_RANGE = 3.9;
-  private static readonly TARGET_APPROACH_DISTANCE = 3.7;
+  private static readonly ATTACK_RANGE = 2.4;
+  private static readonly TARGET_APPROACH_DISTANCE = 2.15;
   private static readonly SOFT_LOCK_RANGE = 6.5;
   private static readonly LOCK_BREAK_RANGE = 7.5;
   private realmIndex = 1;
@@ -274,6 +274,10 @@ export class GameScene {
         0,
         world.entrance.z + forward.z * distance + lateral.z * sideOffset
       );
+      // Keep the full dummy footprint on walkable floor and inside solid bounds.
+      if (!world.collision.canOccupy(dummy.position.x, dummy.position.z, 0.72)) {
+        throw new Error(`Training dummy ${index} is outside the fixed entrance-room floor bounds.`);
+      }
       world.collision.addProfile({
         id: `training-dummy-${index}`, x: dummy.position.x, z: dummy.position.z,
         shape: { type: 'circle', radius: 0.72 }, behavior: 'interactive', blocksMovement: true,
@@ -322,7 +326,7 @@ export class GameScene {
     if (!player || this.realmIndex === 2) return;
     const facing = player.getFacing();
     const forward = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));
-    const range = 4.35;
+    const range = 3.0;
     const minimumDot = Math.cos(THREE.MathUtils.degToRad(78));
     const baseDamage = Math.max(1, Math.round(20 * 1.5 * player.stats.getSnapshot().physicalDamageMultiplier));
 
@@ -369,9 +373,10 @@ export class GameScene {
   }
 
   /**
-   * Resolve the basic-attack target at each swing, not by preserving a stale
-   * soft-lock. Explicit click-to-attack approach remains authoritative; normal
-   * attacks prefer the closest target already in hit range.
+   * Resolve only a target that can actually be hit this swing. A previous
+   * soft-lock is never a damage fallback; targets outside melee range cannot
+   * take damage merely because they remain selected. Explicit click-to-attack
+   * remains authoritative once its chosen target passes the same range check.
    */
   private getBasicAttackTarget() {
     const targets = this.getCombatTargets();
@@ -380,14 +385,7 @@ export class GameScene {
       && this.targetDistance(approachTarget) <= GameScene.ATTACK_RANGE) {
       return approachTarget;
     }
-
-    const nearestInRange = this.getNearestCombatTarget(GameScene.ATTACK_RANGE);
-    if (nearestInRange) return nearestInRange;
-
-    const selected = this.selectedAttackTarget && targets.includes(this.selectedAttackTarget)
-      && this.targetDistance(this.selectedAttackTarget) <= GameScene.SOFT_LOCK_RANGE
-      ? this.selectedAttackTarget : null;
-    return selected ?? this.getNearestCombatTarget(GameScene.SOFT_LOCK_RANGE);
+    return this.getNearestCombatTarget(GameScene.ATTACK_RANGE);
   }
 
   private targetDistance(target: THREE.Object3D) {

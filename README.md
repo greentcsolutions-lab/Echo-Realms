@@ -27,11 +27,11 @@ npm run preview
 
 - Orthographic fixed-isometric camera with player follow in Playing Mode and inspection pan in Developer Mode.
 - Two selectable realm environments: Shattered Reach and Hollow March.
-- Seeded procedural tile topology with a primary route, side branches, walkable clearings, entrance and exit.
+- Seeded procedural tile topology with a primary route, side branches, walkable clearings, entrance and exit; the entrance begins in a fixed 36 × 36 m training chamber.
 - Modular environment geometry, floor chunks, exposed-edge wall runs, portal and biome ground.
 - X/Z collision world with walkable regions, solid boundaries, configurable collision profiles, continuous held-cursor movement and collision-aware target approach around generated-map corners.
 - Knight GLB player with idle/walk/run/attack animation selection, procedural sword, swing trail and collision-aware movement.
-- Basic-attack and Cleave test loop against a spaced solo training dummy, a wider row of three and an entrance-open half-circle of six, including nearest-in-range basic-attack targeting, per-target health bars, hit response, damage numbers and critical feedback.
+- Basic-attack and Cleave test loop in a fixed entrance-room layout: one solo dummy, a row of three and an entrance-open half-circle of six. Basic attacks only damage targets within 2.4 m; Cleave has a 3.0 m forward-arc range. Each dummy has independent health and hit feedback.
 - Character attributes, derived stats, XP/level progression and attribute allocation.
 - Developer-only free stat overrides, grouped under Settings > Developer.
 - Unified Settings menu with selectable desktop Mouse & Keyboard / Keyboard Only profiles, optional click-to-attack, nested graphics options, fullscreen and camera zoom actions.

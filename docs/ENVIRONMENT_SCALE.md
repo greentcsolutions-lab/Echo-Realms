@@ -39,7 +39,7 @@ The 1.8 m height is the reference for all door, prop, and architectural proporti
 | Main doorway clear width | 2.5 m |
 | Side doorway clear width | 2 m |
 
-Room dimensions refer to clear, walkable interior space, not outside wall-to-wall dimensions. Procedural outdoor/ruin corridors should target 12 m clear width; 10 m is the minimum for generated exploration routes. Keep the central combat area open. Avoid placing pillars, rubble, or other obstacles where they reduce the primary movement loop.
+Room dimensions refer to clear, walkable interior space, not outside wall-to-wall dimensions. Procedural outdoor/ruin corridors should target 12 m clear width; 10 m is the minimum for generated exploration routes. Keep the central combat area open. Avoid placing pillars, rubble, or other obstacles where they reduce the primary movement loop. The combat test area's fixed entrance chamber is a deliberate 36 × 36 m prototype exception, authored to contain its three training-dummy formations.
 
 A 4 m tile is the repeatable architectural module, not a restriction that rooms must be square or exactly tile-sized. Rooms should combine modules into varied footprints.
 
