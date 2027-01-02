@@ -205,8 +205,9 @@ export class PlayerCharacter {
     const changed = this.moving !== moving || (moving && this.running !== running);
     this.moving = moving;
     this.running = running;
-    if (this.activeSkillId && this.activeSkillRecoveryCancelable && moving) {
-      // Movement cancels only the post-impact recovery, never the committed hit.
+    if (this.activeSkillId === 'cleave' && this.activeSkillRecoveryCancelable && moving) {
+      // Cleave movement cancels only the post-impact recovery, never the committed hit.
+      // Whirlwind already permits movement and should complete its spin naturally.
       this.finishActiveSkill();
       this.playLocomotion();
       return;

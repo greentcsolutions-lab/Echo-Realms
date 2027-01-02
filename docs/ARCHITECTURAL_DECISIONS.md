@@ -109,7 +109,7 @@ This is the concise decision record for choices that future implementation work 
 
 ## ADR-012 — Separate exclusive skill actions from background effects
 
-**Decision:** Active skills declare whether they occupy the character's exclusive action lock. Cleave, Whirlwind and Dash Strike are exclusive actions; buffs and persistent AoE/DoT effects may run as background actions. Another exclusive action cannot start during the committed hit phase; after impact, movement or a basic attack may cancel the remaining recovery and release the lock.
+**Decision:** Active skills declare whether they occupy the character's exclusive action lock. Cleave, Whirlwind and Dash Strike are exclusive actions; buffs and persistent AoE/DoT effects may run as background actions. Another exclusive action cannot start during the committed hit phase; after impact, a basic attack may cancel the remaining recovery, and movement may cancel Cleave recovery. Whirlwind remains mobile throughout its animation.
 
 **Reason:** Committed attacks and dashes should not overlap or be cancelled by another skill, while long-lived effects should not unnecessarily prevent the player from using an active ability. Skills take priority over basic attacks and clear incompatible target/attack intents when they begin; movement preservation is defined per skill.
 
@@ -189,7 +189,7 @@ This is the concise decision record for choices that future implementation work 
 
 ## ADR-023 — Preserve movement during skill aiming and cancel post-impact recovery
 
-**Decision:** Cleave aiming is a mobile state, not a movement lock. Touch aiming retains the independent left joystick; Mouse & Keyboard aiming allows WASD alongside the mouse and keeps that movement active until the keys are released, even across the committed hit frame. The ground-sector telegraph follows the player and reprojects the aim pointer relative to the player's current position. The committed Cleave swing remains locked until its hit frame; after impact, movement or a held basic attack may cancel recovery. The same post-impact recovery rule applies to Whirlwind. A held basic-attack input may buffer during a committed skill and starts at the first valid recovery frame.
+**Decision:** Cleave aiming is a mobile state, not a movement lock. Touch aiming retains the independent left joystick; Mouse & Keyboard aiming allows WASD alongside the mouse and keeps that movement active until the keys are released, even across the committed hit frame. The ground-sector telegraph follows the player and reprojects the aim pointer relative to the player's current position. The committed Cleave swing remains locked until its hit frame; after impact, movement or a held basic attack may cancel recovery. Whirlwind remains mobile throughout its animation, and a held basic-attack input may cancel its recovery after impact. A held basic-attack input may buffer during either committed skill and starts at the first valid recovery frame.
 
 **Reason:** ARPG combat depends on continuous repositioning, flanking and kiting. Requiring the player to stop while aiming, discard movement during an animation lock, or wait for an idle transition creates avoidable input latency. The hit itself remains committed, but unused recovery should not be a hidden movement/attack lock.
 
