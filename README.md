@@ -35,7 +35,7 @@ npm run preview
 - Character attributes, derived stats, XP/level progression and attribute allocation.
 - Developer-only free stat overrides, grouped under Settings > Developer.
 - Unified Settings menu with selectable desktop Mouse & Keyboard / Keyboard Only profiles, optional click-to-attack, nested graphics options, fullscreen and camera zoom actions.
-- Five active-skill HUD slots with profile-specific Q/W/E/R/T or I/O/J/K/L desktop bindings; Cleave occupies slot 1 and Whirlwind slot 2. Cleave hits a forward arc; Whirlwind makes one 360° hit within a 3.2 m radius (matching the training-dummy half-circle) while allowing normal-speed movement and never auto-targeting. Space basic attack and mobile joystick/touch controls remain available.
+- Five active-skill HUD slots with profile-specific Q/W/E/R/T or I/O/J/K/L desktop bindings; Cleave occupies slot 1 and Whirlwind slot 2. Cleave hits a forward arc; Whirlwind makes one 360° hit within a 3.2 m radius (matching the training-dummy half-circle) while allowing normal-speed movement and never auto-targeting. Skills use wider, brighter weapon trails, animation-timed impact arcs, sparks/dust rings and restrained hit camera feedback. Space basic attack and mobile joystick/touch controls remain available.
 - Versioned, serializable level definition with structural and entry-to-exit route validation.
 - A non-gameplay asset inspection gallery accessible as the third GameScene world index.
 
