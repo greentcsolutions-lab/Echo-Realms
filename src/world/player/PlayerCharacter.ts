@@ -262,7 +262,10 @@ export class PlayerCharacter {
 
   /** Check readiness before GameScene interrupts current movement or inputs. */
   canActivateExclusiveSkill(skillId: string) {
-    return this.loaded && Boolean(this.whirlwindAction || this.cleaveAction || this.attackAction)
+    const hasAnimation = skillId === 'whirlwind'
+      ? Boolean(this.whirlwindAction || this.attackAction || this.cleaveAction)
+      : Boolean(this.cleaveAction || this.attackAction);
+    return this.loaded && hasAnimation
       && this.skillActionLock.canStart('exclusive')
       && this.skillCooldowns.isReady(skillId);
   }

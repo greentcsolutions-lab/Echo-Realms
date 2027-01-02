@@ -704,7 +704,7 @@ export class GameScene {
     );
     this.camera.updateMatrixWorld(true);
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-    if (this.controlSettings.clickToAttack) {
+    if (this.controlSettings.clickToAttack && !this.playerCharacter?.isUsingExclusiveSkill) {
       let targetHit: THREE.Object3D | null = null;
       let nearestHitDistance = Number.POSITIVE_INFINITY;
       for (const target of this.getCombatTargets()) {
