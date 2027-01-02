@@ -15,7 +15,7 @@ Keeping the model/animation lifecycle separate from input and movement allows al
 
 Animation clips are selected by name patterns for idle, walk, run, melee attack and (when available) a dedicated Cleave/heavy swing. Cleave falls back to a slowed basic sword clip if no dedicated clip exists. Missing locomotion clips fall back to another available locomotion action where possible. The model is expected to contain a right-hand bone for sword attachment; if no matching bone is found, the sword cannot be attached and a warning is logged.
 
-The sword is currently constructed procedurally and attached to the right hand. A dynamic ribbon samples the sword tip during the attack animation to create the swing trail. Resources and the animation mixer are cleaned up when the player is disposed.
+The sword is currently constructed procedurally and attached to the right hand. A dynamic ribbon samples the sword tip during the attack animation to create the swing trail. Basic attacks use a short, restrained white trail; active skills widen and brighten the ribbon with skill-specific warm-gold coloring. At the animation-timed impact frame, Cleave adds a directional crescent shockwave with a dust accent and sparks, while Whirlwind adds a full circular shockwave, dust ring and radial sparks. The effects expand and fade quickly, remain grounded around the player and are disposed after playback. Skill impacts that connect also apply a very small camera impulse; critical-hit feedback remains stronger. Resources and the animation mixer are cleaned up when the player is disposed.
 
 ## Movement and orientation
 
