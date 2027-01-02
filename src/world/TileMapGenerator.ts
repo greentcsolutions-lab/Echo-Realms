@@ -82,7 +82,9 @@ export function generateTileMap(seed: number, options: {
   for (let column = 1; column <= mainSteps; column++) {
     x = column;
     appendStep(mainPath, x, z);
-    const drift = random() < 0.72 ? Math.floor(random() * 3) - 1 : 0;
+    // Keep the first seven steps straight so the authored chamber has one
+    // predictable forward opening instead of accidental side-wall gaps.
+    const drift = column <= 7 ? 0 : random() < 0.72 ? Math.floor(random() * 3) - 1 : 0;
     const targetZ = Math.max(-zLimit, Math.min(zLimit, z + drift));
     while (z !== targetZ) {
       z += Math.sign(targetZ - z);

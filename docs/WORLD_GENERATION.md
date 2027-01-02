@@ -48,7 +48,7 @@ Static wall/doorway meshes are merged by material in spatial chunks. The current
 
 The first room is deliberately set-designed rather than procedurally sized. `TileMapGenerator` adds a 9 × 9 cell rectangle around the entrance (36 × 36 m at the standard 4 m tile size). The rectangle extends two cells behind the entrance and six cells forward, with four cells of clearance on either side. It is rotated together with the rest of the generated topology, so the doorway and the room's forward axis remain aligned.
 
-Branch attachment starts beyond the chamber so a random branch cannot punch an unplanned opening through its side or front walls. `WorldGenerator` creates floor tiles and walkable collision rectangles from this exact cell set, then derives walls from exposed edges. The doorway is the intentional opening in the rear wall.
+The primary route stays straight through the chamber and leaves through one deliberate forward opening into the procedural exploration route. Branch attachment starts beyond the chamber so random branches cannot punch unplanned openings through its side walls. `WorldGenerator` creates floor tiles and walkable collision rectangles from this exact cell set, then derives walls from exposed edges. The rear doorway is the room's entrance; the forward route opening is its exit.
 
 `GameScene` places the existing ten-dummy test pattern at fixed offsets relative to the entrance direction: one solo dummy, a row of three, and an entrance-open half-circle of six. Each dummy's 0.72 m circular footprint is checked with `CollisionWorld.canOccupy` before it is added. This makes the walkable floor/boundary data authoritative for both player movement and training-target placement. The rest of the realm remains seeded and procedural.
 
