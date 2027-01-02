@@ -168,7 +168,7 @@ export class GameScene {
     this.renderer = this.createRenderer();
     host.appendChild(this.renderer.domElement);
     this.buildWorld(initialRealmIndex);
-    this.createCleaveAimIndicator();
+    this.createSkillAimIndicator();
     if (this.playerCharacter) {
       this.cameraTarget.set(
       this.playerCharacter.position.x,
@@ -184,34 +184,45 @@ export class GameScene {
     this.animate(performance.now());
   }
 
-  /** Build a floor-space Cleave telegraph whose sector exactly matches hit resolution. */
-  private createCleaveAimIndicator() {
-    const definition = getSkillDefinition('cleave');
-    const range = definition?.range ?? 3.0;
-    const halfAngleDegrees = definition?.halfAngleDegrees ?? 78;
-    const segments = 48;
-    const positions = [0, 0, 0];
-    const indices: number[] = [];
-    for (let i = 0; i <= segments; i++) {
-      const angle = THREE.MathUtils.degToRad(-halfAngleDegrees + (halfAngleDegrees * 2 * i) / segments);
-      positions.push(Math.sin(angle) * range, 0, Math.cos(angle) * range);
-      if (i > 0) indices.push(0, i, i + 1);
-    }
-    const sectorGeometry = new THREE.BufferGeometry();
-    sectorGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    sectorGeometry.setIndex(indices);
-    const sector = new THREE.Mesh(sectorGeometry, new THREE.MeshBasicMaterial({
-      color: '#ffffff', transparent: true, opacity: 0.34, depthWrite: false, toneMapped: false,
-      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide
-    }));
-    sector.name = 'Cleave_Aim_Range_Sector';
-    sector.renderOrder = 2;
-    this.skillAimIndicator.name = 'Cleave_Aim_Indicator';
-    this.skillAimIndicator.add(sector);
+  /** Create the shared floor-space indicator host; shape comes from the active skill definition. */
+  private createSkillAimIndicator() {
+    this.skillAimIndicator.name = 'Skill_Aim_Indicator';
     this.skillAimIndicator.visible = false;
     this.scene.add(this.skillAimIndicator);
   }
 
+  private configureSkillAimIndicator(skillId: string) {
+    for (const child of [...this.skillAimIndicator.children]) {
+      this.skillAimIndicator.remove(child);
+      child.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+        const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+        materials.forEach(material => material.dispose());
+      });
+    }
+    const definition = getSkillDefinition(skillId);
+    if (!definition || definition.targeting !== 'directional-area' || !definition.halfAngleDegrees) return;
+    const segments = 48;
+    const positions = [0, 0, 0];
+    const indices: number[] = [];
+    for (let i = 0; i <= segments; i++) {
+      const angle = THREE.MathUtils.degToRad(-definition.halfAngleDegrees
+        + (definition.halfAngleDegrees * 2 * i) / segments);
+      positions.push(Math.sin(angle) * definition.range, 0, Math.cos(angle) * definition.range);
+      if (i > 0) indices.push(0, i, i + 1);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    const sector = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+      color: '#ffffff', transparent: true, opacity: 0.34, depthWrite: false, toneMapped: false,
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide
+    }));
+    sector.name = `${definition.name}_Aim_Range_Sector`;
+    sector.renderOrder = 2;
+    this.skillAimIndicator.add(sector);
+  }
   private updateSkillAimIndicator() {
     const player = this.playerCharacter;
     const surfaces = this.groundSurfaceSystem;
@@ -267,7 +278,8 @@ export class GameScene {
     this.skillAimOriginY = originY ?? 0;
     this.skillAimPointerValid = false;
     this.skillAimDirection = player.getFacing();
-    this.skillAimIndicator.visible = true;
+    this.configureSkillAimIndicator(skillId);
+    this.skillAimIndicator.visible = this.skillAimIndicator.children.length > 0;
     this.updateSkillAimIndicator();
     return true;
   }
@@ -834,7 +846,10 @@ export class GameScene {
     const key = event.key.toLowerCase();
     this.lastInputEvent = `keydown ${event.key}`;
     this.lastInputEventAt = performance.now();
-    if (this.skillAimActive || this.playerCharacter?.allowsMovementInputDuringSkill) {
+    const skillAimAllowsMovement = this.skillAimActive
+      ? Boolean(getSkillDefinition(this.skillAimSkillId)?.movement.allowInputWhileAiming)
+      : Boolean(this.playerCharacter?.allowsMovementInputDuringSkill);
+    if (skillAimAllowsMovement) {
       if (['w', 'a', 's', 'd'].includes(key)) {
         event.preventDefault();
         this.skillAimKeyboardMovementActive = true;
@@ -1493,8 +1508,10 @@ export class GameScene {
     if (this.developerMode || !player || deltaSeconds <= 0) return;
     // Mouse & Keyboard normally uses cursor steering, but WASD remains active
     // alongside Cleave aim and its committed hit/recovery phase.
+    const skillAimAllowsMovement = this.skillAimActive
+      && Boolean(getSkillDefinition(this.skillAimSkillId)?.movement.allowInputWhileAiming);
     const keyboardMovement = this.controlSettings.desktopProfile === 'keyboard-only'
-      || this.skillAimActive || this.skillAimKeyboardMovementActive || player.allowsMovementInputDuringSkill;
+      || skillAimAllowsMovement || this.skillAimKeyboardMovementActive || player.allowsMovementInputDuringSkill;
     const hasKeyboardMove = keyboardMovement && ['w', 'a', 's', 'd'].some(key => this.heldKeys.has(key));
     const hasDirectMove = hasKeyboardMove || this.virtualStick.lengthSq() > 0.01
       || this.mouseSteerDirection.lengthSq() > 0.01;
