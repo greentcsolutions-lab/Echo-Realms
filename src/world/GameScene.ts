@@ -494,7 +494,6 @@ export class GameScene {
     const facing = player.getFacing();
     const forward = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));
     const range = GameScene.CLEAVE_RANGE;
-    const minimumDot = Math.cos(THREE.MathUtils.degToRad(GameScene.CLEAVE_HALF_ANGLE_DEGREES));
     const baseDamage = Math.max(1, Math.round(20 * 1.5 * player.stats.getSnapshot().physicalDamageMultiplier));
 
     for (const target of this.getCombatTargets()) {
