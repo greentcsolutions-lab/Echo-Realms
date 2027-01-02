@@ -207,6 +207,7 @@ export class GameScene {
     const player = this.playerCharacter;
     if (this.developerMode || !player || this.cleaveAimActive || !player.canActivateExclusiveSkill('cleave')) return false;
     if (mode === 'mouse' && this.controlSettings.desktopProfile !== 'mouse-keyboard') return false;
+    if (!player.prepareForSkillAim()) return false;
     this.clearCleaveMovementIntents();
     this.cleaveAimActive = true;
     this.cleaveAimMode = mode;
@@ -668,6 +669,10 @@ export class GameScene {
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
+    if (this.cleaveAimActive) {
+      event.preventDefault();
+      return;
+    }
     if (this.playerCharacter?.isMovementLocked && ['w', 'a', 's', 'd'].includes(key)) {
       event.preventDefault();
       return;
