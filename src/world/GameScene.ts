@@ -25,10 +25,18 @@ type DummyMaterialSnapshot = {
   material: THREE.MeshStandardMaterial; color: THREE.Color;
   emissive: THREE.Color; emissiveIntensity: number;
 };
+type TrainingDummyHealthBar = {
+  sprite: THREE.Sprite;
+  canvas: HTMLCanvasElement;
+  context: CanvasRenderingContext2D;
+  texture: THREE.CanvasTexture;
+  lastRatio: number;
+};
 type TrainingDummyVisualState = {
   materials: DummyMaterialSnapshot[];
   hitElapsed: number;
   baseRotation: THREE.Euler;
+  healthBar: TrainingDummyHealthBar;
 };
 
 export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
@@ -200,6 +208,11 @@ export class GameScene {
   private clearTrainingDummies() {
     for (const dummy of this.trainingDummies) {
       dummy.traverse(object => {
+        if (object instanceof THREE.Sprite) {
+          object.material.map?.dispose();
+          object.material.dispose();
+          return;
+        }
         if (!(object instanceof THREE.Mesh)) return;
         object.geometry.dispose();
         const materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -243,8 +256,8 @@ export class GameScene {
     });
     this.scene.add(world.group);
     this.playerCharacter = new PlayerCharacter(this.scene, world.entrance.x, world.entrance.z, message => this.onAssetStatus(message));
-    // Keep the original solo target, then add two compact formations along the
-    // entrance-to-exit direction so players can test Cleave's multi-target arc.
+    // Keep the original solo target and row, then add an open-front half-circle
+    // that the player can enter from the entrance-facing side.
     const forward = world.entryForward.clone();
     if (forward.lengthSq() < 0.001) forward.set(1, 0, 0);
     forward.normalize();
@@ -254,7 +267,8 @@ export class GameScene {
       const index = this.trainingDummies.length;
       dummy.userData.characterStats = new CharacterStats({ power: 0, toughness: 90, agility: 0 });
       dummy.userData.combatTarget = true;
-      this.dummyVisualStates.set(dummy, this.prepareTrainingDummy(dummy));
+      const healthBar = this.createTrainingDummyHealthBar(dummy);
+      this.dummyVisualStates.set(dummy, this.prepareTrainingDummy(dummy, healthBar));
       dummy.position.set(
         world.entrance.x + forward.x * distance + lateral.x * sideOffset,
         0,
@@ -271,11 +285,13 @@ export class GameScene {
 
     addTrainingDummy(2.8, 0); // Original solo dummy.
     for (const offset of [-1.65, 0, 1.65]) addTrainingDummy(7.4, offset); // Three in a row.
-    const circleCenter = 13.2;
-    const circleRadius = 1.85;
+    const halfCircleCenter = 13.2;
+    const halfCircleRadius = 2.65;
     for (let i = 0; i < 6; i++) {
-      const angle = (i / 6) * Math.PI * 2;
-      addTrainingDummy(circleCenter + Math.cos(angle) * circleRadius, Math.sin(angle) * circleRadius);
+      const angle = THREE.MathUtils.degToRad(-90 + i * 36);
+      const forwardOffset = Math.cos(angle) * halfCircleRadius;
+      const sideOffset = Math.sin(angle) * halfCircleRadius;
+      addTrainingDummy(halfCircleCenter + forwardOffset, sideOffset);
     }
     this.playerCharacter?.setAttackImpactHandler(() => this.resolvePlayerAttack());
   }
@@ -309,7 +325,7 @@ export class GameScene {
     const facing = player.getFacing();
     const forward = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));
     const range = 4.35;
-    const minimumDot = Math.cos(THREE.MathUtils.degToRad(62));
+    const minimumDot = Math.cos(THREE.MathUtils.degToRad(78));
     const baseDamage = Math.max(1, Math.round(20 * 1.5 * player.stats.getSnapshot().physicalDamageMultiplier));
 
     for (const target of this.getCombatTargets()) {
@@ -771,7 +787,57 @@ export class GameScene {
     this.renderer.setSize(this.host.clientWidth, this.host.clientHeight);
   }
 
-  private prepareTrainingDummy(dummy: THREE.Group): TrainingDummyVisualState {
+  private createTrainingDummyHealthBar(dummy: THREE.Group): TrainingDummyHealthBar {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 40;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Unable to create training dummy health bar canvas.');
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.SpriteMaterial({
+      map: texture, transparent: true, depthTest: false, depthWrite: false
+    });
+    const sprite = new THREE.Sprite(material);
+    sprite.name = 'training-dummy-health-bar';
+    sprite.scale.set(1.65, 0.26, 1);
+    sprite.position.set(0, 3.05, 0);
+    sprite.renderOrder = 25;
+    dummy.add(sprite);
+    const healthBar = { sprite, canvas, context, texture, lastRatio: -1 };
+    this.drawTrainingDummyHealthBar(healthBar, 1);
+    return healthBar;
+  }
+
+  private drawTrainingDummyHealthBar(healthBar: TrainingDummyHealthBar, ratio: number) {
+    const { context, canvas } = healthBar;
+    const clamped = THREE.MathUtils.clamp(ratio, 0, 1);
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = '#101820';
+    context.fillRect(2, 2, 252, 36);
+    context.fillStyle = clamped <= 0.3 ? '#d85b4b' : clamped <= 0.6 ? '#e2b94f' : '#65c982';
+    context.fillRect(6, 6, 244 * clamped, 28);
+    context.strokeStyle = 'rgba(235, 241, 238, 0.9)';
+    context.lineWidth = 3;
+    context.strokeRect(2, 2, 252, 36);
+    healthBar.texture.needsUpdate = true;
+    healthBar.lastRatio = clamped;
+  }
+
+  private updateTrainingDummyHealthBars() {
+    for (const dummy of this.trainingDummies) {
+      const state = this.dummyVisualStates.get(dummy);
+      const stats = dummy.userData.characterStats as CharacterStats | undefined;
+      if (!state || !stats) continue;
+      const snapshot = stats.getSnapshot();
+      const ratio = snapshot.maxHealth > 0 ? snapshot.currentHealth / snapshot.maxHealth : 0;
+      if (Math.abs(ratio - state.healthBar.lastRatio) > 0.005) {
+        this.drawTrainingDummyHealthBar(state.healthBar, ratio);
+      }
+    }
+  }
+
+  private prepareTrainingDummy(dummy: THREE.Group, healthBar: TrainingDummyHealthBar): TrainingDummyVisualState {
     const materials: DummyMaterialSnapshot[] = [];
     dummy.traverse(object => {
       if (!(object instanceof THREE.Mesh)) return;
@@ -786,7 +852,7 @@ export class GameScene {
         });
       });
     });
-    return { materials, hitElapsed: 1, baseRotation: dummy.rotation.clone() };
+    return { materials, hitElapsed: 1, baseRotation: dummy.rotation.clone(), healthBar };
   }
 
   private triggerDummyHit(dummy: THREE.Group) {
@@ -920,6 +986,7 @@ export class GameScene {
       this.requestAttack();
     }
     this.updateDummyHit(delta);
+    this.updateTrainingDummyHealthBars();
     this.updateDamageNumbers(delta);
     if (this.cameraShakeElapsed < this.cameraShakeDuration) this.cameraShakeElapsed += delta;
     else this.cameraShakeStrength = 0;
