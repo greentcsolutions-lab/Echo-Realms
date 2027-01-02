@@ -852,8 +852,8 @@ export class GameScene {
     const skillAimAllowsMovement = this.skillAimActive
       ? Boolean(getSkillDefinition(this.skillAimSkillId)?.movement.allowInputWhileAiming)
       : Boolean(this.playerCharacter?.allowsMovementInputDuringSkill);
-    if (skillAimAllowsMovement) {
-      if (['w', 'a', 's', 'd'].includes(key)) {
+    if (this.skillAimActive) {
+      if (skillAimAllowsMovement && ['w', 'a', 's', 'd'].includes(key)) {
         event.preventDefault();
         this.skillAimKeyboardMovementActive = true;
         this.heldKeys.add(key);
@@ -861,10 +861,16 @@ export class GameScene {
         this.moveWaypoints.length = 0;
         return;
       }
-      if (this.skillAimActive) {
-        event.preventDefault();
-        return;
-      }
+      event.preventDefault();
+      return;
+    }
+    if (this.playerCharacter?.allowsMovementInputDuringSkill && ['w', 'a', 's', 'd'].includes(key)) {
+      event.preventDefault();
+      this.skillAimKeyboardMovementActive = true;
+      this.heldKeys.add(key);
+      this.moveTarget = null;
+      this.moveWaypoints.length = 0;
+      return;
     }
     if (this.developerMode) {
       if (['w', 'a', 's', 'd'].includes(key)) {

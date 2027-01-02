@@ -25,6 +25,6 @@ export const SKILL_DEFINITIONS = {
 } as const satisfies Record<string, SkillDefinition>;
 export type SkillId = keyof typeof SKILL_DEFINITIONS;
 export function getSkillDefinition(skillId: string | null | undefined): SkillDefinition | null {
-  if (!skillId || !(skillId in SKILL_DEFINITIONS)) return null;
+  if (!skillId || !Object.prototype.hasOwnProperty.call(SKILL_DEFINITIONS, skillId)) return null;
   return SKILL_DEFINITIONS[skillId as SkillId];
 }
