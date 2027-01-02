@@ -56,7 +56,7 @@ This is the concise decision record for choices that future implementation work 
 
 **Reason:** Basic attacks are animation-timed; active skills use explicit cooldown timers. Conflating the two creates unintuitive stat interactions.
 
-**Implication:** Preserve the separation in itemization, UI, combat code and tests. See [COMBAT-STATS.md](COMBAT-STATS.md).
+**Implication:** Preserve the separation in itemization, UI, combat code and tests. When a skill interrupts an active basic swing, clear that canceled swing's unused basic-attack cooldown so it does not add a second recovery pause after the skill. See [COMBAT-STATS.md](COMBAT-STATS.md).
 
 ## ADR-008 — Developer stat overrides are not equipment
 
@@ -109,11 +109,11 @@ This is the concise decision record for choices that future implementation work 
 
 ## ADR-012 — Separate exclusive skill actions from background effects
 
-**Decision:** Active skills declare whether they occupy the character's exclusive action lock. Cleave, Whirlwind and Dash Strike are exclusive actions; buffs and persistent AoE/DoT effects may run as background actions. A second exclusive action cannot start until the current exclusive animation completes.
+**Decision:** Active skills declare whether they occupy the character's exclusive action lock. Cleave, Whirlwind and Dash Strike are exclusive actions; buffs and persistent AoE/DoT effects may run as background actions. Another exclusive action cannot start during the committed hit phase; after impact, movement or a basic attack may cancel the remaining recovery and release the lock.
 
 **Reason:** Committed attacks and dashes should not overlap or be cancelled by another skill, while long-lived effects should not unnecessarily prevent the player from using an active ability. Skills also take priority over basic attacks and cancel the movement/attack intents already in progress when they begin.
 
-**Implication:** Keep action ownership in `src/world/combat/SkillActionLock.ts`; let PlayerCharacter own animation completion and lock release, and let GameScene clear input/navigation intents. Keep cooldowns keyed by skill ID rather than HUD slot ID, and keep cooldown time independent of animation playback speed. The policy is implemented; only Cleave currently exercises it. Whirlwind, Dash Strike and background-effect execution remain deferred.
+**Implication:** Keep action ownership in `src/world/combat/SkillActionLock.ts`; let PlayerCharacter own animation completion, post-impact recovery cancellation and lock release, and let GameScene preserve movement input while clearing incompatible target/attack intents. Keep cooldowns keyed by skill ID rather than HUD slot ID, and keep cooldown time independent of animation playback speed. The policy is implemented for the current Cleave/Whirlwind prototypes; Dash Strike and background-effect execution remain deferred.
 
 
 ## ADR-015 — Prefer the nearest in-range target for ordinary basic attacks
@@ -165,7 +165,7 @@ This is the concise decision record for choices that future implementation work 
 
 **Reason:** Pointer input provides precise directional control without slowing down the keyboard-only combat loop. Keeping mobile aiming on a second, right-side pointer preserves independent left-thumb movement.
 
-**Implication:** GameScene owns the aiming lifecycle, ground-plane pointer projection, telegraph and facing lock; PlayerCharacter continues to own animation timing, cooldown and attack execution. The bright white direction arrow and translucent white ground sector must follow the active walkable surface point/normal; their only separation from the surface is its render-only bias. The sector and damage query must share the same range and half-angle constants, and the hit query must account for each target's registered ground-plane footprint so visible edge overlap is not silently missed. Do not re-target or rotate the knight after release. Movement and basic attacks are suppressed during aim; pointer cancellation and focus loss cancel without spending cooldown. Browser/device verification remains required before treating the controls as accepted.
+**Implication:** GameScene owns the aiming lifecycle, ground-plane pointer projection, telegraph and facing lock; PlayerCharacter continues to own animation timing, cooldown and attack execution. The bright white translucent ground sector (without a direction arrow) follows the active walkable surface point/normal; its only separation from the surface is its render-only bias. The sector and damage query must share the same range and half-angle constants, and the hit query must account for each target's registered ground-plane footprint so visible edge overlap is not silently missed. The sector continuously reprojects the pointer relative to the moving player. Preserve WASD/left-joystick movement during aim while clearing attack/target-approach intent. The committed Cleave swing locks movement until impact; then movement or basic attack may cancel recovery. Pointer cancellation and focus loss cancel without spending cooldown. Browser/device verification remains required before treating the controls as accepted.
 
 
 
@@ -185,3 +185,12 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** An ARPG cursor should be able to move seamlessly between navigation and combat without requiring a new click. The previous implementation only checked for targets on pointer-down, so a player who began holding on the ground would continue walking through a target when the cursor moved over it.
 
 **Implication:** Keep hover picking and intent transitions in GameScene; keep CollisionWorld authoritative for approach routes and movement collision, and PlayerCharacter authoritative for attack animation/cooldown. The behavior is gated by the existing click-to-attack setting. Regression-test cursor entry/exit, target approach, attack range, release, and both desktop profiles.
+
+
+## ADR-023 — Preserve movement during skill aiming and cancel post-impact recovery
+
+**Decision:** Cleave aiming is a mobile state, not a movement lock. Touch aiming retains the independent left joystick; Mouse & Keyboard aiming allows WASD alongside the mouse. The ground-sector telegraph follows the player and reprojects the aim pointer relative to the player's current position. The committed Cleave swing remains locked until its hit frame; after impact, movement or a held basic attack may cancel recovery. The same post-impact recovery rule applies to Whirlwind. A held basic-attack input may buffer during a committed skill and starts at the first valid recovery frame.
+
+**Reason:** ARPG combat depends on continuous repositioning, flanking and kiting. Requiring the player to stop while aiming, discard movement during an animation lock, or wait for an idle transition creates avoidable input latency. The hit itself remains committed, but unused recovery should not be a hidden movement/attack lock.
+
+**Implication:** GameScene preserves movement input through aim and pre-impact lock phases, while PlayerCharacter owns hit timing, recovery cancelability and exclusive action release. Movement cancellation selects locomotion from the current input in the same frame; a buffered basic attack transitions directly from the skill action without an intermediate idle state. The exclusive lock still prevents overlapping skills until the hit has occurred and recovery is canceled or the animation completes. Verify touch and desktop input, movement collision, hit timing, buffered attacks and both dedicated/fallback animation clips.

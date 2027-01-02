@@ -95,6 +95,9 @@ export class GameScene {
   private cleaveAimActive = false;
   private cleaveAimMode: 'mouse' | 'touch' | null = null;
   private cleaveAimDirection = 0;
+  private cleaveAimPointerX = 0;
+  private cleaveAimPointerY = 0;
+  private cleaveAimPointerValid = false;
   private controlSettings: ControlSettings;
   private readonly virtualStick = new THREE.Vector2();
   private virtualStickSuppressedUntilNeutral = false;
@@ -187,20 +190,8 @@ export class GameScene {
     }));
     sector.name = 'Cleave_Aim_Range_Sector';
     sector.renderOrder = 2;
-    const arrowGeometry = new THREE.BufferGeometry();
-    arrowGeometry.setAttribute('position', new THREE.Float32BufferAttribute([
-      -0.085, 0, 0.42, 0.085, 0, 0.42, 0.085, 0, 1.72,
-      -0.085, 0, 0.42, 0.085, 0, 1.72, -0.085, 0, 1.72,
-      -0.34, 0, 1.58, 0.34, 0, 1.58, 0, 0, 2.18
-    ], 3));
-    const arrow = new THREE.Mesh(arrowGeometry, new THREE.MeshBasicMaterial({
-      color: '#ffffff', transparent: true, opacity: 0.96, depthWrite: false, toneMapped: false,
-      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide
-    }));
-    arrow.name = 'Cleave_Aim_Direction_Arrow';
-    arrow.renderOrder = 3;
     this.cleaveAimIndicator.name = 'Cleave_Aim_Indicator';
-    this.cleaveAimIndicator.add(sector, arrow);
+    this.cleaveAimIndicator.add(sector);
     this.cleaveAimIndicator.visible = false;
     this.scene.add(this.cleaveAimIndicator);
   }
@@ -218,11 +209,14 @@ export class GameScene {
     this.cleaveAimIndicator.visible = true;
   }
 
-  private clearCleaveMovementIntents() {
+  private clearCleaveMovementIntents(preserveDirectMovement = false) {
     this.attackHeld = false;
-    this.heldKeys.clear();
-    this.virtualStickSuppressedUntilNeutral = this.virtualStick.lengthSq() > 0.0001;
-    this.virtualStick.set(0, 0);
+    if (!preserveDirectMovement) {
+      this.heldKeys.clear();
+      this.virtualStickSuppressedUntilNeutral = this.virtualStick.lengthSq() > 0.0001;
+      this.virtualStick.set(0, 0);
+    }
+    // Pointer steering cannot share the same pointer with directional aiming.
     this.mouseMoveHeld = false;
     this.mousePointerId = null;
     this.mouseSteerDirection.set(0, 0, 0);
@@ -239,9 +233,12 @@ export class GameScene {
     if (this.developerMode || !player || this.cleaveAimActive || !player.canActivateExclusiveSkill('cleave')) return false;
     if (mode === 'mouse' && this.controlSettings.desktopProfile !== 'mouse-keyboard') return false;
     if (!player.prepareForSkillAim()) return false;
-    this.clearCleaveMovementIntents();
+    // Aiming cancels attack/target navigation, but preserves WASD and the
+    // independent left-thumb joystick so the player can reposition while aiming.
+    this.clearCleaveMovementIntents(true);
     this.cleaveAimActive = true;
     this.cleaveAimMode = mode;
+    this.cleaveAimPointerValid = false;
     this.cleaveAimDirection = player.getFacing();
     this.cleaveAimIndicator.visible = true;
     this.updateCleaveAimIndicator();
@@ -250,6 +247,9 @@ export class GameScene {
 
   updateCleaveAim(clientX: number, clientY: number) {
     if (!this.cleaveAimActive || !this.playerCharacter) return;
+    this.cleaveAimPointerX = clientX;
+    this.cleaveAimPointerY = clientY;
+    this.cleaveAimPointerValid = true;
     const point = this.getGroundPoint(clientX, clientY);
     if (!point) return;
     const dx = point.x - this.playerCharacter.position.x;
@@ -266,7 +266,7 @@ export class GameScene {
     const direction = this.cleaveAimDirection;
     this.cleaveAimActive = false;
     this.cleaveAimMode = null;
-    this.cleaveAimPointerId = null;
+    this.cleaveAimPointerValid = false;
     this.cleaveAimIndicator.visible = false;
     if (!activate || !player || !player.canActivateExclusiveSkill('cleave')) return false;
     player.setFacing(direction);
@@ -615,16 +615,8 @@ export class GameScene {
   setVirtualJoystick(x: number, y: number) {
     const nextX = THREE.MathUtils.clamp(x, -1, 1);
     const nextY = THREE.MathUtils.clamp(y, -1, 1);
-    if (this.cleaveAimActive) {
-      this.virtualStickSuppressedUntilNeutral = nextX * nextX + nextY * nextY > 0.0001;
-      this.virtualStick.set(0, 0);
-      return;
-    }
-    if (this.playerCharacter?.isMovementLocked) {
-      this.virtualStickSuppressedUntilNeutral = nextX * nextX + nextY * nextY > 0.0001;
-      this.virtualStick.set(0, 0);
-      return;
-    }
+    // Preserve joystick intent while an attack/skill is in its committed hit
+    // phase. Movement resumes at the first cancelable recovery frame.
     if (this.virtualStickSuppressedUntilNeutral) {
       if (nextX * nextX + nextY * nextY <= 0.0001) this.virtualStickSuppressedUntilNeutral = false;
       this.virtualStick.set(0, 0);
@@ -634,7 +626,9 @@ export class GameScene {
   }
 
   setAttackHeld(held: boolean) {
-    this.attackHeld = held && !this.developerMode && !this.cleaveAimActive && !this.playerCharacter?.isUsingExclusiveSkill;
+    // Holding basic attack during a committed skill buffers the next swing.
+    // GameScene only starts it once PlayerCharacter exposes a cancelable recovery.
+    this.attackHeld = held && !this.developerMode && !this.cleaveAimActive;
   }
 
   /** Current cooldown presentation data for the four HUD slots. */
@@ -673,7 +667,7 @@ export class GameScene {
   }
 
   requestAttack() {
-    if (this.developerMode || !this.playerCharacter || this.cleaveAimActive || this.playerCharacter.isUsingExclusiveSkill) return;
+    if (this.developerMode || !this.playerCharacter || this.cleaveAimActive || !this.playerCharacter.canStartAttack) return;
     if (!this.targetApproachTarget) {
       this.moveTarget = null;
       this.moveWaypoints.length = 0;
@@ -725,11 +719,14 @@ export class GameScene {
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
     if (this.cleaveAimActive) {
-      event.preventDefault();
-      return;
-    }
-    if (this.playerCharacter?.isMovementLocked && ['w', 'a', 's', 'd'].includes(key)) {
-      event.preventDefault();
+      if (['w', 'a', 's', 'd'].includes(key)) {
+        event.preventDefault();
+        this.heldKeys.add(key);
+        this.moveTarget = null;
+        this.moveWaypoints.length = 0;
+      } else {
+        event.preventDefault();
+      }
       return;
     }
     if (this.developerMode) {
@@ -1300,6 +1297,11 @@ export class GameScene {
     this.lastFrameTime = now;
     this.updateHeldMouseMovement();
     this.playerCharacter?.update(delta);
+    // Re-project a stationary aim pointer from the player's new position each
+    // frame, so the highlighted sector continues to point at the cursor while moving.
+    if (this.cleaveAimActive && this.cleaveAimPointerValid) {
+      this.updateCleaveAim(this.cleaveAimPointerX, this.cleaveAimPointerY);
+    }
     this.updatePlayerMovement(delta);
     const target = this.targetApproachTarget;
     const targetInRange = Boolean(target && this.getCombatTargets().includes(target)
@@ -1331,8 +1333,10 @@ export class GameScene {
 
   private updatePlayerMovement(deltaSeconds: number) {
     const player = this.playerCharacter;
-    if (this.developerMode || !player || this.cleaveAimActive || deltaSeconds <= 0) return;
-    const keyboardMovement = this.controlSettings.desktopProfile === 'keyboard-only';
+    if (this.developerMode || !player || deltaSeconds <= 0) return;
+    // Mouse & Keyboard normally uses cursor steering, but WASD is available
+    // alongside mouse aiming while Cleave is held.
+    const keyboardMovement = this.controlSettings.desktopProfile === 'keyboard-only' || this.cleaveAimActive;
     const hasKeyboardMove = keyboardMovement && ['w', 'a', 's', 'd'].some(key => this.heldKeys.has(key));
     const hasDirectMove = hasKeyboardMove || this.virtualStick.lengthSq() > 0.01
       || this.mouseSteerDirection.lengthSq() > 0.01;

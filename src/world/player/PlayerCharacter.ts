@@ -32,6 +32,7 @@ export class PlayerCharacter {
   private whirlwindAction: THREE.AnimationAction | null = null;
   private model: THREE.Object3D | null = null;
   private activeSkillAllowsMovement = false;
+  private activeSkillRecoveryCancelable = false;
   private whirlwindSpinModel: THREE.Object3D | null = null;
   private whirlwindSpinStartY = 0;
   private whirlwindSpinElapsedSeconds = 0;
@@ -204,7 +205,14 @@ export class PlayerCharacter {
     const changed = this.moving !== moving || (moving && this.running !== running);
     this.moving = moving;
     this.running = running;
+    if (this.activeSkillId && this.activeSkillRecoveryCancelable && moving) {
+      // Movement cancels only the post-impact recovery, never the committed hit.
+      this.finishActiveSkill();
+      this.playLocomotion();
+      return;
+    }
     if (changed && !this.attackLocked) this.playLocomotion();
+    else if (!this.attackLocked && !this.activeAction) this.playLocomotion();
   }
 
   setAttackImpactHandler(handler: (() => void) | null) {
@@ -218,6 +226,8 @@ export class PlayerCharacter {
    */
   attack() {
     if (!this.canStartAttack || !this.attackAction) return false;
+    // A basic attack can cancel an exclusive skill's recovery after its hit.
+    if (this.activeSkillId && this.activeSkillRecoveryCancelable) this.finishActiveSkill();
     const attackSpeed = this.stats.getSnapshot().attackSpeedMultiplier;
     const baseAnimationDuration = this.attackAction.getClip().duration;
     this.basicAttackCooldownDurationSeconds = baseAnimationDuration / attackSpeed;
@@ -245,7 +255,7 @@ export class PlayerCharacter {
 
   get canStartAttack() {
     return this.loaded && Boolean(this.attackAction)
-      && !this.skillActionLock.isExclusiveActive
+      && (!this.skillActionLock.isExclusiveActive || this.activeSkillRecoveryCancelable)
       && this.basicAttackCooldownRemainingSeconds <= 0;
   }
 
@@ -304,6 +314,8 @@ export class PlayerCharacter {
     // Keep damage and the VFX on this same earlier frame so feedback matches the pose.
     this.activeSkillImpactFraction = 0.20;
     this.startSkillCooldown(skillId, 5.0);
+    this.activeSkillAllowsMovement = false;
+    this.activeSkillRecoveryCancelable = false;
     this.moving = false;
     this.attackLocked = true;
     this.attackCancelable = false;
@@ -337,6 +349,7 @@ export class PlayerCharacter {
     this.activeSkillImpactHandler = onImpact;
     this.activeSkillImpactFraction = 0.48;
     this.activeSkillAllowsMovement = true;
+    this.activeSkillRecoveryCancelable = false;
     this.startSkillCooldown(skillId, 4.0);
     this.attackLocked = true;
     this.attackCancelable = false;
@@ -359,6 +372,9 @@ export class PlayerCharacter {
 
   /** An exclusive skill interrupts an ordinary attack, including its recovery. */
   private interruptBasicAttack() {
+    // A skill replaces the interrupted basic swing; do not carry its unused
+    // attack cadence into the skill's recovery and create a second dead pause.
+    if (this.attackLocked && !this.activeSkillId) this.basicAttackCooldownRemainingSeconds = 0;
     this.attackAction?.stop();
     if (this.activeAction === this.attackAction) this.activeAction = null;
     this.attackLocked = false;
@@ -378,6 +394,7 @@ export class PlayerCharacter {
     this.whirlwindSpinModel = null;
     this.whirlwindSpinElapsedSeconds = 0;
     this.activeSkillAllowsMovement = false;
+    this.activeSkillRecoveryCancelable = false;
     this.activeSkillId = null;
     this.activeSkillAction = null;
     this.activeSkillImpactHandler = null;
@@ -385,7 +402,9 @@ export class PlayerCharacter {
     this.attackCancelable = false;
     this.attackImpactTriggered = false;
     this.activeAction = null;
-    this.playLocomotion();
+    // GameScene calls setMoving in the same frame after mixer events. That
+    // selects idle or locomotion directly from current input, avoiding a
+    // forced idle transition after a completed skill.
     this.updateTrailGeometry();
   }
 
@@ -429,7 +448,7 @@ export class PlayerCharacter {
       this.finishActiveSkill();
       return;
     }
-    if (event.action !== this.attackAction) return;
+    if (event.action !== this.attackAction || !this.attackLocked || this.activeSkillId) return;
     this.attackLocked = false;
     this.attackCancelable = false;
     this.attackAction?.fadeOut(0.08);
@@ -586,6 +605,10 @@ export class PlayerCharacter {
     if (this.activeSkillId && !this.attackImpactTriggered && this.activeSkillAction &&
         this.activeSkillAction.time >= this.activeSkillAction.getClip().duration * this.activeSkillImpactFraction) {
       this.attackImpactTriggered = true;
+      // The hit is committed. Movement and a buffered basic attack may now
+      // cancel the remaining recovery without interrupting damage resolution.
+      this.activeSkillAllowsMovement = true;
+      this.activeSkillRecoveryCancelable = true;
       this.activeSkillImpactHandler?.();
     } else if (this.attackLocked && !this.activeSkillId && !this.attackImpactTriggered && this.attackAction &&
         this.attackAction.time >= this.attackAction.getClip().duration * 0.24) {
@@ -652,6 +675,7 @@ export class PlayerCharacter {
     this.model = null;
     this.whirlwindSpinModel = null;
     this.activeSkillAllowsMovement = false;
+    this.activeSkillRecoveryCancelable = false;
     this.activeSkillAction = null;
     this.activeSkillId = null;
     this.activeSkillImpactHandler = null;
