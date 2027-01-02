@@ -613,29 +613,6 @@ export class GameScene {
       return player.activateWhirlwind(slot.skillId, () => this.resolvePlayerWhirlwind());
     }
 
-    if (slot.skillId === 'cleave') {
-      // Cleave is a committed forward attack: consume movement and face its
-      // nearby soft-lock target as before.
-      this.attackHeld = false;
-      this.heldKeys.clear();
-      this.virtualStickSuppressedUntilNeutral = this.virtualStick.lengthSq() > 0.0001;
-      this.virtualStick.set(0, 0);
-      this.mouseMoveHeld = false;
-      this.mouseSteerDirection.set(0, 0, 0);
-      this.moveTarget = null;
-      this.moveWaypoints.length = 0;
-      this.targetApproachTarget = null;
-      this.attackOnArrival = false;
-
-      const target = this.getNearestCombatTarget(GameScene.SOFT_LOCK_RANGE);
-      if (target) {
-        const dx = target.position.x - player.position.x;
-        const dz = target.position.z - player.position.z;
-        player.setFacing(Math.atan2(dx, dz));
-      }
-      return player.activateCleave(slot.skillId, () => this.resolvePlayerCleave());
-    }
-
     return false;
   }
 
