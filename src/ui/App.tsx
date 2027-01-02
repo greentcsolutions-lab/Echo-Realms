@@ -8,6 +8,7 @@ type RealmId = 'shattered-reach' | 'hollow-march';
 type GameMode = 'developer' | 'playing';
 const DEVELOPER_MODE_ENABLED = true;
 type DebugStats = { fps:number; renderedTiles:number; renderedFloors:number; terrainPlanes:number; visibleDecorations:number; totalDecorations:number; drawCalls:number; triangles:number };
+type InputDebugState = { lastInputEvent:string; inputAgeMs:number|null; lastPointerEvent:string; pointerAgeMs:number|null; pointerX:number; pointerY:number; mouseMoveHeld:boolean; mousePointerCaptured:boolean; mouseSteerMagnitude:number; heldKeys:string; virtualStickMagnitude:number; moveTargetActive:boolean; cleaveAimActive:boolean; cleaveAimMode:string; movementLocked:boolean; playerAttacking:boolean; movementSpeed:number; movementResetReason:string };
 type DeveloperStatValues = { power:number; toughness:number; agility:number; maxHealth:number; armor:number; hpRegen:number; attackSpeed:number; cooldownReduction:number; moveSpeed:number };
 type SkillCooldownView = { index:number; remaining:number; duration:number };
 const DEFAULT_DEVELOPER_STATS:DeveloperStatValues = { power:10, toughness:10, agility:10, maxHealth:0, armor:0, hpRegen:0, attackSpeed:0, cooldownReduction:0, moveSpeed:0 };
@@ -76,6 +77,7 @@ export default function App(){
   const [gameMode,setGameMode]=useState<GameMode>('developer');
   const [assetStatus,setAssetStatus]=useState('Preparing environment…');
   const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,terrainPlanes:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
+  const [inputDebugState,setInputDebugState]=useState<InputDebugState>({lastInputEvent:'—',inputAgeMs:null,lastPointerEvent:'—',pointerAgeMs:null,pointerX:0,pointerY:0,mouseMoveHeld:false,mousePointerCaptured:false,mouseSteerMagnitude:0,heldKeys:'—',virtualStickMagnitude:0,moveTargetActive:false,cleaveAimActive:false,cleaveAimMode:'—',movementLocked:false,playerAttacking:false,movementSpeed:0,movementResetReason:'—'});
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [settingsTab,setSettingsTab]=useState<'controls'|'graphics'|'display'|'developer'>('controls');
   const [controlSettings,setControlSettings]=useState<ControlSettings>(()=>loadControlSettings());
@@ -100,7 +102,7 @@ export default function App(){
     sceneRef.current=scene;
     scene.setDeveloperMode(gameMode==='developer');
     setReady(true);
-    const statsTimer=window.setInterval(()=>{setDebugStats(scene.getDebugStats());setCharacterStats(scene.getPlayerStats());setSkillCooldowns(scene.getSkillCooldowns());},100);
+    const statsTimer=window.setInterval(()=>{setDebugStats(scene.getDebugStats());setInputDebugState(scene.getInputDebugState());setCharacterStats(scene.getPlayerStats());setSkillCooldowns(scene.getSkillCooldowns());},100);
     setCharacterStats(scene.getPlayerStats());
     setSkillCooldowns(scene.getSkillCooldowns());
     return()=>{
@@ -249,19 +251,27 @@ export default function App(){
       {DEVELOPER_MODE_ENABLED&&<button className="mode-toggle-mobile" type="button" onClick={()=>setGameMode(current=>{const next=current==="developer"?"playing":"developer";sceneRef.current?.setDeveloperMode(next==="developer");return next;})}>{gameMode==="developer"?"ENTER PLAYING MODE":"ENTER DEVELOPER MODE"}</button>}
       <div className="vignette"/>
       <div className="location-card"><span className="eyebrow">CURRENT REALM</span><h1>{realm?.name}</h1><p>A newly formed instance awaits.</p></div>
-      {gameMode==="developer"&&<div className="scene-status"><span>{ready?'WORLD ONLINE':'INITIALIZING WORLD'}</span><div className="debug-panel" aria-label="Developer rendering diagnostics">
-        <div className="debug-panel-heading">RENDER DIAGNOSTICS</div>
+      {controlSettings.showDebugMonitor&&<div className="debug-monitor" aria-label="Live rendering and input diagnostics">
+        <div className="debug-panel-heading">LIVE DEBUG MONITOR · {ready?'WORLD ONLINE':'INITIALIZING'}</div>
         <div className="debug-metrics">
           <div className="debug-metric debug-fps"><strong>{debugStats.fps.toFixed(0)}</strong><span>FPS</span></div>
-          <div className="debug-metric"><strong>{debugStats.renderedTiles.toLocaleString()}</strong><span>TILES VISIBLE</span></div>
-          <div className="debug-metric"><strong>{debugStats.renderedFloors.toLocaleString()}</strong><span>FLOORS VISIBLE</span></div>
-          <div className="debug-metric"><strong>{debugStats.terrainPlanes.toLocaleString()}</strong><span>TERRAIN PLANES</span></div>
-          <div className="debug-metric"><strong>{debugStats.visibleDecorations}/{debugStats.totalDecorations}</strong><span>DECORATIONS</span></div>
           <div className="debug-metric"><strong>{debugStats.drawCalls.toLocaleString()}</strong><span>DRAW CALLS</span></div>
           <div className="debug-metric"><strong>{debugStats.triangles.toLocaleString()}</strong><span>TRIANGLES</span></div>
+          <div className="debug-metric"><strong>{debugStats.renderedTiles.toLocaleString()}</strong><span>TILES</span></div>
+          <div className="debug-metric"><strong>{debugStats.renderedFloors.toLocaleString()}</strong><span>FLOORS</span></div>
+          <div className="debug-metric"><strong>{debugStats.visibleDecorations}/{debugStats.totalDecorations}</strong><span>DECOR</span></div>
+        </div>
+        <div className="debug-input-grid">
+          <span>LAST INPUT</span><strong>{inputDebugState.lastInputEvent}</strong><span>INPUT AGE</span><strong>{inputDebugState.inputAgeMs===null?'—':`${inputDebugState.inputAgeMs.toFixed(0)} ms`}</strong>
+          <span>LAST POINTER</span><strong>{inputDebugState.lastPointerEvent} · {inputDebugState.pointerX},{inputDebugState.pointerY}</strong><span>POINTER AGE</span><strong>{inputDebugState.pointerAgeMs===null?'—':`${inputDebugState.pointerAgeMs.toFixed(0)} ms`}</strong>
+          <span>MOUSE STEER</span><strong>{inputDebugState.mouseMoveHeld?'HELD':'RELEASED'} · {inputDebugState.mouseSteerMagnitude.toFixed(2)} · {inputDebugState.mousePointerCaptured?'CAPTURED':'NO CAPTURE'}</strong>
+          <span>KEYS / STICK</span><strong>{inputDebugState.heldKeys} / {inputDebugState.virtualStickMagnitude.toFixed(2)}</strong>
+          <span>CLEAVE / LOCK</span><strong>{inputDebugState.cleaveAimActive?`AIMING (${inputDebugState.cleaveAimMode})`:'INACTIVE'} / {inputDebugState.movementLocked?'LOCKED':'FREE'}</strong>
+          <span>PLAYER SPEED</span><strong>{inputDebugState.movementSpeed.toFixed(2)} m/s · {inputDebugState.playerAttacking?'ATTACKING':'NOT ATTACKING'}</strong>
+          <span>MOVE RESET</span><strong>{inputDebugState.movementResetReason}</strong>
         </div>
         <small className="asset-status">{assetStatus}</small>
-      </div></div>}
+      </div>}
       {gameMode==="developer"&&<div className="controls-hint"><span className="desktop-hint">W A S D</span><span className="mobile-hint">LEFT STICK</span> PAN <i/> <span>SCROLL</span> ZOOM</div>}
       {gameMode==="developer"&&<><VirtualJoystick onMove={(x,y)=>sceneRef.current?.setVirtualJoystick(x,y)}/>
       <MobileZoomControls onZoomIn={()=>sceneRef.current?.adjustZoom(1)} onZoomOut={()=>sceneRef.current?.adjustZoom(-1)} onReset={()=>sceneRef.current?.resetZoom()}/></>}
@@ -381,6 +391,10 @@ export default function App(){
             <input type="checkbox" checked={controlSettings.clickToAttack} onChange={event=>updateControlSettings('clickToAttack',event.target.checked)}/>
           </label>:<div className="settings-info-row"><strong>Basic attack</strong><span>SPACE or the on-screen attack button</span></div>}
           {controlSettings.desktopProfile==='mouse-keyboard'&&<div className="settings-info-row"><strong>Basic attack</strong><span>SPACE, the on-screen button, or left-click when enabled</span></div>}
+          <label className="settings-check-row">
+            <span><strong>Show debug monitor</strong><small>Display rendering, mouse, keyboard, skill and player-movement diagnostics in either game mode.</small></span>
+            <input type="checkbox" checked={controlSettings.showDebugMonitor} onChange={event=>updateControlSettings('showDebugMonitor',event.target.checked)}/>
+          </label>
           <div className="settings-info-row"><strong>Mobile</strong><span>Left joystick movement · on-screen skill and attack buttons</span></div>
           <p className="settings-footnote">The selected desktop profile does not remove touch controls. Mobile devices continue to use the touch interface.</p>
         </div>}
