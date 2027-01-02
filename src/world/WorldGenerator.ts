@@ -266,6 +266,12 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
     const instances = new THREE.InstancedMesh(floorGeometry, floorMaterials.floor, cells.length);
     instances.name = 'instanced-floor-tile-chunk';
     instances.userData.debugRenderKind = 'tile';
+    instances.userData.groundSurface = {
+      id: 'generated-stone-walkable-floor',
+      type: 'stone-tile',
+      walkable: true,
+      renderOffset: 0.018
+    };
     instances.castShadow = false;
     instances.receiveShadow = true;
     const matrix = new THREE.Matrix4();
@@ -435,6 +441,11 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   }));
   ground.name=biome==='shattered-reach'?'shattered-reach-ground-underlay':'hollow-march-ground-underlay';
   ground.userData.debugRenderKind='terrain';
+  ground.userData.groundSurface = {
+    id: 'biome-ground-underlay',
+    type: biome,
+    walkable: false
+  };
   ground.rotation.x=-Math.PI/2;ground.position.set((minX+maxX)/2,-0.18,(minZ+maxZ)/2);
   ground.receiveShadow=true;ground.castShadow=false;root.add(ground);
 
