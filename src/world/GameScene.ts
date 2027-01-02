@@ -197,12 +197,24 @@ export class GameScene {
     this.buildRealm(initialRealmIndex);
   }
 
+  private clearTrainingDummies() {
+    for (const dummy of this.trainingDummies) {
+      dummy.traverse(object => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach(material => material.dispose());
+      });
+      dummy.removeFromParent();
+    }
+    this.trainingDummies.length = 0;
+    this.dummyVisualStates.clear();
+  }
+
   private buildRealm(index: number) {
     this.playerCharacter?.dispose();
     this.playerCharacter = null;
-    for (const dummy of this.trainingDummies) dummy.removeFromParent();
-    this.trainingDummies.length = 0;
-    this.dummyVisualStates.clear();
+    this.clearTrainingDummies();
     this.collisionWorld = null;
     this.selectedAttackTarget = null;
     this.targetApproachTarget = null;
@@ -1067,7 +1079,7 @@ export class GameScene {
       item.sprite.material.dispose();
     });
     this.damageNumbers.length = 0;
-    this.dummyVisualStates.clear();
+    this.clearTrainingDummies();
     this.collisionWorld = null;
     this.unbindCanvasTouchControls(this.renderer.domElement);
     this.renderer.domElement.removeEventListener('wheel', this.wheel);
