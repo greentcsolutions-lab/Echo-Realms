@@ -227,9 +227,9 @@ export class GameScene {
       this.virtualStickSuppressedUntilNeutral = this.virtualStick.lengthSq() > 0.0001;
       this.virtualStick.set(0, 0);
     }
-    // During mouse-directed Cleave aim, the same pointer temporarily drives
-    // the telegraph. Keep the original held-button state and pointer capture;
-    // updateHeldMouseMovement pauses steering until aiming/skill lock permits it.
+    // Skill aim may temporarily reuse the mouse pointer for its telegraph.
+    // Keep the original held-button state and pointer capture; steering pauses
+    // until aiming/skill lock permits it, then resumes at the latest coordinates.
     if (!preserveMouseMovement) {
       this.mouseMoveHeld = false;
       this.mousePointerId = null;
