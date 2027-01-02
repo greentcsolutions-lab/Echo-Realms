@@ -97,7 +97,7 @@ This is the concise decision record for choices that future implementation work 
 
 **Reason:** Cleave's multi-target behavior needs a repeatable way to test several simultaneous hit candidates without prematurely introducing enemy AI, navigation or encounter progression. Per-target presentation state prevents one dummy's hit reaction from overwriting another's.
 
-**Implication:** Keep target enumeration centralized in `GameScene.getCombatTargets`. New real enemy actors should join a well-defined combat-target contract rather than adding more one-off target fields. The current dummy collection is a test harness, not the finished enemy framework.
+**Implication:** Keep target enumeration centralized in `GameScene.getCombatTargets`. Each combat target must register its ground-plane `combatRadius` alongside its stats and hit-feedback state; Cleave uses that radius to test circle-versus-sector overlap at the telegraph boundary. New real enemy actors should join a well-defined combat-target contract rather than adding more one-off target fields. The current dummy collection is a test harness, not the finished enemy framework.
 
 ## ADR-014 — Keep training-target health feedback attached to each dummy
 
