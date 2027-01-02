@@ -340,6 +340,7 @@ export class GameScene {
     const range = 3.0;
     const minimumDot = Math.cos(THREE.MathUtils.degToRad(78));
     const baseDamage = Math.max(1, Math.round(20 * 1.5 * player.stats.getSnapshot().physicalDamageMultiplier));
+    let hitAnyTarget = false;
 
     for (const target of this.getCombatTargets()) {
       const offset = new THREE.Vector3(
@@ -357,6 +358,7 @@ export class GameScene {
       const critical = Math.random() < 0.10;
       const damage = critical ? Math.round(baseDamage * 2) : baseDamage;
       const dealt = targetStats.takeDamage(damage);
+      hitAnyTarget = true;
       if (targetStats.getSnapshot().currentHealth <= 0) targetStats.restoreFullHealth();
       if (target instanceof THREE.Group) {
         this.triggerDummyHit(target);
@@ -364,6 +366,7 @@ export class GameScene {
       }
       if (critical) this.triggerCameraShake(0.5, 0.24);
     }
+    if (hitAnyTarget) this.triggerCameraShake(0.14, 0.1);
   }
 
   /** Whirlwind hits every nearby target once in a full 360-degree radius. */
@@ -373,6 +376,7 @@ export class GameScene {
     // Match the radius of the entrance-room half-circle dummy formation.
     const range = 3.2;
     const baseDamage = Math.max(1, Math.round(20 * player.stats.getSnapshot().physicalDamageMultiplier));
+    let hitAnyTarget = false;
 
     for (const target of this.getCombatTargets()) {
       const distance = Math.hypot(target.position.x - player.position.x, target.position.z - player.position.z);
@@ -383,6 +387,7 @@ export class GameScene {
       const critical = Math.random() < 0.10;
       const damage = critical ? Math.round(baseDamage * 2) : baseDamage;
       const dealt = targetStats.takeDamage(damage);
+      hitAnyTarget = true;
       if (targetStats.getSnapshot().currentHealth <= 0) targetStats.restoreFullHealth();
       if (target instanceof THREE.Group) {
         this.triggerDummyHit(target);
@@ -390,6 +395,7 @@ export class GameScene {
       }
       if (critical) this.triggerCameraShake(0.5, 0.24);
     }
+    if (hitAnyTarget) this.triggerCameraShake(0.14, 0.1);
   }
 
   private getCombatTargets(): THREE.Object3D[] {
