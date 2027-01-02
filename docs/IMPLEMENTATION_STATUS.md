@@ -41,7 +41,7 @@ Status labels:
 |---|---|---|
 | Knight GLB character | Implemented in source | Loaded directly by PlayerCharacter through GLTFLoader. |
 | Idle/walk/run/basic attack animation selection | Implemented in source | Clips are found by name patterns; fallbacks are used when clips are absent. |
-| Cleave animation and hit resolution | Prototype | Dedicated heavy-swing clip is preferred; otherwise basic sword clip runs at 0.84× with a wider gold trail. Each animation-timed hit checks all ten registered training dummies independently against its 4.35-unit range and 62-degree forward half-angle, allowing multiple hits per swing; browser/gameplay acceptance needs verification. |
+| Cleave animation and hit resolution | Prototype | Dedicated heavy-swing clip is preferred; otherwise basic sword clip runs at 0.84× with a wider gold trail. Each animation-timed hit checks all ten registered training dummies independently against its 4.35-unit range and 78-degree forward half-angle, allowing multiple hits per swing; browser/gameplay acceptance needs verification. |
 | Desktop Keyboard Only controls | Implemented in source | WASD movement, I/O/J/K/L skill-slot routing and Space basic attack. |
 | Desktop Mouse & Keyboard controls | Implemented in source; needs browser verification | Holding left-click on ground continuously steers toward the cursor's current ground position. Target clicks optionally route to attack range and start a basic attack on arrival; holding repeats attacks. Q/W/E/R/T skill-slot routing and Space basic attack remain available. |
 | Mobile controls | Implemented in source | Virtual joystick movement and touch HUD controls remain available regardless of selected desktop profile. |
