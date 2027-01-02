@@ -763,8 +763,8 @@ export class GameScene {
     const materials: DummyMaterialSnapshot[] = [];
     dummy.traverse(object => {
       if (!(object instanceof THREE.Mesh)) return;
-      const materials = Array.isArray(object.material) ? object.material : [object.material];
-      const cloned = materials.map(material => material.clone());
+      const sourceMaterials = Array.isArray(object.material) ? object.material : [object.material];
+      const cloned = sourceMaterials.map(material => material.clone());
       object.material = Array.isArray(object.material) ? cloned : cloned[0];
       cloned.forEach(material => {
         if (!(material instanceof THREE.MeshStandardMaterial)) return;
