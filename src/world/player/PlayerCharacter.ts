@@ -498,6 +498,9 @@ export class PlayerCharacter {
     const positions = geometry.getAttribute('position') as THREE.BufferAttribute;
     const colors = geometry.getAttribute('color') as THREE.BufferAttribute;
     const count = Math.min(samples.length, this.maxTrailSamples);
+    const skillColor = this.activeSkillId === 'cleave'
+      ? { r: 1, g: 0.91, b: 0.62 }
+      : { r: 1, g: 0.68, b: 0.34 };
     for (let i = 0; i < count; i++) {
       const sample = samples[i];
       const progress = i / Math.max(count - 1, 1);
@@ -519,11 +522,8 @@ export class PlayerCharacter {
       positions.setXYZ(i * 2 + 1, right.x, right.y, right.z);
       const brightness = ageFade * (0.35 + 0.65 * progress);
       if (this.activeSkillId) {
-        const color = this.activeSkillId === 'cleave'
-          ? { r: 1, g: 0.91, b: 0.62 }
-          : { r: 1, g: 0.68, b: 0.34 };
-        colors.setXYZ(i * 2, brightness * color.r, brightness * color.g, brightness * color.b);
-        colors.setXYZ(i * 2 + 1, brightness * color.r, brightness * color.g, brightness * color.b);
+        colors.setXYZ(i * 2, brightness * skillColor.r, brightness * skillColor.g, brightness * skillColor.b);
+        colors.setXYZ(i * 2 + 1, brightness * skillColor.r, brightness * skillColor.g, brightness * skillColor.b);
       } else {
         colors.setXYZ(i * 2, brightness, brightness, brightness);
         colors.setXYZ(i * 2 + 1, brightness, brightness, brightness);
