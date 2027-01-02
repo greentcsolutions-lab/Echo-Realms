@@ -270,6 +270,15 @@ export class PlayerCharacter {
       && this.skillCooldowns.isReady(skillId);
   }
 
+  /** Stop a basic attack and return to idle while the player holds a skill-aim input. */
+  prepareForSkillAim() {
+    if (!this.loaded || this.skillActionLock.isExclusiveActive) return false;
+    this.interruptBasicAttack();
+    this.moving = false;
+    this.playLocomotion();
+    return true;
+  }
+
   /**
    * Execute Cleave. Prefer a dedicated authored clip. If the GLB has no
    * dedicated Cleave/heavy-swing clip, slow the basic sword clip and give it
