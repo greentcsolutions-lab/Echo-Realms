@@ -241,7 +241,7 @@ function addWallRuns(
     const surfaceCandidates=run.axis==='x'
       ? [groundSurfaces.sampleAt(x,z-sampleOffset),groundSurfaces.sampleAt(x,z+sampleOffset)]
       : [groundSurfaces.sampleAt(x-sampleOffset,z),groundSurfaces.sampleAt(x+sampleOffset,z)];
-    const surface=surfaceCandidates.find((candidate): candidate is NonNullable<typeof candidate> => candidate !== null);
+    const surface=surfaceCandidates.find(candidate=>candidate!==null);
     if(!surface)throw new Error('Generated wall run does not meet a registered walkable ground surface.');
     GroundSurfaceSystem.placeObject(wall,surface,run.axis==='z'?Math.PI/2:0);
     wall.position.x=x;
