@@ -200,6 +200,7 @@ export class GameScene {
   private buildRealm(index: number) {
     this.playerCharacter?.dispose();
     this.playerCharacter = null;
+    for (const dummy of this.trainingDummies) dummy.removeFromParent();
     this.trainingDummies.length = 0;
     this.dummyVisualStates.clear();
     this.collisionWorld = null;
@@ -232,7 +233,7 @@ export class GameScene {
     this.playerCharacter = new PlayerCharacter(this.scene, world.entrance.x, world.entrance.z, message => this.onAssetStatus(message));
     // Keep the original solo target, then add two compact formations along the
     // entrance-to-exit direction so players can test Cleave's multi-target arc.
-    const forward = new THREE.Vector3(world.exit.x - world.entrance.x, 0, world.exit.z - world.entrance.z);
+    const forward = world.entryForward.clone();
     if (forward.lengthSq() < 0.001) forward.set(1, 0, 0);
     forward.normalize();
     const lateral = new THREE.Vector3(-forward.z, 0, forward.x);
