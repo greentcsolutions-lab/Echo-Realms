@@ -1339,7 +1339,7 @@ export class GameScene {
       player.setMoving(false);
       return;
     }
-    player.setPosition(resolved.x, resolved.z, ground);
+    player.setPosition(ground);
     player.setFacing(Math.atan2(direction.x, direction.z));
     if (this.moveTarget && Math.hypot(resolved.x - from.x, resolved.z - from.z) < 0.0005) {
       this.moveTarget = null;
