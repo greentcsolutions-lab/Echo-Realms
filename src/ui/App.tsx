@@ -286,9 +286,25 @@ export default function App(){
               const equipped=slot.skillId!==null;
               return <div className="hud-skill-entry" key={slot.index}>
                 <button className={`hud-skill-slot ${equipped?'equipped':'empty'}`} type="button" disabled={!equipped}
-                  onClick={()=>sceneRef.current?.requestSkillSlot(slot.index)}
-                  aria-label={equipped?`${slot.name}, activate, hotkey ${hotkey}`:`Skill slot ${slot.index+1}, empty, hotkey ${hotkey}`}
-                  title={equipped?`${slot.name} · [${hotkey}]`:`Skill slot ${slot.index+1} · [${hotkey}]`}>
+                  onPointerDown={event=>{
+                    if(!equipped)return;
+                    if(slot.skillId==='cleave'){
+                      event.preventDefault();
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      if(event.pointerType==='touch') sceneRef.current?.beginCleaveAim('touch');
+                      else if(controlSettings.desktopProfile==='mouse-keyboard') sceneRef.current?.beginCleaveAim('mouse');
+                      else sceneRef.current?.requestSkillSlot(slot.index);
+                    } else {
+                      sceneRef.current?.requestSkillSlot(slot.index);
+                    }
+                  }}
+                  onPointerMove={event=>{if(slot.skillId==='cleave'&&event.pointerType!=='touch')sceneRef.current?.updateCleaveAim(event.clientX,event.clientY)}}
+                  onPointerUp={()=>{if(slot.skillId==='cleave')sceneRef.current?.finishCleaveAim(true)}}
+                  onPointerCancel={()=>{if(slot.skillId==='cleave')sceneRef.current?.finishCleaveAim(false)}}
+                  onLostPointerCapture={()=>{if(slot.skillId==='cleave')sceneRef.current?.finishCleaveAim(false)}}
+                  onClick={event=>{if(event.detail===0)sceneRef.current?.requestSkillSlot(slot.index)}}
+                  aria-label={equipped?`${slot.name}, hold and aim, release to activate, hotkey ${hotkey}`:`Skill slot ${slot.index+1}, empty, hotkey ${hotkey}`}
+                  title={equipped?`${slot.name} · hold to aim · [${hotkey}]`:`Skill slot ${slot.index+1} · [${hotkey}]`}>
                   <span>{slot.icon??'＋'}</span>
                   {cooldown && cooldown.remaining>0 && <span className="hud-skill-cooldown">{cooldown.remaining.toFixed(1)}</span>}
                 </button>
