@@ -31,7 +31,7 @@ Desktop input is selected in the unified Settings panel. The preference is store
 
 **Shared / developer input**
 - Mobile movement: pointer-captured virtual joystick; normalized stick values feed the same movement vector as keyboard input.
-- Cleave: hold its HUD button, then drag a second pointer starting on the right half of the game view to rotate the floor arrow and range sector. Release the button to commit; the left-thumb joystick remains independent.
+- Cleave: hold its HUD button with the right thumb and drag that same thumb across the game view to rotate the floor arrow and range sector. Pointer capture keeps aiming active outside the button. Release to commit; the left-thumb joystick remains independent.
 - Character panel: C key or UI button.
 - Developer/Playing Mode: backtick on desktop and a mobile mode toggle. Developer Mode keeps WASD camera inspection controls.
 - Fullscreen and reset camera zoom: available from Settings > Display.
