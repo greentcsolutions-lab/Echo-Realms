@@ -12,7 +12,7 @@ Keeping the model/animation lifecycle separate from input and movement allows al
 
 ## Player model and animation
 
-`src/world/player/PlayerCharacter.ts` loads `/assets/characters/player/knight.glb` with Three.js `GLTFLoader`. It measures the model bounds and normalizes its visual height to approximately 2 world units, then offsets the model so its feet meet the player root's ground plane. The root is placed from a `GroundSurfaceSystem` sample (world point and normal), not a fixed Y coordinate; subsequent movement resamples the active connected surface. Its contact shadow follows the surface's configured render bias.
+`src/world/player/PlayerCharacter.ts` loads `/assets/characters/player/knight.glb` with Three.js `GLTFLoader`. It measures the model bounds and normalizes its visual height to approximately 2 world units, then offsets the model so its feet meet the player root's sampled ground surface. The root is placed from a `GroundSurfaceSystem` sample (world point and normal), not a fixed Y coordinate; subsequent movement resamples the active connected surface. Its contact shadow follows the surface's configured render bias.
 
 Animation clips are selected by name patterns for idle, walk, run, melee attack and (when available) a dedicated Cleave/heavy swing. Cleave falls back to a slowed basic sword clip if no dedicated clip exists. Missing locomotion clips fall back to another available locomotion action where possible. The model is expected to contain a right-hand bone for sword attachment; if no matching bone is found, the sword cannot be attached and a warning is logged.
 
