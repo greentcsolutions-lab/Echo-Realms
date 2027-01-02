@@ -219,7 +219,7 @@ export class GameScene {
     this.cleaveAimIndicator.visible = true;
   }
 
-  private clearCleaveMovementIntents(preserveDirectMovement = false) {
+  private clearCleaveMovementIntents(preserveDirectMovement = false, preserveMouseMovement = false) {
     this.attackHeld = false;
     if (!preserveDirectMovement) {
       this.heldKeys.clear();
@@ -227,10 +227,14 @@ export class GameScene {
       this.virtualStickSuppressedUntilNeutral = this.virtualStick.lengthSq() > 0.0001;
       this.virtualStick.set(0, 0);
     }
-    // Pointer steering cannot share the same pointer with directional aiming.
-    this.mouseMoveHeld = false;
-    this.mousePointerId = null;
-    this.mouseSteerDirection.set(0, 0, 0);
+    // During mouse-directed Cleave aim, the same pointer temporarily drives
+    // the telegraph. Keep the original held-button state and pointer capture;
+    // updateHeldMouseMovement pauses steering until aiming/skill lock permits it.
+    if (!preserveMouseMovement) {
+      this.mouseMoveHeld = false;
+      this.mousePointerId = null;
+      this.mouseSteerDirection.set(0, 0, 0);
+    }
     this.moveTarget = null;
     this.moveWaypoints.length = 0;
     this.selectedAttackTarget = null;
@@ -244,12 +248,13 @@ export class GameScene {
     if (this.developerMode || !player || this.cleaveAimActive || !player.canActivateExclusiveSkill('cleave')) return false;
     if (mode === 'mouse' && this.controlSettings.desktopProfile !== 'mouse-keyboard') return false;
     if (!player.prepareForSkillAim()) return false;
-    // Aiming cancels attack/target navigation. Mouse steering currently shares
-    // the aiming pointer, so record when its held movement intent is cleared.
-    this.lastMovementResetReason = this.mouseMoveHeld || this.mouseSteerDirection.lengthSq() > 0.0001
-      ? 'Mouse steering cleared when Cleave aim started'
+    // Aiming cancels attack/target navigation, but it must not synthesize a
+    // mouse release. The pointer temporarily controls aim and steering resumes
+    // from its latest position when the aim/committed movement lock ends.
+    this.lastMovementResetReason = this.mouseMoveHeld
+      ? 'Held mouse steering preserved; temporarily paused for Cleave aim'
       : 'No held mouse-steering intent when Cleave aim started';
-    this.clearCleaveMovementIntents(true);
+    this.clearCleaveMovementIntents(true, true);
     this.cleaveAimActive = true;
     this.cleaveAimMode = mode;
     this.cleaveAimPointerValid = false;
@@ -293,7 +298,10 @@ export class GameScene {
   private activateCleaveWithAutoTarget() {
     const player = this.playerCharacter;
     if (!player || !player.canActivateExclusiveSkill('cleave')) return false;
-    this.clearCleaveMovementIntents();
+    this.lastMovementResetReason = this.mouseMoveHeld
+      ? 'Held mouse steering preserved through Cleave activation'
+      : this.lastMovementResetReason;
+    this.clearCleaveMovementIntents(false, true);
     const target = this.getNearestCombatTarget();
     if (target) player.setFacing(Math.atan2(target.position.x - player.position.x, target.position.z - player.position.z));
     return player.activateCleave('cleave', () => this.resolvePlayerCleave());
@@ -1004,11 +1012,16 @@ export class GameScene {
   };
 
   private canvasPointerMove = (event: PointerEvent) => {
-    if (this.cleaveAimActive && this.cleaveAimMode === 'mouse' && event.pointerType === 'mouse') {
+    if (event.pointerType !== 'mouse') return;
+    if (this.cleaveAimActive && this.cleaveAimMode === 'mouse') {
+      // Track the same physical pointer for both aim and any held ground-steer
+      // input so steering can resume without requiring a new mouse press.
+      this.mousePointerX = event.clientX;
+      this.mousePointerY = event.clientY;
       this.updateCleaveAim(event.clientX, event.clientY);
       return;
     }
-    if (event.pointerType !== 'mouse' || this.mousePointerId !== event.pointerId) return;
+    if (this.mousePointerId !== event.pointerId) return;
     this.mousePointerX = event.clientX;
     this.mousePointerY = event.clientY;
   };
