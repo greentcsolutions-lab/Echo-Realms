@@ -290,7 +290,9 @@ export class PlayerCharacter {
     this.activeSkillId = skillId;
     this.activeSkillAction = action;
     this.activeSkillImpactHandler = onImpact;
-    this.activeSkillImpactFraction = this.cleaveAction ? 0.34 : 0.31;
+    // The sword reaches its contact point early in both the authored and fallback swings.
+    // Keep damage and the VFX on this same earlier frame so feedback matches the pose.
+    this.activeSkillImpactFraction = 0.20;
     this.startSkillCooldown(skillId, 5.0);
     this.moving = false;
     this.attackLocked = true;
@@ -595,16 +597,6 @@ export class PlayerCharacter {
       slash.renderOrder = 42;
       group.add(slash);
 
-      const edgeGeometry = new THREE.RingGeometry(1.65, 1.88, 48, 1, 0.28, 2.58);
-      const edgeMaterial = addFadeMaterial(new THREE.MeshBasicMaterial({
-        color: '#ff9d35',
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide
-      }), 0.82);
-      const edge = new THREE.Mesh(edgeGeometry, edgeMaterial);
-      edge.position.set(0, 1.28, 0.72);
-      edge.renderOrder = 41;
-      group.add(edge);
     } else {
       // Whirlwind gets a waist-height circular blade band as well as its floor ring.
       const haloGeometry = new THREE.TorusGeometry(1.55, 0.16, 10, 64);
