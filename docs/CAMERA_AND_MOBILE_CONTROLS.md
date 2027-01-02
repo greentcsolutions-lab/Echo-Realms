@@ -39,7 +39,7 @@ Desktop input is selected in the unified Settings panel. The preference is store
 
 ## Mobile layout
 
-The React UI renders a mobile joystick and zoom controls in Developer Mode. In Playing Mode, the joystick remains at bottom-left and the combat HUD's five circular skill placeholders plus enlarged basic-attack button sit at bottom-right. Desktop shows the active profile's five key labels beneath skill slots; touch-first layouts hide these labels. Pointer hold on the basic-attack HUD button uses the same held-attack input path on desktop and mobile.
+The React UI renders a mobile joystick and zoom controls in Developer Mode. In Playing Mode, the joystick remains at bottom-left and the combat HUD's five circular skill placeholders plus enlarged basic-attack button sit at bottom-right. Desktop shows the active profile's five key labels beneath skill slots; touch-first layouts hide these labels. Pointer hold on the basic-attack HUD button uses the same held-attack input path on desktop and mobile. The attack button suppresses browser text selection and touch callouts while pressed so a sustained touch remains a game input rather than invoking the browser's text-selection UI.
 
 Mobile browser chrome cannot be forcibly hidden by ordinary page code. Fullscreen can be requested by user action where the browser supports it; the browser decides whether to honor the request. Keep touch controls reachable and avoid relying on hover-only interactions.
 
@@ -47,7 +47,7 @@ Mobile browser chrome cannot be forcibly hidden by ordinary page code. Fullscree
 
 - [ ] Test pinch zoom on iOS Safari and Android Chrome.
 - [ ] Test joystick pointer capture, cancel and finger-lift reset.
-- [ ] Test Space and basic-attack HUD pointer hold/release on desktop and touch, including pointer cancellation.
+- [ ] Test Space and basic-attack HUD pointer hold/release on desktop and touch, including pointer cancellation; confirm a long mobile hold does not open text-selection or touch-callout UI.
 - [ ] Test mouse ground click-to-move on direct routes and around multiple corridor corners; confirm walls and solid props remain blocking.
 - [ ] Test both states of the click-to-attack setting, including hold/release.
 - [ ] Verify Q/W/E/R/T in Mouse & Keyboard and I/O/J/K/L in Keyboard Only route to the matching empty slots.
