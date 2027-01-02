@@ -272,6 +272,11 @@ export class PlayerCharacter {
     return this.skillActionLock.isExclusiveActive;
   }
 
+  /** True while Cleave owns the committed hit/recovery phase. */
+  get isCleaveActive() {
+    return this.activeSkillId === 'cleave';
+  }
+
   /** Exclusive actions normally lock movement; Whirlwind is deliberately mobile. */
   get isMovementLocked() {
     return this.attackLocked && !this.activeSkillAllowsMovement;

@@ -721,17 +721,19 @@ export class GameScene {
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
-    if (this.cleaveAimActive) {
+    if (this.cleaveAimActive || this.playerCharacter?.isCleaveActive) {
       if (['w', 'a', 's', 'd'].includes(key)) {
         event.preventDefault();
         this.cleaveKeyboardMovementActive = true;
         this.heldKeys.add(key);
         this.moveTarget = null;
         this.moveWaypoints.length = 0;
-      } else {
-        event.preventDefault();
+        return;
       }
-      return;
+      if (this.cleaveAimActive) {
+        event.preventDefault();
+        return;
+      }
     }
     if (this.developerMode) {
       if (['w', 'a', 's', 'd'].includes(key)) {
@@ -1345,7 +1347,7 @@ export class GameScene {
     // Mouse & Keyboard normally uses cursor steering, but WASD is available
     // alongside mouse aiming while Cleave is held.
     const keyboardMovement = this.controlSettings.desktopProfile === 'keyboard-only'
-      || this.cleaveAimActive || this.cleaveKeyboardMovementActive || player.isUsingExclusiveSkill;
+      || this.cleaveAimActive || this.cleaveKeyboardMovementActive || player.isCleaveActive;
     const hasKeyboardMove = keyboardMovement && ['w', 'a', 's', 'd'].some(key => this.heldKeys.has(key));
     const hasDirectMove = hasKeyboardMove || this.virtualStick.lengthSq() > 0.01
       || this.mouseSteerDirection.lengthSq() > 0.01;
