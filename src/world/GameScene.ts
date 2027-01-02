@@ -621,8 +621,13 @@ export class GameScene {
   }
 
   setControlSettings(settings: ControlSettings) {
-    this.finishCleaveAim(false);
+    const inputSettingsChanged = settings.desktopProfile !== this.controlSettings.desktopProfile
+      || settings.clickToAttack !== this.controlSettings.clickToAttack;
     this.controlSettings = { ...settings };
+    // UI-only preferences (such as debug-monitor visibility) must not interrupt
+    // gameplay input, cancel an aim, or clear held movement.
+    if (!inputSettingsChanged) return;
+    this.finishCleaveAim(false);
     this.clearKeys();
     this.moveWaypoints.length = 0;
     this.targetApproachTarget = null;
