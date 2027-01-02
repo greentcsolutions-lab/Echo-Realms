@@ -146,12 +146,14 @@ export class GameScene {
   /** Build a floor-space Cleave telegraph whose sector exactly matches hit resolution. */
   private createCleaveAimIndicator() {
     const segments = 48;
-    const positions = [0, 0.025, 0];
+    // Floor tiles are 0.25 m thick and centered at Y=0.125, so their top is Y=0.25.
+    // Keep the telegraph just above that surface instead of embedding it inside the tile mesh.
+    const positions = [0, 0.005, 0];
     const indices: number[] = [];
     for (let i = 0; i <= segments; i++) {
       const angle = THREE.MathUtils.degToRad(-GameScene.CLEAVE_HALF_ANGLE_DEGREES
         + (GameScene.CLEAVE_HALF_ANGLE_DEGREES * 2 * i) / segments);
-      positions.push(Math.sin(angle) * GameScene.CLEAVE_RANGE, 0.025, Math.cos(angle) * GameScene.CLEAVE_RANGE);
+      positions.push(Math.sin(angle) * GameScene.CLEAVE_RANGE, 0.005, Math.cos(angle) * GameScene.CLEAVE_RANGE);
       if (i > 0) indices.push(0, i, i + 1);
     }
     const sectorGeometry = new THREE.BufferGeometry();
@@ -164,12 +166,12 @@ export class GameScene {
     sector.renderOrder = 2;
     const arrowGeometry = new THREE.BufferGeometry();
     arrowGeometry.setAttribute('position', new THREE.Float32BufferAttribute([
-      -0.085, 0.04, 0.42, 0.085, 0.04, 0.42, 0.085, 0.04, 1.72,
-      -0.085, 0.04, 0.42, 0.085, 0.04, 1.72, -0.085, 0.04, 1.72,
-      -0.34, 0.04, 1.58, 0.34, 0.04, 1.58, 0, 0.04, 2.18
+      -0.085, 0.01, 0.42, 0.085, 0.01, 0.42, 0.085, 0.01, 1.72,
+      -0.085, 0.01, 0.42, 0.085, 0.01, 1.72, -0.085, 0.01, 1.72,
+      -0.34, 0.01, 1.58, 0.34, 0.01, 1.58, 0, 0.01, 2.18
     ], 3));
     const arrow = new THREE.Mesh(arrowGeometry, new THREE.MeshBasicMaterial({
-      color: '#ffe0a4', transparent: true, opacity: 0.96, depthWrite: false, side: THREE.DoubleSide
+      color: '#ffffff', transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide
     }));
     arrow.name = 'Cleave_Aim_Direction_Arrow';
     arrow.renderOrder = 3;
@@ -182,7 +184,8 @@ export class GameScene {
   private updateCleaveAimIndicator() {
     const player = this.playerCharacter;
     if (!this.cleaveAimActive || !player) return;
-    this.cleaveAimIndicator.position.set(player.position.x, 0, player.position.z);
+    // The floor tiles span Y=0..0.25; lift the telegraph above their top face.
+    this.cleaveAimIndicator.position.set(player.position.x, 0.265, player.position.z);
     this.cleaveAimIndicator.rotation.y = this.cleaveAimDirection;
   }
 
