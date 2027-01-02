@@ -19,7 +19,7 @@ export const SKILL_DEFINITIONS = {
   whirlwind: {
     id: 'whirlwind', name: 'Whirlwind', category: 'attack', targeting: 'self-centered-area', actionMode: 'exclusive',
     aim: { touch: 'none', mouseKeyboard: 'none', keyboardOnly: 'none' },
-    movement: { allowInputWhileAiming: false, allowInputDuringCommit: true, allowMovementDuringCommit: true, allowMovementAfterImpact: true, cancelRecoveryOnMovement: false, cancelRecoveryOnBasicAttack: true },
+    movement: { allowInputWhileAiming: false, allowInputDuringCommit: false, allowMovementDuringCommit: true, allowMovementAfterImpact: true, cancelRecoveryOnMovement: false, cancelRecoveryOnBasicAttack: true },
     cooldownSeconds: 4, impactFraction: 0.48, damageMultiplier: 1.0, range: 3.2
   }
 } as const satisfies Record<string, SkillDefinition>;

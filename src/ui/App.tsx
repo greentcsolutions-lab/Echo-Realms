@@ -314,7 +314,7 @@ export default function App(){
                     }
                   }}
                   onPointerMove={event=>sceneRef.current?.updateSkillAim(event.clientX,event.clientY)}
-                  onPointerUp={()=>sceneRef.current?.finishSkillAim(true)}
+                  onPointerUp={event=>{sceneRef.current?.updateSkillAim(event.clientX,event.clientY);sceneRef.current?.finishSkillAim(true)}}
                   onPointerCancel={()=>sceneRef.current?.finishSkillAim(false)}
                   onLostPointerCapture={()=>sceneRef.current?.finishSkillAim(false)}
                   onClick={event=>{if(event.detail===0)sceneRef.current?.requestSkillSlot(slot.index)}}
