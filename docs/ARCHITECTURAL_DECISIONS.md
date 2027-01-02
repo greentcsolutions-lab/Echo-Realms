@@ -150,3 +150,11 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** Whirlwind is intended as a movement-compatible close-quarters option rather than a second committed directional attack. A full-circle hit and no target assistance make positioning and movement input the player's responsibility.
 
 **Implication:** `PlayerCharacter` must distinguish movement lock from exclusive-action lock. `GameScene` must preserve movement input and collision resolution while Whirlwind runs, while bypassing soft-lock/target-approach logic for its activation and hit resolution. Keep one animation-timed damage pass per activation; do not convert it into repeated ticks. Prefer an authored spin clip when available and retain the procedural one-turn fallback. Dash Strike must still wait for the exclusive action lock to release.
+
+## ADR-019 — Give active skills a distinct, animation-timed visual impact
+
+**Decision:** Keep basic-attack feedback restrained, but give Cleave and Whirlwind wider/brighter skill-specific sword ribbons and short ground-level impact effects. Cleave uses a directional crescent shockwave with dust and sparks; Whirlwind uses a full circular shockwave with a dust ring and radial sparks. A subtle camera impulse accompanies a confirmed skill hit, while existing stronger critical-hit feedback remains intact. Effects are spawned at the existing animation-timed impact event and quickly expand/fade.
+
+**Reason:** The first skill prototypes were mechanically distinct but visually too close to an ordinary sword swing. A layered effect communicates the skill's shape, force and hit moment at isometric viewing distance without relying on screen-filling glow or dense particle clutter.
+
+**Implication:** Keep effect creation and lifetime/resource cleanup in `PlayerCharacter`, where animation timing and the sword trail already live. Keep damage, target enumeration and camera feedback in `GameScene`. Do not let VFX change range, hit count, damage, cooldown, movement, targeting or action-lock behavior. Keep the effects short and readable on mobile; verify actual visibility and performance in browser/device testing.
