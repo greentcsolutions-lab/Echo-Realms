@@ -39,7 +39,7 @@ Current prototype behavior visible in source:
 - Base hit damage: 20 multiplied by the physical-damage multiplier.
 - Critical chance: 10%; critical damage is 2× base damage.
 - Dummy health is restored when depleted so repeated testing can continue.
-- Hit feedback includes a dummy reaction/flash, floating damage number and camera shake on critical hits.
+- Hit feedback includes an individual dummy reaction/flash, a floating damage number above each hit target and camera shake on critical hits.
 
 This is a combat-sandbox proof of attack timing and feedback. It is not a complete combat loop: no enemy AI, enemy attacks, enemy archetypes, loot drops, boss, full ability system or encounter progression are documented as implemented here.
 
@@ -57,7 +57,7 @@ Cleave is a forward-facing sword sweep intended to hit multiple targets in a sho
 - Base cooldown is 5 seconds. Cooldown Reduction modifies the timer only, not animation playback speed.
 - Damage is resolved during the animation: at 34% of a dedicated Cleave clip, or 31% of the fallback clip.
 - The character loader prefers an authored clip whose name matches Cleave/heavy-swing patterns. If none exists, it uses the basic sword clip at 0.84× playback speed and a wider warm-gold sword trail. This fallback distinguishes the skill without assuming the current GLB contains a dedicated Cleave animation.
-- The training dummy is currently the only combat target. The hit query iterates the scene combat-target list, but an enemy roster and enemy AI are not implemented.
+- The combat sandbox currently contains ten training dummies: the original solo target, a row of three and a ring of six. Every dummy is registered as an independent combat target with its own health, hit flash/reaction and damage-number origin. Cleave evaluates each target independently, so one swing can damage several targets inside its range and forward arc. These remain test dummies, not an enemy roster or enemy AI.
 
 ### Action priority and interruption
 
@@ -98,7 +98,7 @@ Free stat overrides are gated by Developer Mode both in the UI and in `GameScene
 
 ## Next steps
 
-1. Replace or complement the training dummy with the first actual enemy archetype and a data-driven enemy interface.
+1. Replace or complement the grouped training dummies with the first actual enemy archetype and a data-driven enemy interface.
 2. Define damage application and mitigation as a shared combat contract before adding more targets.
 3. Add enemy detection, approach, telegraph, attack, hit, stagger and death states.
 4. Implement Whirlwind and Dash Strike as exclusive skills using `SkillActionLock`; preserve the rule that Dash cannot start until Whirlwind finishes. Add buffs and persistent AoE/DoT as background skills.
