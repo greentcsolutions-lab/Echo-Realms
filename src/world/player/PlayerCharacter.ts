@@ -47,12 +47,6 @@ export class PlayerCharacter {
   private readonly trailSamples: Array<{ position: THREE.Vector3; bladeDirection: THREE.Vector3; age: number }> = [];
   private readonly trailLifetime = 0.36;
   private readonly maxTrailSamples = 32;
-  private skillImpactEffect: {
-    group: THREE.Group;
-    elapsed: number;
-    duration: number;
-    fadeMaterials: Array<{ material: THREE.Material; baseOpacity: number }>;
-  } | null = null;
   /** After the impact frame, movement input can cancel the remaining attack recovery. */
   private attackCancelable = false;
 
@@ -505,9 +499,9 @@ export class PlayerCharacter {
       const sample = samples[i];
       const progress = i / Math.max(count - 1, 1);
       const ageFade = THREE.MathUtils.clamp(1 - sample.age / this.trailLifetime, 0, 1);
-      const skillRibbonWidth = this.activeSkillId === 'cleave' ? 0.48
-        : this.activeSkillId === 'whirlwind' ? 0.38 : 0;
-      const taper = 0.025 + (this.activeSkillId ? skillRibbonWidth : 0.075) * progress;
+      // Active skills use exactly twice the basic-attack ribbon half-width.
+      const ribbonHalfWidth = this.activeSkillId ? 0.15 : 0.075;
+      const taper = 0.025 + ribbonHalfWidth * progress;
       const tangent = i < count - 1
         ? samples[i + 1].position.clone().sub(sample.position)
         : (count > 1 ? sample.position.clone().sub(samples[i - 1].position) : new THREE.Vector3(0, 0, 1));
@@ -535,155 +529,6 @@ export class PlayerCharacter {
     mesh.visible = count > 1;
   }
 
-  /** Spawn a high-contrast, three-dimensional skill accent at the animation-timed hit frame. */
-  private spawnSkillImpactEffect(skillId: string) {
-    if (skillId !== 'cleave' && skillId !== 'whirlwind') return;
-    if (this.skillImpactEffect) {
-      this.scene.remove(this.skillImpactEffect.group);
-      this.disposeObject(this.skillImpactEffect.group);
-      this.skillImpactEffect = null;
-    }
-
-    const isCleave = skillId === 'cleave';
-    const group = new THREE.Group();
-    group.name = isCleave ? 'Cleave_Impact_Effect' : 'Whirlwind_Impact_Effect';
-    group.position.set(this.root.position.x, 0.025, this.root.position.z);
-    group.rotation.y = this.root.rotation.y;
-    const fadeMaterials: Array<{ material: THREE.Material; baseOpacity: number }> = [];
-    const addFadeMaterial = <T extends THREE.Material & { opacity: number }>(material: T, opacity: number) => {
-      material.transparent = true;
-      material.opacity = opacity;
-      material.depthWrite = false;
-      material.depthTest = false;
-      material.toneMapped = false;
-      fadeMaterials.push({ material, baseOpacity: opacity });
-      return material;
-    };
-
-    // Both skills get a large ground-plane sweep that remains visible over floor
-    // materials. Cleave uses a forward arc; Whirlwind fills the full circle.
-    const arcStart = isCleave ? 0.28 : 0;
-    const arcLength = isCleave ? 2.58 : Math.PI * 2;
-    const groundGeometry = new THREE.RingGeometry(
-      isCleave ? 1.0 : 1.38,
-      isCleave ? 2.05 : 2.0,
-      isCleave ? 48 : 64,
-      1,
-      arcStart,
-      arcLength
-    );
-    const groundMaterial = addFadeMaterial(new THREE.MeshBasicMaterial({
-      color: isCleave ? '#ffcf65' : '#ffad45',
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide
-    }), 0.98);
-    const groundArc = new THREE.Mesh(groundGeometry, groundMaterial);
-    groundArc.rotation.x = -Math.PI / 2;
-    groundArc.position.y = 0.025;
-    groundArc.renderOrder = 40;
-    group.add(groundArc);
-
-    // The defining Cleave shape is a bright upright blade arc at chest height,
-    // not merely a thin ring lying flat against the floor.
-    if (isCleave) {
-      const slashGeometry = new THREE.RingGeometry(0.86, 1.72, 48, 1, 0.28, 2.58);
-      const slashMaterial = addFadeMaterial(new THREE.MeshBasicMaterial({
-        color: '#fff2bd',
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide
-      }), 1);
-      const slash = new THREE.Mesh(slashGeometry, slashMaterial);
-      slash.position.set(0, 1.28, 0.72);
-      slash.renderOrder = 42;
-      group.add(slash);
-
-    } else {
-      // Whirlwind gets a waist-height circular blade band as well as its floor ring.
-      const haloGeometry = new THREE.TorusGeometry(1.55, 0.16, 10, 64);
-      const haloMaterial = addFadeMaterial(new THREE.MeshBasicMaterial({
-        color: '#ffe3a0',
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide
-      }), 0.95);
-      const halo = new THREE.Mesh(haloGeometry, haloMaterial);
-      halo.rotation.x = Math.PI / 2;
-      halo.position.y = 1.02;
-      halo.renderOrder = 42;
-      group.add(halo);
-
-      const innerHaloGeometry = new THREE.TorusGeometry(1.08, 0.075, 8, 48);
-      const innerHaloMaterial = addFadeMaterial(new THREE.MeshBasicMaterial({
-        color: '#ff9d35',
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide
-      }), 0.82);
-      const innerHalo = new THREE.Mesh(innerHaloGeometry, innerHaloMaterial);
-      innerHalo.rotation.x = Math.PI / 2;
-      innerHalo.position.y = 0.78;
-      innerHalo.renderOrder = 41;
-      group.add(innerHalo);
-    }
-
-    const sparkPositions: number[] = [];
-    const sparkCount = isCleave ? 22 : 36;
-    for (let i = 0; i < sparkCount; i++) {
-      const t = i / sparkCount;
-      if (isCleave) {
-        const angle = 0.28 + t * 2.58;
-        const radius = 1.72 + (i % 4) * 0.11;
-        sparkPositions.push(-Math.cos(angle) * radius, 1.28 + Math.sin(angle) * radius, 0.78 + (i % 3) * 0.035);
-      } else {
-        const angle = t * Math.PI * 2;
-        const radius = 1.68 + (i % 4) * 0.13;
-        sparkPositions.push(Math.sin(angle) * radius, 0.3 + (i % 5) * 0.27, Math.cos(angle) * radius);
-      }
-    }
-    const sparkGeometry = new THREE.BufferGeometry();
-    sparkGeometry.setAttribute('position', new THREE.Float32BufferAttribute(sparkPositions, 3));
-    const sparkMaterial = addFadeMaterial(new THREE.PointsMaterial({
-      color: '#fff4d1',
-      size: isCleave ? 0.24 : 0.2,
-      sizeAttenuation: true,
-      blending: THREE.AdditiveBlending
-    }), 1);
-    const sparks = new THREE.Points(sparkGeometry, sparkMaterial);
-    sparks.renderOrder = 43;
-    group.add(sparks);
-
-    this.scene.add(group);
-    this.skillImpactEffect = {
-      group,
-      elapsed: 0,
-      duration: isCleave ? 0.72 : 0.9,
-      fadeMaterials
-    };
-  }
-
-  private updateSkillImpactEffect(deltaSeconds: number) {
-    const effect = this.skillImpactEffect;
-    if (!effect) return;
-    effect.elapsed += deltaSeconds;
-    const progress = THREE.MathUtils.clamp(effect.elapsed / effect.duration, 0, 1);
-    const expansion = 0.82 + progress * (effect.group.name === 'Cleave_Impact_Effect' ? 0.72 : 0.9);
-    effect.group.scale.setScalar(expansion);
-    // Follow the player during Whirlwind so the circular band stays around the
-    // moving character; Cleave retains the exact strike origin and facing.
-    if (effect.group.name === 'Whirlwind_Impact_Effect') {
-      effect.group.position.x = this.root.position.x;
-      effect.group.position.z = this.root.position.z;
-      effect.group.rotation.y += deltaSeconds * 2.2;
-    }
-    for (const entry of effect.fadeMaterials) {
-      const material = entry.material as THREE.Material & { opacity: number };
-      material.opacity = entry.baseOpacity * (1 - progress);
-    }
-    if (progress >= 1) {
-      this.scene.remove(effect.group);
-      this.disposeObject(effect.group);
-      this.skillImpactEffect = null;
-    }
-  }
-
   private sampleSwordTip(deltaSeconds: number) {
     if (!this.sword) return;
     this.sword.updateWorldMatrix(true, false);
@@ -704,7 +549,6 @@ export class PlayerCharacter {
     if (!this.loaded || deltaSeconds <= 0) return;
     this.basicAttackCooldownRemainingSeconds = Math.max(0, this.basicAttackCooldownRemainingSeconds - deltaSeconds);
     this.skillCooldowns.update(deltaSeconds);
-    this.updateSkillImpactEffect(deltaSeconds);
     // Stats can change while the player is already moving, so refresh playback
     // speed continuously rather than only when switching idle/walk/run clips.
     this.syncLocomotionTimeScale();
@@ -726,7 +570,6 @@ export class PlayerCharacter {
     if (this.activeSkillId && !this.attackImpactTriggered && this.activeSkillAction &&
         this.activeSkillAction.time >= this.activeSkillAction.getClip().duration * this.activeSkillImpactFraction) {
       this.attackImpactTriggered = true;
-      this.spawnSkillImpactEffect(this.activeSkillId);
       this.activeSkillImpactHandler?.();
     } else if (this.attackLocked && !this.activeSkillId && !this.attackImpactTriggered && this.attackAction &&
         this.attackAction.time >= this.attackAction.getClip().duration * 0.24) {
@@ -786,11 +629,6 @@ export class PlayerCharacter {
     this.attackCancelable = false;
     this.attackImpactHandler = null;
     this.sword = null;
-    if (this.skillImpactEffect) {
-      this.scene.remove(this.skillImpactEffect.group);
-      this.disposeObject(this.skillImpactEffect.group);
-      this.skillImpactEffect = null;
-    }
     if (this.trailMesh) {
       this.trailMesh.removeFromParent();
       this.trailGeometry?.dispose();
