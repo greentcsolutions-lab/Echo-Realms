@@ -51,7 +51,7 @@ export class GroundSurfaceSystem {
       this.bounds.union(new THREE.Box3().setFromObject(object));
     });
     if (this.surfaces.length === 0 || this.bounds.isEmpty()) {
-      throw new Error('GroundSurfaceSystem requires at least one tagged walkable surface mesh.');
+      throw new Error('GroundSurfaceSystem requires at least one tagged walkable or placement-support surface mesh.');
     }
   }
 
