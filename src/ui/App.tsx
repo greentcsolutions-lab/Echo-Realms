@@ -298,7 +298,7 @@ export default function App(){
                       sceneRef.current?.requestSkillSlot(slot.index);
                     }
                   }}
-                  onPointerMove={event=>{if(slot.skillId==='cleave'&&event.pointerType!=='touch')sceneRef.current?.updateCleaveAim(event.clientX,event.clientY)}}
+                  onPointerMove={event=>{if(slot.skillId==='cleave')sceneRef.current?.updateCleaveAim(event.clientX,event.clientY)}}
                   onPointerUp={()=>{if(slot.skillId==='cleave')sceneRef.current?.finishCleaveAim(true)}}
                   onPointerCancel={()=>{if(slot.skillId==='cleave')sceneRef.current?.finishCleaveAim(false)}}
                   onLostPointerCapture={()=>{if(slot.skillId==='cleave')sceneRef.current?.finishCleaveAim(false)}}
