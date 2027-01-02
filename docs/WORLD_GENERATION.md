@@ -50,7 +50,7 @@ The first room is deliberately set-designed rather than procedurally sized. `Til
 
 The primary route stays straight through the chamber and leaves through one deliberate forward opening into the procedural exploration route. Branch attachment starts beyond the chamber so random branches cannot punch unplanned openings through its side walls. `WorldGenerator` creates floor tiles and walkable collision rectangles from this exact cell set, then derives walls from exposed edges. The rear doorway is the room's entrance; the forward route opening is its exit.
 
-`GameScene` places the existing ten-dummy test pattern at fixed offsets relative to the entrance direction: one solo dummy, a row of three, and an entrance-open half-circle of six. Each dummy's 0.72 m circular footprint is checked with `CollisionWorld.canOccupy` before it is added. This makes the walkable floor/boundary data authoritative for both player movement and training-target placement. The rest of the realm remains seeded and procedural.
+`GameScene` places the ten-dummy test pattern in two side bays: the solo dummy and half-circle of six sit on one side of the main route, while the row of three sits on the other. The 12 m-wide main-route corridor remains clear from the entrance through the forward room opening. Every dummy's 0.72 m circular footprint must remain at least 0.75 m beyond the corridor edge and pass `CollisionWorld.canOccupy` before it is added. The dummies still block movement within their side bays, but cannot obstruct the route to the next room. The rest of the realm remains seeded and procedural.
 
 ## Level definition and validation
 

@@ -132,3 +132,12 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** Training targets are a controlled combat test fixture. Allowing them to be placed independently of the generated floor caused targets to appear beyond the room walls. A fixed topology footprint makes the floor, wall perimeter and collision bounds agree, while preserving procedural exploration after the first room.
 
 **Implication:** Keep the room footprint in `TileMapGenerator`, derive floor/walls/collision from the same `walkableCells` in `WorldGenerator`, and keep the target layout in `GameScene`. Preserve the rear doorway and single forward route opening, and ensure future changes to target positions or footprint radius remain inside `CollisionWorld.canOccupy`. This is a prototype training space, not a general authored-level editor or encounter-placement system.
+
+
+## ADR-017 — Keep training targets out of the main-route corridor
+
+**Decision:** Arrange the solo, row and half-circle training formations in two side bays of the fixed entrance chamber. Keep every dummy's full 0.72 m collision footprint outside the 12 m main-route corridor, with an additional 0.75 m clearance buffer. Training dummies remain movement-blocking within their side bays.
+
+**Reason:** The previous centered half-circle and row formations occupied the same narrow corridor the player needs to traverse to reach the next room. Disabling dummy collision entirely would make the test props feel non-solid; moving the formations off the route preserves local collision while keeping progression unobstructed.
+
+**Implication:** Keep the side-bay offsets in `GameScene` tied to the entrance forward/lateral basis. Validate both the corridor clearance and `CollisionWorld.canOccupy` before registering a dummy. If the main route width or room footprint changes, update these constraints and test all supported room orientations.

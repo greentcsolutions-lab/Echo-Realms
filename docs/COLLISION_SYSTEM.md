@@ -53,7 +53,7 @@ The current navigation graph is appropriate for the generated world, whose walka
 - Generated floor cells register walkable rectangles.
 - Generated wall runs and selected placed props register legacy solid rectangles.
 - GameScene registers circular `solid` profiles for generated nature asset placements.
-- Each training dummy registers an `interactive` circular profile with `blocksMovement: true`. Before registration, GameScene checks its full 0.72 m footprint with `canOccupy`; placement outside the fixed entrance chamber's walkable floor or into a solid boundary is rejected.
+- Each training dummy registers an `interactive` circular profile with `blocksMovement: true`. Before registration, GameScene verifies that its full 0.72 m footprint is outside the 12 m main-route corridor with a 0.75 m buffer, then checks `canOccupy`. Dummies remain solid within their side bays, while the main route to the next room stays unobstructed.
 - The player movement controller calls `CollisionWorld.move` before applying the new root position.
 
 The first room is a fixed 9 × 9 tile (36 × 36 m) entrance chamber. Its floor and perimeter walls are generated from the same walkable-cell set used by collision, and training-dummy placement is validated against that set rather than trusting manually chosen world coordinates. The remaining exploration map continues to use procedural topology.

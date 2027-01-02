@@ -45,7 +45,7 @@ This file records work that is intentionally not part of the current implementat
 - Measure representative frame time, draw calls, triangle count and texture memory on target desktop/mobile devices.
 - Expand automated asset checks beyond manifest/file/GLB-header validation.
 - Add runtime screenshot/contact-sheet workflow and GLB structural inspection.
-- Test many world seeds for route quality, collision integrity, wall gaps and spawn/exit accessibility. Verify the fixed 9 × 9 entrance chamber remains enclosed and all ten training-dummy footprints remain inside its walkable floor for every cardinal room orientation.
+- Test many world seeds for route quality, collision integrity, wall gaps and spawn/exit accessibility. Verify the fixed 9 × 9 entrance chamber remains enclosed, all ten training-dummy footprints remain inside its walkable floor for every cardinal room orientation, and the 12 m main-route corridor stays clear between the entrance and forward exit opening.
 
 ## How to maintain this list
 

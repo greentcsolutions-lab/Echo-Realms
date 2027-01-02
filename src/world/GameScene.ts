@@ -105,6 +105,9 @@ export class GameScene {
   private static readonly TARGET_APPROACH_DISTANCE = 2.15;
   private static readonly SOFT_LOCK_RANGE = 6.5;
   private static readonly LOCK_BREAK_RANGE = 7.5;
+  private static readonly TRAINING_DUMMY_RADIUS = 0.72;
+  private static readonly MAIN_PATH_HALF_WIDTH = 6;
+  private static readonly TRAINING_DUMMY_PATH_BUFFER = 0.75;
   private realmIndex = 1;
 
   constructor(host: HTMLElement, private readonly onAssetStatus: (message: string) => void = () => undefined, initialRealmIndex = 1, graphicsSettings: GraphicsSettings = DEFAULT_GRAPHICS_SETTINGS, controlSettings: ControlSettings = DEFAULT_CONTROL_SETTINGS) {
@@ -256,8 +259,8 @@ export class GameScene {
     });
     this.scene.add(world.group);
     this.playerCharacter = new PlayerCharacter(this.scene, world.entrance.x, world.entrance.z, message => this.onAssetStatus(message));
-    // Keep the original solo target and row, then add an open-front half-circle
-    // that the player can enter from the entrance-facing side.
+    // Keep all three fixed test formations in side bays. The 12 m main-route
+    // corridor stays clear from the entrance through the forward room opening.
     const forward = world.entryForward.clone();
     if (forward.lengthSq() < 0.001) forward.set(1, 0, 0);
     forward.normalize();
@@ -274,27 +277,35 @@ export class GameScene {
         0,
         world.entrance.z + forward.z * distance + lateral.z * sideOffset
       );
-      // Keep the full dummy footprint on walkable floor and inside solid bounds.
-      if (!world.collision.canOccupy(dummy.position.x, dummy.position.z, 0.72)) {
+      // Keep the full dummy footprint on walkable floor and outside the main
+      // route corridor. Side-bay targets may block local movement, never the exit lane.
+      const pathEdgeClearance = Math.abs(sideOffset) - GameScene.TRAINING_DUMMY_RADIUS;
+      if (pathEdgeClearance < GameScene.MAIN_PATH_HALF_WIDTH + GameScene.TRAINING_DUMMY_PATH_BUFFER) {
+        throw new Error(`Training dummy ${index} intrudes into the main-route clearance lane.`);
+      }
+      if (!world.collision.canOccupy(dummy.position.x, dummy.position.z, GameScene.TRAINING_DUMMY_RADIUS)) {
         throw new Error(`Training dummy ${index} is outside the fixed entrance-room floor bounds.`);
       }
       world.collision.addProfile({
         id: `training-dummy-${index}`, x: dummy.position.x, z: dummy.position.z,
-        shape: { type: 'circle', radius: 0.72 }, behavior: 'interactive', blocksMovement: true,
+        shape: { type: 'circle', radius: GameScene.TRAINING_DUMMY_RADIUS }, behavior: 'interactive', blocksMovement: true,
         metadata: { kind: 'training-dummy', formationIndex: index }
       });
       this.trainingDummies.push(dummy);
       this.scene.add(dummy);
     };
 
-    addTrainingDummy(3.2, 0); // Original solo dummy.
-    for (const offset of [-2.8, 0, 2.8]) addTrainingDummy(8.8, offset); // Three with wider lateral spacing.
+    const sideBayOffset = 11.5;
+    addTrainingDummy(3.2, -sideBayOffset); // Solo formation, left side bay.
+    for (const offset of [sideBayOffset - 2.8, sideBayOffset, sideBayOffset + 2.8]) {
+      addTrainingDummy(8.8, offset); // Row of three, right side bay.
+    }
     const halfCircleCenter = 16.2;
     const halfCircleRadius = 3.2;
     for (let i = 0; i < 6; i++) {
       const angle = THREE.MathUtils.degToRad(-90 + i * 36);
       const forwardOffset = Math.cos(angle) * halfCircleRadius;
-      const sideOffset = Math.sin(angle) * halfCircleRadius;
+      const sideOffset = -sideBayOffset + Math.sin(angle) * halfCircleRadius;
       addTrainingDummy(halfCircleCenter + forwardOffset, sideOffset);
     }
     this.playerCharacter?.setAttackImpactHandler(() => this.resolvePlayerAttack());
