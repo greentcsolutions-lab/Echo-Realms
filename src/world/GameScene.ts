@@ -732,15 +732,14 @@ export class GameScene {
   }
 
   /** Route an equipped skill through its action policy and skill-specific movement rules. */
-  requestSkillSlot(slotIndex: SkillSlotIndex, source: 'keyboard' | 'touch' | 'hud' = 'keyboard') {
+  requestSkillSlot(slotIndex: SkillSlotIndex, source: 'keyboard' | 'touch' | 'hud' | 'accessible' = 'keyboard') {
     const player = this.playerCharacter;
     if (this.developerMode || !player || this.skillAimActive) return false;
     const slot = SKILL_SLOT_BINDINGS.find(entry => entry.index === slotIndex);
     const definition = getSkillDefinition(slot?.skillId);
     if (!slot?.skillId || !definition || !player.canActivateSkill(slot.skillId)) return false;
     const input = source === 'touch' ? definition.aim.touch
-      : source === 'keyboard' ? definition.aim.keyboardOnly
-      : this.controlSettings.desktopProfile === 'keyboard-only' ? definition.aim.keyboardOnly
+      : source === 'accessible' || this.controlSettings.desktopProfile === 'keyboard-only' ? definition.aim.keyboardOnly
       : definition.aim.mouseKeyboard;
     if (input === 'auto-target') return this.activateSkillWithAutoTarget(slot.skillId);
     if (input === 'world-pointer' || input === 'relative-drag') return false;

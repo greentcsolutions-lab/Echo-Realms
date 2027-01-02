@@ -317,7 +317,7 @@ export default function App(){
                   onPointerUp={event=>{sceneRef.current?.updateSkillAim(event.clientX,event.clientY);sceneRef.current?.finishSkillAim(true)}}
                   onPointerCancel={()=>sceneRef.current?.finishSkillAim(false)}
                   onLostPointerCapture={()=>sceneRef.current?.finishSkillAim(false)}
-                  onClick={event=>{if(event.detail===0)sceneRef.current?.requestSkillSlot(slot.index)}}
+                  onClick={event=>{if(event.detail===0)sceneRef.current?.requestSkillSlot(slot.index,'accessible')}}
                   aria-label={equipped?`${slot.name}, hold and aim, release to activate, hotkey ${hotkey}`:`Skill slot ${slot.index+1}, empty, hotkey ${hotkey}`}
                   title={equipped?`${slot.name} · hold to aim · [${hotkey}]`:`Skill slot ${slot.index+1} · [${hotkey}]`}>
                   <span>{slot.icon??'＋'}</span>
