@@ -31,12 +31,12 @@ Desktop input is selected in the unified Settings panel. The preference is store
 
 **Shared / developer input**
 - Mobile movement: pointer-captured virtual joystick; normalized stick values feed the same movement vector as keyboard input.
-- Cleave: hold its HUD button with the right thumb and drag that same thumb across the game view to update the floor range sector (there is no direction arrow). Pointer capture keeps aiming active outside the button. Release to commit; the left-thumb joystick remains independent.
+- Cleave: hold its HUD button with the right thumb; the initial press is the local `(0, 0)` origin, and dragging away from it sets aim direction (there is no direction arrow). Pointer capture keeps aiming active outside the button. Release to commit; the left-thumb joystick remains independent.
 - Character panel: C key or UI button.
 - Developer/Playing Mode: backtick on desktop and a mobile mode toggle. Developer Mode keeps WASD camera inspection controls.
 - Fullscreen and reset camera zoom: available from Settings > Display.
 
-`src/world/combat/SkillSlots.ts` is the single source of truth for the five skill-slot indices and both desktop key maps. `src/world/input/ControlSettings.ts` owns the saved desktop profile and click-to-attack preference. `GameScene` routes runtime input and performs pointer raycasts against the registered walkable surfaces via `GroundSurfaceSystem`; pointer ground projection no longer intersects a hard-coded horizontal plane.
+`src/world/combat/SkillSlots.ts` owns slot indices and desktop key maps. `src/world/combat/SkillDefinitions.ts` supplies the skill category, targeting, action mode, per-device aim input and movement/recovery rules. `GameScene` runs the shared aim controller: touch-relative vectors are projected through the camera basis, while desktop mouse aim raycasts the pointer against registered walkable surfaces via `GroundSurfaceSystem`.
 
 ## Playing Mode browser input focus
 
@@ -55,7 +55,7 @@ Mobile browser chrome cannot be forcibly hidden by ordinary page code. Fullscree
 - [ ] Test pinch zoom on iOS Safari and Android Chrome.
 - [ ] Test joystick pointer capture, cancel and finger-lift reset.
 - [ ] Test Space and basic-attack HUD pointer hold/release on desktop and touch, including pointer cancellation; confirm a long mobile hold does not open text-selection or touch-callout UI.
-- [ ] Test Cleave hold/aim/release with the right thumb on mobile and Q + mouse on Mouse & Keyboard; verify the semi-transparent white arrow and preview sector render visibly above the floor, match the damage arc and release locks facing throughout the animation.
+- [ ] Test Cleave hold/aim/release with the right thumb on mobile and Q + mouse on Mouse & Keyboard; verify the translucent white sector renders above the floor, matches the damage arc and release locks facing throughout the animation. On mobile, press different points on the skill button and verify each press becomes local `(0, 0)`, with aim determined only by drag displacement and no need to drag toward screen center.
 - [ ] Verify Keyboard Only I immediately faces the nearest valid target, falls back to current facing with no target, and never shows the directional indicator.
 - [ ] Test mouse ground click-to-move on direct routes and around multiple corridor corners; confirm walls and solid props remain blocking.
 - [ ] Test both states of the click-to-attack setting, including hold/release.
