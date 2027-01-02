@@ -43,6 +43,21 @@ type TrainingDummyVisualState = {
   healthBar: TrainingDummyHealthBar;
 };
 
+function getObjectLocalBounds(object: THREE.Object3D) {
+  object.updateWorldMatrix(true, true);
+  const worldBounds = new THREE.Box3().setFromObject(object);
+  const inverseWorld = object.matrixWorld.clone().invert();
+  const localBounds = new THREE.Box3();
+  for (const x of [worldBounds.min.x, worldBounds.max.x]) {
+    for (const y of [worldBounds.min.y, worldBounds.max.y]) {
+      for (const z of [worldBounds.min.z, worldBounds.max.z]) {
+        localBounds.expandByPoint(new THREE.Vector3(x, y, z).applyMatrix4(inverseWorld));
+      }
+    }
+  }
+  return localBounds;
+}
+
 export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
   pixelRatio: 1,
   antialias: false,
@@ -155,8 +170,6 @@ export class GameScene {
   /** Build a floor-space Cleave telegraph whose sector exactly matches hit resolution. */
   private createCleaveAimIndicator() {
     const segments = 48;
-    // Floor tiles are 0.25 m thick and centered at Y=0.125, so their top is Y=0.25.
-    // Keep the telegraph just above that surface instead of embedding it inside the tile mesh.
     const positions = [0, 0, 0];
     const indices: number[] = [];
     for (let i = 0; i <= segments; i++) {
@@ -399,8 +412,7 @@ export class GameScene {
     const playerGround = this.groundSurfaceSystem.sampleAt(world.entrance.x, world.entrance.z);
     if (!playerGround) throw new Error('The generated entrance does not overlap a registered walkable ground surface.');
     this.playerCharacter = new PlayerCharacter(
-      this.scene, world.entrance.x, world.entrance.z, playerGround,
-      message => this.onAssetStatus(message)
+      this.scene, playerGround, message => this.onAssetStatus(message)
     );
     // Keep all three fixed test formations in side bays. The 12 m main-route
     // corridor stays clear from the entrance through the forward room opening.
@@ -1032,10 +1044,11 @@ export class GameScene {
     const sprite = new THREE.Sprite(material);
     sprite.name = 'training-dummy-health-bar';
     sprite.scale.set(1.65, 0.26, 1);
-    const bounds = new THREE.Box3().setFromObject(dummy);
+    const bounds = getObjectLocalBounds(dummy);
     const size = bounds.getSize(new THREE.Vector3());
     const anchors = {
-      healthBarY: bounds.max.y - dummy.position.y + size.y * 0.12,
+      healthBarY: bounds.max.y + size.y * 0.12,
+      damageNumberY: bounds.max.y + size.y * 0.08,
       visualHeight: size.y
     };
     dummy.userData.groundAnchors = anchors;
@@ -1166,10 +1179,9 @@ export class GameScene {
     const baseHeight = critical ? 1.18 : 0.94;
     sprite.scale.set(baseWidth, baseHeight, 1);
     sprite.renderOrder = 30;
-    const bounds = new THREE.Box3().setFromObject(dummy);
-    const center = bounds.getCenter(new THREE.Vector3());
-    const size = bounds.getSize(new THREE.Vector3());
-    const origin = new THREE.Vector3(center.x, bounds.max.y + size.y * 0.08, center.z);
+    const anchors = dummy.userData.groundAnchors as { damageNumberY?: number } | undefined;
+    if (anchors?.damageNumberY === undefined) return;
+    const origin = dummy.localToWorld(new THREE.Vector3(0, anchors.damageNumberY, 0));
     this.camera.updateMatrixWorld(true);
     const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
     const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
