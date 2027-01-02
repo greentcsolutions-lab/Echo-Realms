@@ -427,7 +427,7 @@ export class GameScene {
       dummy.userData.combatTarget = true;
       const dummyX = world.entrance.x + forward.x * distance + lateral.x * sideOffset;
       const dummyZ = world.entrance.z + forward.z * distance + lateral.z * sideOffset;
-      const dummyGround = this.groundSurfaceSystem?.sampleAt(dummyX, dummyZ);
+      const dummyGround = this.groundSurfaceSystem?.sampleAt(dummyX, dummyZ, playerGround.surfaceId);
       if (!dummyGround) throw new Error(`Training dummy ${index} does not overlap a registered walkable ground surface.`);
       GroundSurfaceSystem.placeObject(dummy, dummyGround);
       dummy.userData.groundNormal = dummyGround.normal.clone();
