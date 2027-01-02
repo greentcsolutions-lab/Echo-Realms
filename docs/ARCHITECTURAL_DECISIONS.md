@@ -161,7 +161,7 @@ This is the concise decision record for choices that future implementation work 
 
 ## ADR-020 — Make Cleave directional for pointer input and automatic for Keyboard Only
 
-**Decision:** Cleave enters a held aiming phase for touch and Mouse & Keyboard. Touch users hold the HUD skill button and aim with a second pointer beginning on the right half of the game view; Mouse & Keyboard users hold Q and aim with the mouse. Releasing commits the preview direction and starts the skill. Keyboard Only remains immediate: I selects the nearest valid combat target and faces it, or preserves current facing when no target exists.
+**Decision:** Cleave enters a held aiming phase for touch and Mouse & Keyboard. Touch users hold the HUD skill button with the right thumb and drag that same pointer across the game view; Mouse & Keyboard users hold Q and aim with the mouse. Releasing commits the preview direction and starts the skill. Keyboard Only remains immediate: I selects the nearest valid combat target and faces it, or preserves current facing when no target exists.
 
 **Reason:** Pointer input provides precise directional control without slowing down the keyboard-only combat loop. Keeping mobile aiming on a second, right-side pointer preserves independent left-thumb movement.
 
