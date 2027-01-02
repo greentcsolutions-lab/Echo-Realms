@@ -167,3 +167,12 @@ This is the concise decision record for choices that future implementation work 
 
 **Implication:** GameScene owns the aiming lifecycle, ground-plane pointer projection, telegraph and facing lock; PlayerCharacter continues to own animation timing, cooldown and attack execution. The semi-transparent white direction arrow and translucent ground sector must sit above the top face of the 0.25 m floor tiles; the sector and damage query must share the same range and half-angle constants. Do not re-target or rotate the knight after release. Movement and basic attacks are suppressed during aim; pointer cancellation and focus loss cancel without spending cooldown. Browser/device verification remains required before treating the controls as accepted.
 
+
+
+## ADR-021 — Derive grounded placement from registered world surfaces
+
+**Decision:** Grounded actors and floor-space indicators must obtain their world position/orientation from a shared mesh-based surface sampler. Walkable meshes opt in through metadata that identifies their connected surface and descriptive surface type. Sampling returns the actual world-space hit point and transformed normal. Queries for a moving actor prefer its current connected surface and fail rather than silently snapping it onto an unrelated overlapping floor. A small per-surface render offset may prevent z-fighting, but must never encode the floor's world elevation.
+
+**Reason:** Hard-coded Y values only work for one particular floor mesh thickness and break when floor geometry, elevation, slope or surface family changes. Collision, visual placement and pointer projection also need a common definition of which geometry is walkable.
+
+**Implication:** `GroundSurfaceSystem` owns surface registration/query and grounded transform placement. `WorldGenerator` tags walkable floor chunks and marks the biome underlay non-walkable. `GameScene` uses samples for player movement, training-dummy placement, pointer-to-ground projection, Cleave aiming and entity feedback anchors; `PlayerCharacter` aligns its root/contact shadow to the sampled surface and derives camera focus from model bounds. Future stairs, ramps, bridges and floors must register their connected-surface metadata. This does not yet make movement collision 3D: `CollisionWorld` and pathfinding still operate in X/Z, so vertical transitions and slope-aware navigation remain deferred.
