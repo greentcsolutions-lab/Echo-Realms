@@ -119,14 +119,24 @@ export class GroundSurfaceSystem {
     };
   }
 
-  /** Position and orient a grounded object to the sampled surface and its local heading. */
-  static placeObject(object: THREE.Object3D, sample: GroundSurfaceSample, heading = 0) {
-    object.position.copy(sample.point);
+  /** Position and orient an object to the sampled world surface, including nested parents. */
+  static placeObject(object: THREE.Object3D, sample: GroundSurfaceSample, heading = 0, normalOffset = 0) {
+    const worldPosition = sample.point.clone().addScaledVector(sample.normal, normalOffset);
     const alignToSurface = new THREE.Quaternion().setFromUnitVectors(
       new THREE.Vector3(0, 1, 0),
       sample.normal
     );
     const localHeading = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading);
-    object.quaternion.copy(alignToSurface).multiply(localHeading);
+    const worldOrientation = alignToSurface.multiply(localHeading);
+
+    if (object.parent) {
+      object.parent.updateWorldMatrix(true, false);
+      const parentWorldOrientation = object.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+      object.position.copy(object.parent.worldToLocal(worldPosition));
+      object.quaternion.copy(parentWorldOrientation.multiply(worldOrientation));
+    } else {
+      object.position.copy(worldPosition);
+      object.quaternion.copy(worldOrientation);
+    }
   }
 }
