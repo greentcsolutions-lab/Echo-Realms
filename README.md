@@ -31,11 +31,11 @@ npm run preview
 - Modular environment geometry, floor chunks, exposed-edge wall runs, portal and biome ground.
 - X/Z collision world with walkable regions, solid boundaries, configurable collision profiles, continuous held-cursor movement and collision-aware target approach around generated-map corners.
 - Knight GLB player with idle/walk/run/attack animation selection, procedural sword, swing trail and collision-aware movement.
-- Basic-attack test loop against a training dummy, including hit response, damage numbers and critical feedback.
+- Basic-attack and Cleave test loop against a solo training dummy, a row of three and a circular group of six, including per-target hit response, damage numbers and critical feedback.
 - Character attributes, derived stats, XP/level progression and attribute allocation.
 - Developer-only free stat overrides, grouped under Settings > Developer.
 - Unified Settings menu with selectable desktop Mouse & Keyboard / Keyboard Only profiles, optional click-to-attack, nested graphics options, fullscreen and camera zoom actions.
-- Five active-skill HUD slots with profile-specific Q/W/E/R/T or I/O/J/K/L desktop bindings; Cleave is the first playable skill in slot 1. Space basic attack and mobile joystick/touch controls remain available.
+- Five active-skill HUD slots with profile-specific Q/W/E/R/T or I/O/J/K/L desktop bindings; Cleave is the first playable skill in slot 1 and can hit multiple training targets in its forward arc. Space basic attack and mobile joystick/touch controls remain available.
 - Versioned, serializable level definition with structural and entry-to-exit route validation.
 - A non-gameplay asset inspection gallery accessible as the third GameScene world index.
 
