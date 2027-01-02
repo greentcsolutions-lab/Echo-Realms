@@ -266,6 +266,7 @@ export default function App(){
           <span>LAST POINTER</span><strong>{inputDebugState.lastPointerEvent} · {inputDebugState.pointerX},{inputDebugState.pointerY}</strong><span>POINTER AGE</span><strong>{inputDebugState.pointerAgeMs===null?'—':`${inputDebugState.pointerAgeMs.toFixed(0)} ms`}</strong>
           <span>MOUSE STEER</span><strong>{inputDebugState.mouseMoveHeld?'HELD':'RELEASED'} · {inputDebugState.mouseSteerMagnitude.toFixed(2)} · {inputDebugState.mousePointerCaptured?'CAPTURED':'NO CAPTURE'}</strong>
           <span>KEYS / STICK</span><strong>{inputDebugState.heldKeys} / {inputDebugState.virtualStickMagnitude.toFixed(2)}</strong>
+          <span>MOVE TARGET</span><strong>{inputDebugState.moveTargetActive?'ACTIVE':'NONE'}</strong>
           <span>CLEAVE / LOCK</span><strong>{inputDebugState.cleaveAimActive?`AIMING (${inputDebugState.cleaveAimMode})`:'INACTIVE'} / {inputDebugState.movementLocked?'LOCKED':'FREE'}</strong>
           <span>PLAYER SPEED</span><strong>{inputDebugState.movementSpeed.toFixed(2)} m/s · {inputDebugState.playerAttacking?'ATTACKING':'NOT ATTACKING'}</strong>
           <span>MOVE RESET</span><strong>{inputDebugState.movementResetReason}</strong>
