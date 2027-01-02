@@ -3,7 +3,8 @@
 ## Responsibilities and boundaries
 
 - `PlayerCharacter` owns the player model, animation mixer, sword attachment, sword-trail effect, basic-attack and active-skill timing, the exclusive skill action lock and the player's `CharacterStats`.
-- `GameScene` owns movement input, collision-resolved world movement, camera follow, target selection, training-dummy combat resolution, hit feedback and the render loop.
+- `GameScene` owns movement input, X/Z collision resolution, ground-surface sampling, camera follow, target selection, training-dummy combat resolution, hit feedback and the render loop.
+- `GroundSurfaceSystem` resolves mesh-derived ground contact points/normals and active-surface identity for grounded actors and pointer rays.
 - `CharacterStats` owns attributes, derived stats, health, XP and developer/equipment-style bonus inputs.
 - `SkillCooldowns` is a reusable active-skill timer manager. Basic attacks deliberately use a separate timer owned by `PlayerCharacter`.
 
@@ -11,7 +12,7 @@ Keeping the model/animation lifecycle separate from input and movement allows al
 
 ## Player model and animation
 
-`src/world/player/PlayerCharacter.ts` loads `/assets/characters/player/knight.glb` with Three.js `GLTFLoader`. It measures the model bounds and normalizes its visual height to approximately 2 world units, then offsets the model so its feet meet the player root's ground plane.
+`src/world/player/PlayerCharacter.ts` loads `/assets/characters/player/knight.glb` with Three.js `GLTFLoader`. It measures the model bounds and normalizes its visual height to approximately 2 world units, then offsets the model so its feet meet the player root's ground plane. The root is placed from a `GroundSurfaceSystem` sample (world point and normal), not a fixed Y coordinate; subsequent movement resamples the active connected surface. Its contact shadow follows the surface's configured render bias.
 
 Animation clips are selected by name patterns for idle, walk, run, melee attack and (when available) a dedicated Cleave/heavy swing. Cleave falls back to a slowed basic sword clip if no dedicated clip exists. Missing locomotion clips fall back to another available locomotion action where possible. The model is expected to contain a right-hand bone for sword attachment; if no matching bone is found, the sword cannot be attached and a warning is logged.
 
@@ -23,7 +24,7 @@ Movement is integrated in `GameScene.updatePlayerMovement`:
 - WASD and the virtual joystick are combined into one direction vector.
 - Direction is based on the camera's screen-right and screen-up axes projected onto the X/Z plane. This is screen-relative input, not conventional world-axis/isometric-relative mapping.
 - The normalized direction is multiplied by a base speed of 9 world units/second and the player's move-speed multiplier.
-- CollisionWorld resolves the destination; the player root is updated to the resolved X/Z location.
+- CollisionWorld resolves the destination in X/Z; `GroundSurfaceSystem` then samples the player's active walkable mesh and updates the root's world position and orientation from the hit point/normal. If that active surface has no sample at the destination, movement does not snap to another floor layer.
 - The character faces the movement direction.
 - The player camera follows in Playing Mode. Developer Mode disables player movement and enables camera inspection/pan.
 
@@ -57,7 +58,7 @@ Cleave is a directional sword sweep intended to hit multiple targets in a short 
 - On touch, hold the Cleave HUD button with the right thumb and drag that same thumb across the game view to aim; pointer capture keeps the drag active when the thumb moves beyond the button. The left-thumb movement joystick remains independent. Release the HUD button to commit the direction and start the animation.
 - In Mouse & Keyboard, hold Q and move the mouse to aim; releasing Q commits the direction. The HUD button supports the same hold/drag/release interaction.
 - Keyboard Only does not enter an aiming phase: pressing I immediately faces the nearest valid combat target and activates Cleave. If no target exists, the knight keeps its current facing.
-- The semi-transparent white floor arrow and translucent range sector are built by GameScene. Floor tiles span Y=0 to 0.25 world units; the indicator is deliberately lifted just above the tile top so it cannot be hidden inside the floor geometry. Its 3.0-unit range and 78-degree half-angle use the same constants as damage resolution. Releasing commits the facing to PlayerCharacter; the knight is not re-targeted or rotated during the attack.
+- The semi-transparent white floor arrow and translucent range sector are built by GameScene. Their transform comes from a raycast sample of the player's active walkable mesh, including that surface's point and normal; the only extra offset is the surface metadata's small render-only bias. The indicator therefore does not assume a tile thickness, floor type or fixed world Y. Its 3.0-unit range and 78-degree half-angle use the same constants as damage resolution. Releasing commits the facing to PlayerCharacter; the knight is not re-targeted or rotated during the attack.
 - Starting the aiming phase interrupts any in-progress basic attack and suppresses movement/basic-attack input. Pointer cancellation or focus loss cancels the aim without spending the Cleave cooldown; the interrupted basic attack is not refunded.
 - Base cooldown is 5 seconds. Cooldown Reduction modifies the timer only, not animation playback speed.
 - Damage is resolved during the animation: at 20% of either the dedicated Cleave clip or the fallback clip, aligning the hit/VFX event earlier with the knight's sword-contact pose.
