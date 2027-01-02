@@ -18,6 +18,7 @@ export type GeneratedWorld = {
   branchCount: number;
   landmarkCount: number;
   entrance: THREE.Vector3;
+  entryForward: THREE.Vector3;
   exit: THREE.Vector3;
   mainRouteLength: number;
   collision: CollisionWorld;
@@ -440,6 +441,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   return {
     group:root,seed,pathCount:connections.length,branchCount:map.branchPaths.length,
     landmarkCount:map.landmarks.length,entrance:new THREE.Vector3(worldX(map.entrance,cellSize),0,worldZ(map.entrance,cellSize)),
+    entryForward:new THREE.Vector3(map.mainPath[1].x-map.entrance.x,0,map.mainPath[1].z-map.entrance.z).normalize(),
     exit:new THREE.Vector3(worldX(map.exit,cellSize),0,worldZ(map.exit,cellSize)),
     mainRouteLength:(map.mainPath.length-1)*cellSize,collision,assetPlacements,definition
   };
