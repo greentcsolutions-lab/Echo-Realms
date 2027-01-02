@@ -370,7 +370,8 @@ export class GameScene {
   private resolvePlayerWhirlwind() {
     const player = this.playerCharacter;
     if (!player || this.realmIndex === 2) return;
-    const range = 3.0;
+    // Match the radius of the entrance-room half-circle dummy formation.
+    const range = 3.2;
     const baseDamage = Math.max(1, Math.round(20 * player.stats.getSnapshot().physicalDamageMultiplier));
 
     for (const target of this.getCombatTargets()) {
