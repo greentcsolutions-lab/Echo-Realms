@@ -106,6 +106,14 @@ export class GameScene {
   private moveTarget: THREE.Vector3 | null = null;
   private moveWaypoints: THREE.Vector3[] = [];
   private lastFrameTime = 0;
+  private lastInputEvent = '—';
+  private lastInputEventAt = 0;
+  private lastPointerEvent = '—';
+  private lastPointerEventAt = 0;
+  private lastPointerX = 0;
+  private lastPointerY = 0;
+  private measuredMovementSpeed = 0;
+  private lastMovementResetReason = '—';
   private debugStats = { fps: 0, renderedTiles: 0, renderedFloors: 0, terrainPlanes: 0, visibleDecorations: 0, totalDecorations: 0, drawCalls: 0, triangles: 0 };
   private readonly host: HTMLElement;
   private keyLight: THREE.DirectionalLight | null = null;
@@ -236,8 +244,13 @@ export class GameScene {
     if (this.developerMode || !player || this.cleaveAimActive || !player.canActivateExclusiveSkill('cleave')) return false;
     if (mode === 'mouse' && this.controlSettings.desktopProfile !== 'mouse-keyboard') return false;
     if (!player.prepareForSkillAim()) return false;
-    // Aiming cancels attack/target navigation, but preserves WASD and the
-    // independent left-thumb joystick so the player can reposition while aiming.
+    // Aiming cancels attack/target navigation. Mouse steering currently shares
+    // the aiming pointer, so record when its held movement intent is cleared.
+    this.lastMovementResetReason = this.mouseMoveHeld || this.mouseSteerDirection.lengthSq() > 0.0001
+      ? 'Mouse steering cleared when Cleave aim started'
+      : 'No held mouse-steering intent when Cleave aim started';
+    this.lastInputEvent = `Cleave aim started (${mode})`;
+    this.lastInputEventAt = performance.now();
     this.clearCleaveMovementIntents(true);
     this.cleaveAimActive = true;
     this.cleaveAimMode = mode;
@@ -716,6 +729,10 @@ export class GameScene {
     this.bindCanvasTouchControls(this.renderer.domElement);
     window.addEventListener('keydown', this.keyDown);
     window.addEventListener('keyup', this.keyUp);
+    window.addEventListener('pointerdown', this.trackPointerInput, { passive: true });
+    window.addEventListener('pointermove', this.trackPointerInput, { passive: true });
+    window.addEventListener('pointerup', this.trackPointerInput, { passive: true });
+    window.addEventListener('pointercancel', this.trackPointerInput, { passive: true });
     window.addEventListener('blur', this.clearKeys);
   }
 
@@ -724,6 +741,8 @@ export class GameScene {
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
+    this.lastInputEvent = `keydown ${event.key}`;
+    this.lastInputEventAt = performance.now();
     if (this.cleaveAimActive || this.playerCharacter?.isCleaveActive) {
       if (['w', 'a', 's', 'd'].includes(key)) {
         event.preventDefault();
@@ -769,6 +788,8 @@ export class GameScene {
 
   private keyUp = (event: KeyboardEvent) => {
     const key = event.key.toLowerCase();
+    this.lastInputEvent = `keyup ${event.key}`;
+    this.lastInputEventAt = performance.now();
     this.heldKeys.delete(key);
     if (event.code === 'Space') this.setAttackHeld(false);
     if (['w', 'a', 's', 'd'].includes(key) && !['w', 'a', 's', 'd'].some(moveKey => this.heldKeys.has(moveKey))) {
@@ -776,6 +797,13 @@ export class GameScene {
     }
     if (key === 'q' && this.controlSettings.desktopProfile === 'mouse-keyboard'
       && this.cleaveAimActive && this.cleaveAimMode === 'mouse') this.finishCleaveAim(true);
+  };
+
+  private trackPointerInput = (event: PointerEvent) => {
+    this.lastPointerEvent = `${event.type} ${event.pointerType || 'unknown'}`;
+    this.lastPointerEventAt = performance.now();
+    this.lastPointerX = event.clientX;
+    this.lastPointerY = event.clientY;
   };
 
   private clearKeys = () => {
@@ -1310,7 +1338,11 @@ export class GameScene {
     this.lastFrameTime = now;
     this.updateHeldMouseMovement();
     this.playerCharacter?.update(delta);
+    const movementStart = this.playerCharacter?.position.clone() ?? null;
     this.updatePlayerMovement(delta);
+    this.measuredMovementSpeed = movementStart && this.playerCharacter && delta > 0
+      ? movementStart.distanceTo(this.playerCharacter.position) / delta
+      : 0;
     const target = this.targetApproachTarget;
     const targetInRange = Boolean(target && this.getCombatTargets().includes(target)
       && this.targetDistance(target) <= GameScene.ATTACK_RANGE);
@@ -1467,6 +1499,31 @@ export class GameScene {
     return { ...this.debugStats };
   }
 
+  /** Live input and movement state for the optional cross-mode diagnostics overlay. */
+  getInputDebugState() {
+    const player = this.playerCharacter;
+    return {
+      lastInputEvent: this.lastInputEvent,
+      inputAgeMs: this.lastInputEventAt ? Math.max(0, performance.now() - this.lastInputEventAt) : null,
+      lastPointerEvent: this.lastPointerEvent,
+      pointerAgeMs: this.lastPointerEventAt ? Math.max(0, performance.now() - this.lastPointerEventAt) : null,
+      pointerX: Math.round(this.lastPointerX),
+      pointerY: Math.round(this.lastPointerY),
+      mouseMoveHeld: this.mouseMoveHeld,
+      mousePointerCaptured: this.mousePointerId !== null,
+      mouseSteerMagnitude: Number(this.mouseSteerDirection.length().toFixed(2)),
+      heldKeys: [...this.heldKeys].sort().join(' ') || '—',
+      virtualStickMagnitude: Number(this.virtualStick.length().toFixed(2)),
+      moveTargetActive: this.moveTarget !== null || this.moveWaypoints.length > 0,
+      cleaveAimActive: this.cleaveAimActive,
+      cleaveAimMode: this.cleaveAimMode ?? '—',
+      movementLocked: player?.isMovementLocked ?? false,
+      playerAttacking: player?.isAttacking ?? false,
+      movementSpeed: Number(this.measuredMovementSpeed.toFixed(2)),
+      movementResetReason: this.lastMovementResetReason
+    };
+  }
+
   getPlayerStats() {
     return this.playerCharacter?.stats.getSnapshot() ?? null;
   }
@@ -1500,6 +1557,13 @@ export class GameScene {
   dispose() {
     cancelAnimationFrame(this.frame);
     this.finishCleaveAim(false);
+    window.removeEventListener('keydown', this.keyDown);
+    window.removeEventListener('keyup', this.keyUp);
+    window.removeEventListener('pointerdown', this.trackPointerInput);
+    window.removeEventListener('pointermove', this.trackPointerInput);
+    window.removeEventListener('pointerup', this.trackPointerInput);
+    window.removeEventListener('pointercancel', this.trackPointerInput);
+    window.removeEventListener('blur', this.clearKeys);
     this.resizeObserver.disconnect();
     this.playerCharacter?.dispose();
     this.damageNumbers.forEach(item => {
