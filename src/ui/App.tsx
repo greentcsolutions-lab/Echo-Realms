@@ -302,6 +302,7 @@ export default function App(){
               onPointerDown={event=>{event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);sceneRef.current?.setAttackHeld(true);}}
               onPointerUp={()=>sceneRef.current?.setAttackHeld(false)}
               onPointerCancel={()=>sceneRef.current?.setAttackHeld(false)}
+              onContextMenu={event=>event.preventDefault()}
               onLostPointerCapture={()=>sceneRef.current?.setAttackHeld(false)}>
               <span className="hud-sword-mark">⚔</span>
             </button>
