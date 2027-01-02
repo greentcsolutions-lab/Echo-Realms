@@ -41,13 +41,13 @@ Status labels:
 |---|---|---|
 | Knight GLB character | Implemented in source | Loaded directly by PlayerCharacter through GLTFLoader. |
 | Idle/walk/run/basic attack animation selection | Implemented in source | Clips are found by name patterns; fallbacks are used when clips are absent. |
-| Cleave animation and hit resolution | Prototype | Dedicated heavy-swing clip is preferred; otherwise basic sword clip runs at 0.84× with a wider gold trail. Impact is animation-timed; browser/gameplay acceptance needs verification. |
+| Cleave animation and hit resolution | Prototype | Dedicated heavy-swing clip is preferred; otherwise basic sword clip runs at 0.84× with a wider gold trail. Each animation-timed hit checks all ten registered training dummies independently against its 4.35-unit range and 62-degree forward half-angle, allowing multiple hits per swing; browser/gameplay acceptance needs verification. |
 | Desktop Keyboard Only controls | Implemented in source | WASD movement, I/O/J/K/L skill-slot routing and Space basic attack. |
 | Desktop Mouse & Keyboard controls | Implemented in source; needs browser verification | Holding left-click on ground continuously steers toward the cursor's current ground position. Target clicks optionally route to attack range and start a basic attack on arrival; holding repeats attacks. Q/W/E/R/T skill-slot routing and Space basic attack remain available. |
 | Mobile controls | Implemented in source | Virtual joystick movement and touch HUD controls remain available regardless of selected desktop profile. |
 | Move-speed stat and locomotion animation scaling | Implemented in source | Movement speed and locomotion playback time scale use the same multiplier. |
 | Sword attachment and swing trail | Implemented in source | Sword attaches to a detected right-hand bone; dynamic ribbon samples sword-tip movement. |
-| Basic attack against training dummy | Prototype | Damage, hit feedback, floating damage number, critical chance and camera shake exist for the training target. |
+| Basic attack against training dummies | Prototype | Ten independent test targets are arranged as one solo dummy, a row of three and a circle of six. Basic attacks select the nearest/selected dummy; each target has independent health and hit feedback. |
 | Character attributes and XP model | Implemented in source | Power, Toughness, Agility; level cap 100; three attribute points per level. |
 | Active-skill cooldown manager | Implemented in source | Reusable timer manager; cooldowns are keyed by skill ID and remain independent from skill animation playback. |
 | Skill action-priority policy | Implemented in source | `SkillActionLock` distinguishes exclusive actions from non-locking background actions. Cleave is the only currently executable skill using the policy. |
