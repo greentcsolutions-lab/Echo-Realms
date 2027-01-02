@@ -84,8 +84,9 @@ export class GroundSurfaceSystem {
       ? intersections.find(hit => {
           const metadata = hit.object.userData.groundSurface as GroundSurfaceMetadata | undefined;
           return metadata?.id === preferredSurfaceId;
-        }) ?? intersections[0]
+        })
       : intersections[0];
+    if (!selected) return null;
     const metadata = selected.object.userData.groundSurface as GroundSurfaceMetadata | undefined;
     if (!metadata) return null;
 
