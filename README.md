@@ -31,7 +31,7 @@ npm run preview
 - Modular environment geometry, floor chunks, exposed-edge wall runs, portal and biome ground.
 - X/Z collision world with walkable regions, solid boundaries, configurable collision profiles, continuous held-cursor movement and collision-aware target approach around generated-map corners.
 - Knight GLB player with idle/walk/run/attack animation selection, procedural sword, swing trail and collision-aware movement.
-- Basic-attack and Cleave test loop against a solo training dummy, a row of three and a circular group of six, including per-target hit response, damage numbers and critical feedback.
+- Basic-attack and Cleave test loop against a solo training dummy, a row of three and an entrance-open half-circle of six, including per-target health bars, hit response, damage numbers and critical feedback.
 - Character attributes, derived stats, XP/level progression and attribute allocation.
 - Developer-only free stat overrides, grouped under Settings > Developer.
 - Unified Settings menu with selectable desktop Mouse & Keyboard / Keyboard Only profiles, optional click-to-attack, nested graphics options, fullscreen and camera zoom actions.
