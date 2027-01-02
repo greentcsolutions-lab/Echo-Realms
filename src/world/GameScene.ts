@@ -254,7 +254,7 @@ export class GameScene {
     const definition = getSkillDefinition(skillId);
     if (this.developerMode || !player || this.skillAimActive || !definition || !player.canActivateSkill(skillId)) return false;
     const aimInput = mode === 'touch' ? definition.aim.touch : definition.aim.mouseKeyboard;
-    if (aimInput === 'none' || (mode === 'mouse' && this.controlSettings.desktopProfile !== 'mouse-keyboard')) return false;
+    if ((aimInput !== 'relative-drag' && aimInput !== 'world-pointer') || (mode === 'mouse' && this.controlSettings.desktopProfile !== 'mouse-keyboard')) return false;
     if (!player.prepareForSkillAim()) return false;
     this.lastMovementResetReason = this.mouseMoveHeld ? 'Held mouse steering preserved; temporarily paused for skill aim' : 'No held mouse-steering intent when skill aim started';
     this.clearSkillMovementIntents(true, true);
@@ -717,13 +717,15 @@ export class GameScene {
   }
 
   /** Route an equipped skill through its action policy and skill-specific movement rules. */
-  requestSkillSlot(slotIndex: SkillSlotIndex) {
+  requestSkillSlot(slotIndex: SkillSlotIndex, source: 'keyboard' | 'touch' | 'hud' = 'keyboard') {
     const player = this.playerCharacter;
     if (this.developerMode || !player || this.skillAimActive) return false;
     const slot = SKILL_SLOT_BINDINGS.find(entry => entry.index === slotIndex);
     const definition = getSkillDefinition(slot?.skillId);
     if (!slot?.skillId || !definition || !player.canActivateSkill(slot.skillId)) return false;
-    const input = definition.aim[this.controlSettings.desktopProfile === 'keyboard-only' ? 'keyboardOnly' : 'mouseKeyboard'];
+    const input = source === 'touch' ? definition.aim.touch
+      : source === 'keyboard' && this.controlSettings.desktopProfile === 'keyboard-only' ? definition.aim.keyboardOnly
+      : definition.aim.mouseKeyboard;
     if (input === 'auto-target') return this.activateSkillWithAutoTarget(slot.skillId);
     if (input === 'world-pointer' || input === 'relative-drag') return false;
     if (definition.targeting === 'self-centered-area') {

@@ -303,14 +303,14 @@ export default function App(){
                     if(!equipped||!slot.skillId)return;
                     const definition=getSkillDefinition(slot.skillId);
                     const aimInput=event.pointerType==='touch'?definition?.aim.touch:definition?.aim.mouseKeyboard;
-                    if(aimInput&&aimInput!=='none'){
+                    if(aimInput==='relative-drag'||aimInput==='world-pointer'){
                       event.preventDefault();
                       event.currentTarget.setPointerCapture(event.pointerId);
                       if(event.pointerType==='touch') sceneRef.current?.beginSkillAim(slot.skillId,'touch',event.clientX,event.clientY);
-                      else if(controlSettings.desktopProfile==='mouse-keyboard') sceneRef.current?.beginSkillAim(slot.skillId,'mouse');
-                      else sceneRef.current?.requestSkillSlot(slot.index);
+                      else if(controlSettings.desktopProfile==='mouse-keyboard') sceneRef.current?.beginSkillAim(slot.skillId,'mouse',event.clientX,event.clientY);
+                      else sceneRef.current?.requestSkillSlot(slot.index,'hud');
                     } else {
-                      sceneRef.current?.requestSkillSlot(slot.index);
+                      sceneRef.current?.requestSkillSlot(slot.index,event.pointerType==='touch'?'touch':'hud');
                     }
                   }}
                   onPointerMove={event=>sceneRef.current?.updateSkillAim(event.clientX,event.clientY)}
