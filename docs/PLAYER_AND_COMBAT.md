@@ -54,7 +54,7 @@ This is a combat-sandbox proof of attack timing and feedback. It is not a comple
 Cleave is a directional sword sweep intended to hit multiple targets in a short arc:
 - Damage is 1.5× the normal basic-attack base (30 before physical-damage modifiers), with the existing 10% critical chance and 2× critical damage.
 - Hit range is 3.0 world units, with a widened 78-degree half-angle from the character's facing direction (156 degrees total).
-- On touch, hold the Cleave HUD button and drag a second pointer beginning on the right half of the game view to aim. The left-thumb movement joystick remains independent. Release the HUD button to commit the direction and start the animation.
+- On touch, hold the Cleave HUD button with the right thumb and drag that same thumb across the game view to aim; pointer capture keeps the drag active when the thumb moves beyond the button. The left-thumb movement joystick remains independent. Release the HUD button to commit the direction and start the animation.
 - In Mouse & Keyboard, hold Q and move the mouse to aim; releasing Q commits the direction. The HUD button supports the same hold/drag/release interaction.
 - Keyboard Only does not enter an aiming phase: pressing I immediately faces the nearest valid combat target and activates Cleave. If no target exists, the knight keeps its current facing.
 - The floor arrow and translucent range sector are built by GameScene. Their 3.0-unit range and 78-degree half-angle use the same constants as damage resolution. Releasing commits the facing to PlayerCharacter; the knight is not re-targeted or rotated during the attack.
