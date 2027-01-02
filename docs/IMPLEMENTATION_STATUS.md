@@ -47,7 +47,7 @@ Status labels:
 | Mobile controls | Implemented in source | Virtual joystick movement and touch HUD controls remain available regardless of selected desktop profile. |
 | Move-speed stat and locomotion animation scaling | Implemented in source | Movement speed and locomotion playback time scale use the same multiplier. |
 | Sword attachment and swing trail | Implemented in source | Sword attaches to a detected right-hand bone; dynamic ribbon samples sword-tip movement. |
-| Basic attack against training dummies | Prototype | Ten independent test targets are arranged as one solo dummy, a row of three and an entrance-open half-circle of six. Each has an overhead health bar; basic attacks select the nearest/selected dummy and each target has independent health and hit feedback. |
+| Basic attack against training dummies | Prototype | Ten independent test targets are arranged as one solo dummy, a wider-spaced row of three and an entrance-open half-circle of six. Each has an overhead health bar; ordinary basic attacks re-evaluate every swing and prioritize the nearest in-range dummy, while an explicit click-to-attack approach remains locked to its chosen target. Needs browser/gameplay verification. |
 | Character attributes and XP model | Implemented in source | Power, Toughness, Agility; level cap 100; three attribute points per level. |
 | Active-skill cooldown manager | Implemented in source | Reusable timer manager; cooldowns are keyed by skill ID and remain independent from skill animation playback. |
 | Skill action-priority policy | Implemented in source | `SkillActionLock` distinguishes exclusive actions from non-locking background actions. Cleave is the only currently executable skill using the policy. |
