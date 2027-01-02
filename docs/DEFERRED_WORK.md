@@ -32,7 +32,7 @@ This file records work that is intentionally not part of the current implementat
 
 ## Mobile and presentation
 
-- Real-device regression testing for pinch zoom, joystick, attack hold/release, five-slot skill HUD and portrait/landscape layout.
+- Real-device regression testing for pinch zoom, joystick, attack hold/release (including confirmation that a long press does not open native text-selection/touch-callout UI), five-slot skill HUD and portrait/landscape layout.
 - Desktop regression testing for both control profiles, held-cursor steering, target approach to attack range, click-to-attack toggle, attack hold/release and profile persistence.
 - Mobile browser fullscreen behavior is browser-controlled and cannot be guaranteed.
 - Camera obstruction/occlusion handling.
