@@ -52,7 +52,7 @@ This is a combat-sandbox proof of attack timing and feedback. It is not a comple
 ### Cleave behavior
 
 Cleave is a forward-facing sword sweep intended to hit multiple targets in a short arc:
-- Damage is 1.3× the normal basic-attack base (26 before physical-damage modifiers), with the existing 10% critical chance and 2× critical damage.
+- Damage is 1.5× the normal basic-attack base (30 before physical-damage modifiers), with the existing 10% critical chance and 2× critical damage.
 - Hit range is 4.35 world units, with a 62-degree half-angle from the character's facing direction.
 - Base cooldown is 5 seconds. Cooldown Reduction modifies the timer only, not animation playback speed.
 - Damage is resolved during the animation: at 34% of a dedicated Cleave clip, or 31% of the fallback clip.
