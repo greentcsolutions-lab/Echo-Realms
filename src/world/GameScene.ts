@@ -764,7 +764,7 @@ export class GameScene {
     this.attackOnArrival = false;
   };
 
-  /** Project a screen pointer onto the ground plane using the active camera. */
+  /** Project a screen pointer onto the active registered walkable surface. */
   private getGroundPoint(clientX: number, clientY: number) {
     const canvas = this.renderer.domElement;
     const bounds = canvas.getBoundingClientRect();
@@ -781,7 +781,7 @@ export class GameScene {
     return surface?.point ?? null;
   }
 
-  /** Sample the held cursor every frame and steer in its current ground-plane direction. */
+  /** Sample the held cursor every frame and steer toward its current surface-projected point. */
   private updateHeldMouseMovement() {
     if (!this.mouseMoveHeld || this.mousePointerId === null || this.developerMode || this.cleaveAimActive || !this.playerCharacter || this.playerCharacter.isMovementLocked) {
       this.mouseSteerDirection.set(0, 0, 0);
