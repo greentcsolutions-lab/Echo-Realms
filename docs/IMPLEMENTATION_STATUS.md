@@ -31,7 +31,7 @@ Status labels:
 | Two realm biomes | Implemented in source | Shattered Reach and Hollow March. The UI offers these two realm selections. |
 | Asset inspection gallery | Implemented in source | Third GameScene world index is a non-gameplay asset library. |
 | Serializable level definition | Implemented in source | Version 1 graph, asset placements and legacy rectangle collision data; validation checks IDs, dimensions and entry-to-exit connectivity. |
-| Ground-surface sampling | Implemented in source | `GroundSurfaceSystem` raycasts tagged walkable meshes and returns world point, normal and surface identity; player, training dummies, pointer projection and Cleave telegraph use the sample rather than fixed floor Y values. |
+| Ground-surface sampling | Implemented in source | `GroundSurfaceSystem` raycasts tagged walkable and placement-support meshes and returns world point, normal, surface type and identity; player, training dummies, generated walls, braziers, doorway/portal fixtures, pointer projection and Cleave telegraph use samples rather than fixed floor Y values. |
 | Vertical/multi-floor terrain and elevation-aware collision | Deferred | Surface sampling can resolve mesh elevation/normal, but movement collision and navigation remain X/Z-only; stairs, slope rules and floor transitions are not implemented. |
 | Word-driven realm generation | Planned | No Echo Gate/word selection or modifier pipeline in current inspected runtime. |
 | Encounter and reward placement | Planned | Not part of current level generator output. |
