@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CollisionWorld } from './CollisionWorld';
+import { GroundSurfaceSystem } from './GroundSurfaceSystem';
 import { validateLevelDefinition, type LevelDefinition } from './level/LevelDefinition';
 import { generateTileMap, type GridCell, type TileLandmarkKind } from './TileMapGenerator';
 import { createDoorway, createStoneKitMaterials } from './environment/ModularArchitecture';
@@ -22,6 +23,7 @@ export type GeneratedWorld = {
   exit: THREE.Vector3;
   mainRouteLength: number;
   collision: CollisionWorld;
+  groundSurfaces: GroundSurfaceSystem;
   assetPlacements: EnvironmentAssetPlacement[];
   definition: LevelDefinition;
 };
@@ -156,14 +158,22 @@ function mergeStaticArchitecture(root: THREE.Group, chunkWorldSize = 16) {
   }
 }
 
-function addExitPortal(root:THREE.Group,x:number,z:number) {
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(2.15,0.22,10,28),new THREE.MeshStandardMaterial({
+function addExitPortal(root:THREE.Group,x:number,z:number,groundSurfaces:GroundSurfaceSystem) {
+  const portal=new THREE.Group();
+  const ringRadius=2.15,ringTube=0.22;
+  const portalCenterHeight=ringRadius+ringTube;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(ringRadius,ringTube,10,28),new THREE.MeshStandardMaterial({
     color:'#e2b76b',emissive:'#8c4d16',emissiveIntensity:1.5,metalness:0.25,roughness:0.3
   }));
-  ring.position.set(x,3,z);ring.castShadow=true;root.add(ring);
+  ring.position.y=portalCenterHeight;ring.castShadow=true;portal.add(ring);
   const core=new THREE.Mesh(new THREE.CircleGeometry(1.9,28),new THREE.MeshBasicMaterial({color:'#254c61',transparent:true,opacity:0.72,side:THREE.DoubleSide}));
-  core.position.set(x,3,z-0.04);root.add(core);
-  const light=new THREE.PointLight('#e5a95b',3,12);light.position.set(x,3,z+1);root.add(light);
+  core.position.set(0,portalCenterHeight,-0.04);portal.add(core);
+  const light=new THREE.PointLight('#e5a95b',3,12);light.position.set(0,portalCenterHeight,1);portal.add(light);
+  const surface=groundSurfaces.sampleAt(x,z,undefined,false);
+  if(!surface)throw new Error('Exit portal does not overlap a registered ground surface.');
+  GroundSurfaceSystem.placeObject(portal,surface);
+  portal.position.addScaledVector(surface.normal,surface.renderOffset);
+  root.add(portal);
 }
 
 /** Merge adjacent exposed tile edges into masonry runs to avoid one wall object per tile. */
@@ -262,6 +272,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   }
   const floorGeometry = new THREE.BoxGeometry(cellSize, 0.25, cellSize);
   floorGeometry.computeBoundingSphere();
+  const floorBounds = new THREE.Box3();
   for (const cells of floorChunks.values()) {
     const instances = new THREE.InstancedMesh(floorGeometry, floorMaterials.floor, cells.length);
     instances.name = 'instanced-floor-tile-chunk';
@@ -282,8 +293,47 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
     }
     instances.instanceMatrix.needsUpdate = true;
     instances.computeBoundingSphere();
+    instances.computeBoundingBox();
+    floorBounds.union(new THREE.Box3().setFromObject(instances));
     root.add(instances);
   }
+
+  // The underlay is positioned relative to the generated floor mesh bounds,
+  // rather than assuming a fixed world elevation for the walkable tiles.
+  const cellBounds=map.walkableCells.reduce((bounds,cell)=>({
+    minX:Math.min(bounds.minX,cell.x),
+    maxX:Math.max(bounds.maxX,cell.x),
+    minZ:Math.min(bounds.minZ,cell.z),
+    maxZ:Math.max(bounds.maxZ,cell.z)
+  }),{
+    minX:Number.POSITIVE_INFINITY,
+    maxX:Number.NEGATIVE_INFINITY,
+    minZ:Number.POSITIVE_INFINITY,
+    maxZ:Number.NEGATIVE_INFINITY
+  });
+  const minX=cellBounds.minX*cellSize,maxX=cellBounds.maxX*cellSize;
+  const minZ=cellBounds.minZ*cellSize,maxZ=cellBounds.maxZ*cellSize;
+  const groundWidth=maxX-minX+64,groundDepth=maxZ-minZ+64;
+  const biome=options.biome??'shattered-reach';
+  const groundTexture=biome==='shattered-reach'?createShatteredReachGroundTexture(seed):createHollowMarchGroundTexture();
+  if(groundTexture)groundTexture.repeat.set(Math.max(1,groundWidth/16),Math.max(1,groundDepth/16));
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(groundWidth,groundDepth),new THREE.MeshStandardMaterial({
+    map:groundTexture,color:biome==='hollow-march'?'#b4c49a':groundTexture?'#ffffff':'#303d42',roughness:1,metalness:0
+  }));
+  ground.name=biome==='shattered-reach'?'shattered-reach-ground-underlay':'hollow-march-ground-underlay';
+  ground.userData.debugRenderKind='terrain';
+  ground.userData.groundSurface = {
+    id: 'biome-ground-underlay',
+    type: biome,
+    walkable: false,
+    supportsPlacement: true,
+    renderOffset: 0.018
+  };
+  ground.rotation.x=-Math.PI/2;
+  const underlayClearance=floorGeometry.parameters.height*0.72;
+  ground.position.set((minX+maxX)/2,floorBounds.min.y-underlayClearance,(minZ+maxZ)/2);
+  ground.receiveShadow=true;ground.castShadow=false;root.add(ground);
+  const groundSurfaces=new GroundSurfaceSystem(root);
 
   // Layer 2: walls are derived exclusively from exposed tile edges.
   // If the neighboring tile is walkable, no wall is allowed on that edge.
@@ -330,7 +380,12 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
     const centerX=worldX(edge.cell,cellSize),centerZ=worldZ(edge.cell,cellSize);
     const bx=centerX+edge.dx*(cellSize/2-1.05);
     const bz=centerZ+edge.dz*(cellSize/2-1.05);
-    const brazier=createBrazier();brazier.position.set(bx,0.27,bz);root.add(brazier);
+    const brazier=createBrazier();
+    const surface=groundSurfaces.sampleAt(bx,bz,undefined,false);
+    if(!surface)throw new Error('Corridor brazier does not overlap a registered ground surface.');
+    GroundSurfaceSystem.placeObject(brazier,surface);
+    brazier.position.addScaledVector(surface.normal,surface.renderOffset);
+    root.add(brazier);
     collision.addSolidRect(bx,bz,0.85,0.85,'inside-corridor-brazier');
     brazierCells.add(k);
   }
@@ -349,10 +404,12 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
       const tangentZ = outwardX;
       const doorway=createDoorway();
       doorway.traverse(object => { if (object instanceof THREE.Mesh) object.userData.mergeStaticArchitecture = true; });
-      doorway.rotation.y=Math.atan2(-outwardX,outwardZ);
-      doorway.position.set(
-        x+outwardX*2.5*cellSize,0.27,z+outwardZ*2.5*cellSize
-      );
+      const doorwayX=x+outwardX*2.5*cellSize;
+      const doorwayZ=z+outwardZ*2.5*cellSize;
+      const doorwaySurface=groundSurfaces.sampleAt(doorwayX,doorwayZ,undefined,false);
+      if(!doorwaySurface)throw new Error('Entrance doorway does not overlap a registered ground surface.');
+      GroundSurfaceSystem.placeObject(doorway,doorwaySurface,Math.atan2(-outwardX,outwardZ));
+      doorway.position.addScaledVector(doorwaySurface.normal,doorwaySurface.renderOffset);
       root.add(doorway);
       collision.addSolidRect(
         doorway.position.x+tangentX*1.5,doorway.position.z+tangentZ*1.5,
@@ -363,7 +420,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
         0.8,1,'entry-doorway-post'
       );
     } else if(landmark.kind==='sanctum'){
-      addExitPortal(root,x,z);
+      addExitPortal(root,x,z,groundSurfaces);
     }
   }
 
@@ -418,39 +475,10 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
   const validationErrors=validateLevelDefinition(definition);
   if(validationErrors.length)throw new Error(`Invalid generated level: ${validationErrors.join('; ')}`);
 
-  // Size the ground underlay from the final walkable footprint, including branch rooms.
-  const cellBounds=map.walkableCells.reduce((bounds,cell)=>({
-    minX:Math.min(bounds.minX,cell.x),
-    maxX:Math.max(bounds.maxX,cell.x),
-    minZ:Math.min(bounds.minZ,cell.z),
-    maxZ:Math.max(bounds.maxZ,cell.z)
-  }),{
-    minX:Number.POSITIVE_INFINITY,
-    maxX:Number.NEGATIVE_INFINITY,
-    minZ:Number.POSITIVE_INFINITY,
-    maxZ:Number.NEGATIVE_INFINITY
-  });
-  const minX=cellBounds.minX*cellSize,maxX=cellBounds.maxX*cellSize;
-  const minZ=cellBounds.minZ*cellSize,maxZ=cellBounds.maxZ*cellSize;
-  const groundWidth=maxX-minX+64,groundDepth=maxZ-minZ+64;
-  const biome=options.biome??'shattered-reach';
-  const groundTexture=biome==='shattered-reach'?createShatteredReachGroundTexture(seed):createHollowMarchGroundTexture();
-  if(groundTexture)groundTexture.repeat.set(Math.max(1,groundWidth/16),Math.max(1,groundDepth/16));
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(groundWidth,groundDepth),new THREE.MeshStandardMaterial({
-    map:groundTexture,color:biome==='hollow-march'?'#b4c49a':groundTexture?'#ffffff':'#303d42',roughness:1,metalness:0
-  }));
-  ground.name=biome==='shattered-reach'?'shattered-reach-ground-underlay':'hollow-march-ground-underlay';
-  ground.userData.debugRenderKind='terrain';
-  ground.userData.groundSurface = {
-    id: 'biome-ground-underlay',
-    type: biome,
-    walkable: false
-  };
-  ground.rotation.x=-Math.PI/2;ground.position.set((minX+maxX)/2,-0.18,(minZ+maxZ)/2);
-  ground.receiveShadow=true;ground.castShadow=false;root.add(ground);
+
 
   return {
-    group:root,seed,pathCount:connections.length,branchCount:map.branchPaths.length,
+    group:root,seed,pathCount:connections.length,branchCount:map.branchPaths.length,groundSurfaces,
     landmarkCount:map.landmarks.length,entrance:new THREE.Vector3(worldX(map.entrance,cellSize),0,worldZ(map.entrance,cellSize)),
     entryForward:new THREE.Vector3(map.mainPath[1].x-map.entrance.x,0,map.mainPath[1].z-map.entrance.z).normalize(),
     exit:new THREE.Vector3(worldX(map.exit,cellSize),0,worldZ(map.exit,cellSize)),
