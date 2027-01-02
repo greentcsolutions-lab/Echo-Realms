@@ -266,6 +266,9 @@ export class GameScene {
   finishCleaveAim(activate: boolean) {
     if (!this.cleaveAimActive) return false;
     const player = this.playerCharacter;
+    if (this.cleaveAimPointerValid) {
+      this.updateCleaveAim(this.cleaveAimPointerX, this.cleaveAimPointerY);
+    }
     const direction = this.cleaveAimDirection;
     this.cleaveAimActive = false;
     this.cleaveAimMode = null;
@@ -1307,11 +1310,6 @@ export class GameScene {
     this.lastFrameTime = now;
     this.updateHeldMouseMovement();
     this.playerCharacter?.update(delta);
-    // Re-project a stationary aim pointer from the player's new position each
-    // frame, so the highlighted sector continues to point at the cursor while moving.
-    if (this.cleaveAimActive && this.cleaveAimPointerValid) {
-      this.updateCleaveAim(this.cleaveAimPointerX, this.cleaveAimPointerY);
-    }
     this.updatePlayerMovement(delta);
     const target = this.targetApproachTarget;
     const targetInRange = Boolean(target && this.getCombatTargets().includes(target)
@@ -1336,6 +1334,11 @@ export class GameScene {
     else this.cameraShakeStrength = 0;
     if (this.developerMode) this.updateDeveloperCameraPan(delta);
     else this.updateCameraFollow();
+    // Use the updated camera and player position so a stationary pointer keeps
+    // aiming at the same screen-space point while the knight repositions.
+    if (this.cleaveAimActive && this.cleaveAimPointerValid) {
+      this.updateCleaveAim(this.cleaveAimPointerX, this.cleaveAimPointerY);
+    }
     this.updateCleaveAimIndicator();
     this.applyCameraShake();
     this.renderer.render(this.scene, this.camera);
