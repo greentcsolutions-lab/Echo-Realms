@@ -31,12 +31,18 @@ Desktop input is selected in the unified Settings panel. The preference is store
 
 **Shared / developer input**
 - Mobile movement: pointer-captured virtual joystick; normalized stick values feed the same movement vector as keyboard input.
-- Cleave: hold its HUD button with the right thumb and drag that same thumb across the game view to rotate the floor arrow and range sector. Pointer capture keeps aiming active outside the button. Release to commit; the left-thumb joystick remains independent.
+- Cleave: hold its HUD button with the right thumb and drag that same thumb across the game view to update the floor range sector (there is no direction arrow). Pointer capture keeps aiming active outside the button. Release to commit; the left-thumb joystick remains independent.
 - Character panel: C key or UI button.
 - Developer/Playing Mode: backtick on desktop and a mobile mode toggle. Developer Mode keeps WASD camera inspection controls.
 - Fullscreen and reset camera zoom: available from Settings > Display.
 
 `src/world/combat/SkillSlots.ts` is the single source of truth for the five skill-slot indices and both desktop key maps. `src/world/input/ControlSettings.ts` owns the saved desktop profile and click-to-attack preference. `GameScene` routes runtime input and performs pointer raycasts against the registered walkable surfaces via `GroundSurfaceSystem`; pointer ground projection no longer intersects a hard-coded horizontal plane.
+
+## Playing Mode browser input focus
+
+The game canvas is keyboard-focusable and receives focus when Playing Mode begins or when the player clicks the world. While the canvas owns focus, GameScene suppresses cancelable browser/page keyboard defaults in the capture phase without stopping game key handlers. This prevents page-level actions such as reload, history navigation, browser search, printing and browser UI shortcuts when the game has keyboard focus. Escape and ordinary Tab/Shift+Tab navigation remain available, as do common browser/OS close and quit shortcuts. The canvas also suppresses native context menus, drag-start and text-selection actions. Clicking a settings or character control transfers focus to that UI, so normal keyboard operation in those controls is retained; click the world again to return focus to gameplay.
+
+This is not kiosk mode: browser chrome and operating-system shortcuts handled before a page event is delivered cannot be reliably blocked by a web application. The player can still close the tab/window or quit the browser, and fullscreen remains browser-controlled.
 
 ## Mobile layout
 
@@ -55,6 +61,7 @@ Mobile browser chrome cannot be forcibly hidden by ordinary page code. Fullscree
 - [ ] Test both states of the click-to-attack setting, including hold/release.
 - [ ] Verify Q/W/E/R/T in Mouse & Keyboard and I/O/J/K/L in Keyboard Only route to the matching empty slots.
 - [ ] Verify WASD moves only in Keyboard Only mode and remains camera inspection input in Developer Mode.
+- [ ] In Playing Mode, verify the canvas takes focus on entry and world click; page-level browser shortcuts and native canvas context-menu/drag/selection actions are suppressed while Escape, Tab navigation and browser/OS close shortcuts remain available. Confirm settings controls still accept keyboard focus and input.
 - [ ] Test portrait and landscape layouts, including the mode toggle and HUD.
 - [ ] Test fullscreen request/exit behavior on supported browsers.
 - [ ] Confirm zoom min/max and UI controls remain reachable at small viewports.
