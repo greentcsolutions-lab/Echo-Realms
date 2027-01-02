@@ -72,6 +72,11 @@ export class GameScene {
   private mousePointerX = 0;
   private mousePointerY = 0;
   private readonly mouseSteerDirection = new THREE.Vector3();
+  private readonly cleaveAimIndicator = new THREE.Group();
+  private cleaveAimActive = false;
+  private cleaveAimMode: 'mouse' | 'touch' | null = null;
+  private cleaveAimPointerId: number | null = null;
+  private cleaveAimDirection = 0;
   private controlSettings: ControlSettings;
   private readonly virtualStick = new THREE.Vector2();
   private virtualStickSuppressedUntilNeutral = false;
@@ -102,6 +107,8 @@ export class GameScene {
   private attackHeld = false;
   /** Soft-lock retention thresholds; basic-attack damage uses ATTACK_RANGE independently. */
   private static readonly ATTACK_RANGE = 2.4;
+  private static readonly CLEAVE_RANGE = 3.0;
+  private static readonly CLEAVE_HALF_ANGLE_DEGREES = 78;
   private static readonly TARGET_APPROACH_DISTANCE = 2.15;
   private static readonly SOFT_LOCK_RANGE = 6.5;
   private static readonly LOCK_BREAK_RANGE = 7.5;
@@ -125,6 +132,7 @@ export class GameScene {
     this.renderer = this.createRenderer();
     host.appendChild(this.renderer.domElement);
     this.buildWorld(initialRealmIndex);
+    this.createCleaveAimIndicator();
     if (this.playerCharacter) {
       this.cameraTarget.set(this.playerCharacter.position.x, 1.2, this.playerCharacter.position.z);
       this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
@@ -137,6 +145,114 @@ export class GameScene {
   }
 
   private createRenderer() {
+  /** Build a floor-space Cleave telegraph whose sector exactly matches hit resolution. */
+  private createCleaveAimIndicator() {
+    const segments = 48;
+    const positions = [0, 0.025, 0];
+    const indices: number[] = [];
+    for (let i = 0; i <= segments; i++) {
+      const angle = THREE.MathUtils.degToRad(-GameScene.CLEAVE_HALF_ANGLE_DEGREES
+        + (GameScene.CLEAVE_HALF_ANGLE_DEGREES * 2 * i) / segments);
+      positions.push(Math.sin(angle) * GameScene.CLEAVE_RANGE, 0.025, Math.cos(angle) * GameScene.CLEAVE_RANGE);
+      if (i > 0) indices.push(0, i, i + 1);
+    }
+    const sectorGeometry = new THREE.BufferGeometry();
+    sectorGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    sectorGeometry.setIndex(indices);
+    const sector = new THREE.Mesh(sectorGeometry, new THREE.MeshBasicMaterial({
+      color: '#e8b76f', transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide
+    }));
+    sector.name = 'Cleave_Aim_Range_Sector';
+    sector.renderOrder = 2;
+    const arrowGeometry = new THREE.BufferGeometry();
+    arrowGeometry.setAttribute('position', new THREE.Float32BufferAttribute([
+      -0.085, 0.04, 0.42, 0.085, 0.04, 0.42, 0.085, 0.04, 1.72,
+      -0.085, 0.04, 0.42, 0.085, 0.04, 1.72, -0.085, 0.04, 1.72,
+      -0.34, 0.04, 1.58, 0.34, 0.04, 1.58, 0, 0.04, 2.18
+    ], 3));
+    const arrow = new THREE.Mesh(arrowGeometry, new THREE.MeshBasicMaterial({
+      color: '#ffe0a4', transparent: true, opacity: 0.96, depthWrite: false, side: THREE.DoubleSide
+    }));
+    arrow.name = 'Cleave_Aim_Direction_Arrow';
+    arrow.renderOrder = 3;
+    this.cleaveAimIndicator.name = 'Cleave_Aim_Indicator';
+    this.cleaveAimIndicator.add(sector, arrow);
+    this.cleaveAimIndicator.visible = false;
+    this.scene.add(this.cleaveAimIndicator);
+  }
+
+  private updateCleaveAimIndicator() {
+    const player = this.playerCharacter;
+    if (!this.cleaveAimActive || !player) return;
+    this.cleaveAimIndicator.position.set(player.position.x, 0, player.position.z);
+    this.cleaveAimIndicator.rotation.y = this.cleaveAimDirection;
+  }
+
+  private clearCleaveMovementIntents() {
+    this.attackHeld = false;
+    this.heldKeys.clear();
+    this.virtualStickSuppressedUntilNeutral = this.virtualStick.lengthSq() > 0.0001;
+    this.virtualStick.set(0, 0);
+    this.mouseMoveHeld = false;
+    this.mousePointerId = null;
+    this.mouseSteerDirection.set(0, 0, 0);
+    this.moveTarget = null;
+    this.moveWaypoints.length = 0;
+    this.selectedAttackTarget = null;
+    this.targetApproachTarget = null;
+    this.attackOnArrival = false;
+  }
+
+  /** Begin held directional aiming. Touch uses a second pointer on the right half of the game view. */
+  beginCleaveAim(mode: 'mouse' | 'touch') {
+    const player = this.playerCharacter;
+    if (this.developerMode || !player || this.cleaveAimActive || !player.canActivateExclusiveSkill('cleave')) return false;
+    if (mode === 'mouse' && this.controlSettings.desktopProfile !== 'mouse-keyboard') return false;
+    this.clearCleaveMovementIntents();
+    this.cleaveAimActive = true;
+    this.cleaveAimMode = mode;
+    this.cleaveAimPointerId = null;
+    this.cleaveAimDirection = player.getFacing();
+    this.cleaveAimIndicator.visible = true;
+    this.updateCleaveAimIndicator();
+    return true;
+  }
+
+  updateCleaveAim(clientX: number, clientY: number) {
+    if (!this.cleaveAimActive || !this.playerCharacter) return;
+    const point = this.getGroundPoint(clientX, clientY);
+    if (!point) return;
+    const dx = point.x - this.playerCharacter.position.x;
+    const dz = point.z - this.playerCharacter.position.z;
+    if (dx * dx + dz * dz < 0.04) return;
+    this.cleaveAimDirection = Math.atan2(dx, dz);
+    this.updateCleaveAimIndicator();
+  }
+
+  /** Release commits the last preview direction; cancellation spends no cooldown. */
+  finishCleaveAim(activate: boolean) {
+    if (!this.cleaveAimActive) return false;
+    const player = this.playerCharacter;
+    const direction = this.cleaveAimDirection;
+    this.cleaveAimActive = false;
+    this.cleaveAimMode = null;
+    this.cleaveAimPointerId = null;
+    this.cleaveAimIndicator.visible = false;
+    if (!activate || !player || !player.canActivateExclusiveSkill('cleave')) return false;
+    player.setFacing(direction);
+    return player.activateCleave('cleave', () => this.resolvePlayerCleave());
+  }
+
+  private activateCleaveWithAutoTarget() {
+    const player = this.playerCharacter;
+    if (!player || !player.canActivateExclusiveSkill('cleave')) return false;
+    this.clearCleaveMovementIntents();
+    const target = this.getNearestCombatTarget();
+    if (target) player.setFacing(Math.atan2(target.position.x - player.position.x, target.position.z - player.position.z));
+    return player.activateCleave('cleave', () => this.resolvePlayerCleave());
+  }
+
+
     const renderer = new THREE.WebGLRenderer({ antialias: this.graphicsSettings.antialias, alpha: false, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(this.graphicsSettings.pixelRatio, Math.max(window.devicePixelRatio, 1)));
     renderer.setSize(this.host.clientWidth, this.host.clientHeight);
@@ -228,6 +344,7 @@ export class GameScene {
   }
 
   private buildRealm(index: number) {
+    this.finishCleaveAim(false);
     this.playerCharacter?.dispose();
     this.playerCharacter = null;
     this.clearTrainingDummies();
@@ -337,8 +454,8 @@ export class GameScene {
     if (!player || this.realmIndex === 2) return;
     const facing = player.getFacing();
     const forward = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));
-    const range = 3.0;
-    const minimumDot = Math.cos(THREE.MathUtils.degToRad(78));
+    const range = GameScene.CLEAVE_RANGE;
+    const minimumDot = Math.cos(THREE.MathUtils.degToRad(GameScene.CLEAVE_HALF_ANGLE_DEGREES));
     const baseDamage = Math.max(1, Math.round(20 * 1.5 * player.stats.getSnapshot().physicalDamageMultiplier));
 
     for (const target of this.getCombatTargets()) {
@@ -431,6 +548,7 @@ export class GameScene {
   }
 
   setControlSettings(settings: ControlSettings) {
+    this.finishCleaveAim(false);
     this.controlSettings = { ...settings };
     this.clearKeys();
     this.moveWaypoints.length = 0;
@@ -441,6 +559,11 @@ export class GameScene {
   setVirtualJoystick(x: number, y: number) {
     const nextX = THREE.MathUtils.clamp(x, -1, 1);
     const nextY = THREE.MathUtils.clamp(y, -1, 1);
+    if (this.cleaveAimActive) {
+      this.virtualStickSuppressedUntilNeutral = nextX * nextX + nextY * nextY > 0.0001;
+      this.virtualStick.set(0, 0);
+      return;
+    }
     if (this.playerCharacter?.isMovementLocked) {
       this.virtualStickSuppressedUntilNeutral = nextX * nextX + nextY * nextY > 0.0001;
       this.virtualStick.set(0, 0);
@@ -455,7 +578,7 @@ export class GameScene {
   }
 
   setAttackHeld(held: boolean) {
-    this.attackHeld = held && !this.developerMode && !this.playerCharacter?.isUsingExclusiveSkill;
+    this.attackHeld = held && !this.developerMode && !this.cleaveAimActive && !this.playerCharacter?.isUsingExclusiveSkill;
   }
 
   /** Current cooldown presentation data for the four HUD slots. */
@@ -470,9 +593,11 @@ export class GameScene {
   /** Route an equipped skill through its action policy and skill-specific movement rules. */
   requestSkillSlot(slotIndex: SkillSlotIndex) {
     const player = this.playerCharacter;
-    if (this.developerMode || !player) return false;
+    if (this.developerMode || !player || this.cleaveAimActive) return false;
     const slot = SKILL_SLOT_BINDINGS.find(entry => entry.index === slotIndex);
     if (!slot?.skillId || !player.canActivateExclusiveSkill(slot.skillId)) return false;
+
+    if (slot.skillId === 'cleave') return this.activateCleaveWithAutoTarget();
 
     if (slot.skillId === 'whirlwind') {
       // Whirlwind never acquires or faces a soft-locked target. Keep ordinary
@@ -515,7 +640,7 @@ export class GameScene {
   }
 
   requestAttack() {
-    if (this.developerMode || !this.playerCharacter || this.playerCharacter.isUsingExclusiveSkill) return;
+    if (this.developerMode || !this.playerCharacter || this.cleaveAimActive || this.playerCharacter.isUsingExclusiveSkill) return;
     if (!this.targetApproachTarget) {
       this.moveTarget = null;
       this.moveWaypoints.length = 0;
@@ -587,7 +712,8 @@ export class GameScene {
     );
     if (skillSlot) {
       event.preventDefault();
-      this.requestSkillSlot(skillSlot.index);
+      if (skillSlot.skillId === 'cleave' && this.controlSettings.desktopProfile === 'mouse-keyboard') this.beginCleaveAim('mouse');
+      else this.requestSkillSlot(skillSlot.index);
       return;
     }
     if (this.controlSettings.desktopProfile === 'keyboard-only' && ['w', 'a', 's', 'd'].includes(key)) {
@@ -602,9 +728,12 @@ export class GameScene {
     const key = event.key.toLowerCase();
     this.heldKeys.delete(key);
     if (event.code === 'Space') this.setAttackHeld(false);
+    if (key === 'q' && this.controlSettings.desktopProfile === 'mouse-keyboard'
+      && this.cleaveAimActive && this.cleaveAimMode === 'mouse') this.finishCleaveAim(true);
   };
 
   private clearKeys = () => {
+    this.finishCleaveAim(false);
     this.setAttackHeld(false);
     this.heldKeys.clear();
     this.moveTarget = null;
@@ -634,7 +763,7 @@ export class GameScene {
 
   /** Sample the held cursor every frame and steer in its current ground-plane direction. */
   private updateHeldMouseMovement() {
-    if (!this.mouseMoveHeld || this.mousePointerId === null || this.developerMode || !this.playerCharacter || this.playerCharacter.isMovementLocked) {
+    if (!this.mouseMoveHeld || this.mousePointerId === null || this.developerMode || this.cleaveAimActive || !this.playerCharacter || this.playerCharacter.isMovementLocked) {
       this.mouseSteerDirection.set(0, 0, 0);
       return;
     }
@@ -688,9 +817,22 @@ export class GameScene {
   }
 
   private canvasPointerDown = (event: PointerEvent) => {
+    const canvas = this.renderer.domElement;
+    if (event.pointerType === 'touch' && this.cleaveAimActive && this.cleaveAimMode === 'touch') {
+      const bounds = canvas.getBoundingClientRect();
+      if (event.clientX < bounds.left + bounds.width * 0.5) return;
+      event.preventDefault();
+      canvas.setPointerCapture(event.pointerId);
+      this.cleaveAimPointerId = event.pointerId;
+      this.updateCleaveAim(event.clientX, event.clientY);
+      return;
+    }
+    if (this.cleaveAimActive) {
+      if (event.pointerType === 'mouse' && this.cleaveAimMode === 'mouse') this.updateCleaveAim(event.clientX, event.clientY);
+      return;
+    }
     if (event.button !== 0 || event.pointerType !== 'mouse' || this.developerMode
       || this.controlSettings.desktopProfile !== 'mouse-keyboard' || this.playerCharacter?.isMovementLocked) return;
-    const canvas = this.renderer.domElement;
     canvas.setPointerCapture(event.pointerId);
     this.mousePointerId = event.pointerId;
     this.mousePointerX = event.clientX;
@@ -737,12 +879,24 @@ export class GameScene {
   };
 
   private canvasPointerMove = (event: PointerEvent) => {
+    if (this.cleaveAimActive && this.cleaveAimMode === 'touch' && this.cleaveAimPointerId === event.pointerId) {
+      this.updateCleaveAim(event.clientX, event.clientY);
+      return;
+    }
+    if (this.cleaveAimActive && this.cleaveAimMode === 'mouse' && event.pointerType === 'mouse') {
+      this.updateCleaveAim(event.clientX, event.clientY);
+      return;
+    }
     if (event.pointerType !== 'mouse' || this.mousePointerId !== event.pointerId) return;
     this.mousePointerX = event.clientX;
     this.mousePointerY = event.clientY;
   };
 
   private canvasPointerUp = (event: PointerEvent) => {
+    if (event.pointerType === 'touch' && this.cleaveAimPointerId === event.pointerId) {
+      this.cleaveAimPointerId = null;
+      return;
+    }
     if (event.pointerType !== 'mouse' || this.mousePointerId !== event.pointerId) return;
     this.mouseMoveHeld = false;
     this.mousePointerId = null;
@@ -770,6 +924,11 @@ export class GameScene {
   }
 
   private pinchStart = (event: TouchEvent) => {
+    if (this.cleaveAimActive) {
+      this.pinchStartDistance = 0;
+      event.preventDefault();
+      return;
+    }
     if (event.touches.length !== 2) {
       this.pinchStartDistance = 0;
       return;
@@ -782,6 +941,10 @@ export class GameScene {
   };
 
   private pinchMove = (event: TouchEvent) => {
+    if (this.cleaveAimActive) {
+      event.preventDefault();
+      return;
+    }
     if (event.touches.length !== 2 || this.pinchStartDistance <= 0) return;
     event.preventDefault();
     const first = event.touches[0];
@@ -1064,13 +1227,14 @@ export class GameScene {
     else this.cameraShakeStrength = 0;
     if (this.developerMode) this.updateDeveloperCameraPan(delta);
     else this.updateCameraFollow();
+    this.updateCleaveAimIndicator();
     this.applyCameraShake();
     this.renderer.render(this.scene, this.camera);
   };
 
   private updatePlayerMovement(deltaSeconds: number) {
     const player = this.playerCharacter;
-    if (this.developerMode || !player || deltaSeconds <= 0) return;
+    if (this.developerMode || !player || this.cleaveAimActive || deltaSeconds <= 0) return;
     const keyboardMovement = this.controlSettings.desktopProfile === 'keyboard-only';
     const hasKeyboardMove = keyboardMovement && ['w', 'a', 's', 'd'].some(key => this.heldKeys.has(key));
     const hasDirectMove = hasKeyboardMove || this.virtualStick.lengthSq() > 0.01
@@ -1154,6 +1318,7 @@ export class GameScene {
   }
 
   setDeveloperMode(enabled: boolean) {
+    this.finishCleaveAim(false);
     this.developerMode = enabled;
     this.setAttackHeld(false);
     this.heldKeys.clear();
@@ -1210,6 +1375,7 @@ export class GameScene {
 
   dispose() {
     cancelAnimationFrame(this.frame);
+    this.finishCleaveAim(false);
     this.resizeObserver.disconnect();
     this.playerCharacter?.dispose();
     this.damageNumbers.forEach(item => {
@@ -1220,6 +1386,14 @@ export class GameScene {
     this.damageNumbers.length = 0;
     this.clearTrainingDummies();
     this.collisionWorld = null;
+    this.cleaveAimIndicator.traverse(object => {
+      const renderable = object as THREE.Mesh;
+      if (!('geometry' in renderable) || !('material' in renderable)) return;
+      renderable.geometry.dispose();
+      const materials = Array.isArray(renderable.material) ? renderable.material : [renderable.material];
+      materials.forEach(material => material.dispose());
+    });
+    this.cleaveAimIndicator.removeFromParent();
     this.unbindCanvasTouchControls(this.renderer.domElement);
     this.renderer.domElement.removeEventListener('wheel', this.wheel);
     this.renderer.domElement.removeEventListener('pointerdown', this.canvasPointerDown);
