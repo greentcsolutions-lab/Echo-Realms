@@ -28,7 +28,7 @@ This file records work that is intentionally not part of the current implementat
 - Shared damage/mitigation contract, status effects, crowd control and damage types.
 - Expand ability execution beyond the Cleave prototype: per-skill authored animation coverage, damage windows, multi-target enemy hit detection against real enemy actors (the current multi-target query is exercised by grouped training dummies), interruption/cancellation rules, and background buff/AoE/DoT execution. Preserve animation-independent cooldown timing.
 - Robust handling for missing/alternate character rigs and animation naming conventions.
-- Browser-verify the Cleave 20%-of-clip damage timing against the knight's actual sword-contact pose; tune further if the selected GLB clip differs. Verify the doubled sword ribbon's width and readability for both active skills, exclusive-skill lock release, Whirlwind movement continuity and no-auto-target behavior, background-skill coexistence, both desktop profiles, mouse/joystick interruption and basic-attack interruption tests across device frame rates.
+- Browser/device-verify Cleave's 20%-of-clip damage timing, right-thumb touch aiming, Mouse & Keyboard Q+mouse aiming, Keyboard Only nearest-target auto-facing, preview-sector/damage-arc alignment, release-facing lock and cancellation behavior. Verify the doubled sword ribbon's width and readability for both active skills, exclusive-skill lock release, Whirlwind movement continuity and no-auto-target behavior, background-skill coexistence, both desktop profiles, mouse/joystick interruption and basic-attack interruption tests across device frame rates.
 
 ## Mobile and presentation
 
