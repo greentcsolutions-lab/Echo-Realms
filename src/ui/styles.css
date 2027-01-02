@@ -319,3 +319,11 @@
 
 /* Keep the game surface available for the second-finger Cleave aim gesture. */
 .scene-host canvas{touch-action:none}
+
+
+/* Optional cross-mode input and rendering diagnostics. */
+.debug-monitor{position:absolute;z-index:4;top:24px;right:24px;width:min(390px,calc(100vw - 32px));max-height:calc(100% - 48px);overflow:auto;padding:12px 14px;border:1px solid #b9a17b88;background:#081018e8;box-shadow:0 8px 28px #0008;backdrop-filter:blur(7px);color:#e9e5dc;pointer-events:none}
+.debug-input-grid{display:grid;grid-template-columns:92px minmax(0,1fr);gap:5px 9px;margin-top:12px;padding-top:10px;border-top:1px solid #6c62544d;font:9px 'DM Mono',monospace;line-height:1.4}
+.debug-input-grid>span{color:#aeb9b6;letter-spacing:.4px}
+.debug-input-grid>strong{min-width:0;color:#f1dfc4;font-weight:500;overflow-wrap:anywhere}
+@media(max-width:650px){.debug-monitor{top:14px;right:10px;width:min(330px,calc(100vw - 20px));max-height:48vh;padding:9px 10px}.debug-input-grid{grid-template-columns:78px minmax(0,1fr);font-size:8px;gap:4px 7px}.debug-monitor .debug-metric strong{font-size:15px}.debug-monitor .debug-metric span{font-size:8px}}
