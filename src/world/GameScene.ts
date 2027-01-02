@@ -21,6 +21,16 @@ export type GraphicsSettings = {
   textureFiltering: 1 | 4 | 8 | 16;
 };
 
+type DummyMaterialSnapshot = {
+  material: THREE.MeshStandardMaterial; color: THREE.Color;
+  emissive: THREE.Color; emissiveIntensity: number;
+};
+type TrainingDummyVisualState = {
+  materials: DummyMaterialSnapshot[];
+  hitElapsed: number;
+  baseRotation: THREE.Euler;
+};
+
 export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
   pixelRatio: 1,
   antialias: false,
@@ -66,20 +76,15 @@ export class GameScene {
   private graphicsSettings: GraphicsSettings;
   private worldGroup: THREE.Group | null = null;
   private playerCharacter: PlayerCharacter | null = null;
-  private trainingDummy: THREE.Group | null = null;
+  private readonly trainingDummies: THREE.Group[] = [];
+  private readonly dummyVisualStates = new Map<THREE.Group, TrainingDummyVisualState>();
   private collisionWorld: CollisionWorld | null = null;
   private readonly damageNumbers: Array<{
     sprite: THREE.Sprite; elapsed: number; duration: number;
     origin: THREE.Vector3; right: THREE.Vector3; up: THREE.Vector3;
     baseWidth: number; baseHeight: number;
   }> = [];
-  private readonly dummyFlashMaterials: Array<{
-    material: THREE.MeshStandardMaterial; color: THREE.Color;
-    emissive: THREE.Color; emissiveIntensity: number;
-  }> = [];
-  private dummyHitElapsed = 1;
   private readonly dummyHitDuration = 0.32;
-  private readonly dummyBaseRotation = new THREE.Euler();
   private cameraShakeElapsed = 0;
   private cameraShakeDuration = 0;
   private cameraShakeStrength = 0;
@@ -195,7 +200,8 @@ export class GameScene {
   private buildRealm(index: number) {
     this.playerCharacter?.dispose();
     this.playerCharacter = null;
-    this.trainingDummy = null;
+    this.trainingDummies.length = 0;
+    this.dummyVisualStates.clear();
     this.collisionWorld = null;
     this.selectedAttackTarget = null;
     this.targetApproachTarget = null;
@@ -224,19 +230,40 @@ export class GameScene {
     });
     this.scene.add(world.group);
     this.playerCharacter = new PlayerCharacter(this.scene, world.entrance.x, world.entrance.z, message => this.onAssetStatus(message));
-    const trainingDummy = createTrainingDummy();
-    this.trainingDummy = trainingDummy;
-    trainingDummy.userData.characterStats = new CharacterStats({ power: 0, toughness: 90, agility: 0 });
-    trainingDummy.userData.combatTarget = true;
-    this.prepareTrainingDummy(trainingDummy);
-    this.dummyBaseRotation.copy(trainingDummy.rotation);
-    trainingDummy.position.set(world.entrance.x + 2.8, 0, world.entrance.z);
-    world.collision.addProfile({
-      id: 'training-dummy', x: trainingDummy.position.x, z: trainingDummy.position.z,
-      shape: { type: 'circle', radius: 0.72 }, behavior: 'interactive', blocksMovement: true,
-      metadata: { kind: 'training-dummy' }
-    });
-    this.scene.add(trainingDummy);
+    // Keep the original solo target, then add two compact formations along the
+    // entrance-to-exit direction so players can test Cleave's multi-target arc.
+    const forward = new THREE.Vector3(world.exit.x - world.entrance.x, 0, world.exit.z - world.entrance.z);
+    if (forward.lengthSq() < 0.001) forward.set(1, 0, 0);
+    forward.normalize();
+    const lateral = new THREE.Vector3(-forward.z, 0, forward.x);
+    const addTrainingDummy = (distance: number, sideOffset: number) => {
+      const dummy = createTrainingDummy();
+      const index = this.trainingDummies.length;
+      dummy.userData.characterStats = new CharacterStats({ power: 0, toughness: 90, agility: 0 });
+      dummy.userData.combatTarget = true;
+      this.dummyVisualStates.set(dummy, this.prepareTrainingDummy(dummy));
+      dummy.position.set(
+        world.entrance.x + forward.x * distance + lateral.x * sideOffset,
+        0,
+        world.entrance.z + forward.z * distance + lateral.z * sideOffset
+      );
+      world.collision.addProfile({
+        id: `training-dummy-${index}`, x: dummy.position.x, z: dummy.position.z,
+        shape: { type: 'circle', radius: 0.72 }, behavior: 'interactive', blocksMovement: true,
+        metadata: { kind: 'training-dummy', formationIndex: index }
+      });
+      this.trainingDummies.push(dummy);
+      this.scene.add(dummy);
+    };
+
+    addTrainingDummy(2.8, 0); // Original solo dummy.
+    for (const offset of [-1.65, 0, 1.65]) addTrainingDummy(7.4, offset); // Three in a row.
+    const circleCenter = 13.2;
+    const circleRadius = 1.85;
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2;
+      addTrainingDummy(circleCenter + Math.cos(angle) * circleRadius, Math.sin(angle) * circleRadius);
+    }
     this.playerCharacter?.setAttackImpactHandler(() => this.resolvePlayerAttack());
   }
 
@@ -247,15 +274,18 @@ export class GameScene {
       && this.targetDistance(this.selectedAttackTarget) <= GameScene.ATTACK_RANGE
       ? this.selectedAttackTarget : null;
     const target = selected ?? this.getNearestCombatTarget(GameScene.ATTACK_RANGE);
-    if (!target || target !== this.trainingDummy || !this.trainingDummy) return;
+    if (!target) return;
     const baseDamage = Math.max(1, Math.round(20 * player.stats.getSnapshot().physicalDamageMultiplier));
     const critical = Math.random() < 0.10;
     const damage = critical ? Math.round(baseDamage * 2) : baseDamage;
-    const targetStats = this.trainingDummy.userData.characterStats as CharacterStats;
+    const targetStats = target.userData.characterStats as CharacterStats | undefined;
+    if (!targetStats) return;
     const dealt = targetStats.takeDamage(damage);
     if (targetStats.getSnapshot().currentHealth <= 0) targetStats.restoreFullHealth();
-    this.triggerDummyHit();
-    this.spawnDamageNumber(dealt || damage, critical);
+    if (target instanceof THREE.Group) {
+      this.triggerDummyHit(target);
+      this.spawnDamageNumber(target, dealt || damage, critical);
+    }
     if (critical) this.triggerCameraShake(0.62, 0.32);
   }
 
@@ -286,15 +316,17 @@ export class GameScene {
       const damage = critical ? Math.round(baseDamage * 2) : baseDamage;
       const dealt = targetStats.takeDamage(damage);
       if (targetStats.getSnapshot().currentHealth <= 0) targetStats.restoreFullHealth();
-      if (target === this.trainingDummy) this.triggerDummyHit();
-      this.spawnDamageNumber(dealt || damage, critical);
+      if (target instanceof THREE.Group) {
+        this.triggerDummyHit(target);
+        this.spawnDamageNumber(target, dealt || damage, critical);
+      }
       if (critical) this.triggerCameraShake(0.5, 0.24);
     }
   }
 
   private getCombatTargets(): THREE.Object3D[] {
-    if (this.realmIndex === 2 || !this.trainingDummy) return [];
-    return [this.trainingDummy].filter(target => target.userData.combatTarget === true);
+    if (this.realmIndex === 2) return [];
+    return this.trainingDummies.filter(target => target.userData.combatTarget === true);
   }
 
   private getNearestCombatTarget(maxDistance = Number.POSITIVE_INFINITY) {
@@ -726,8 +758,8 @@ export class GameScene {
     this.renderer.setSize(this.host.clientWidth, this.host.clientHeight);
   }
 
-  private prepareTrainingDummy(dummy: THREE.Group) {
-    this.dummyFlashMaterials.length = 0;
+  private prepareTrainingDummy(dummy: THREE.Group): TrainingDummyVisualState {
+    const materials: DummyMaterialSnapshot[] = [];
     dummy.traverse(object => {
       if (!(object instanceof THREE.Mesh)) return;
       const materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -735,53 +767,55 @@ export class GameScene {
       object.material = Array.isArray(object.material) ? cloned : cloned[0];
       cloned.forEach(material => {
         if (!(material instanceof THREE.MeshStandardMaterial)) return;
-        this.dummyFlashMaterials.push({
+        materials.push({
           material, color: material.color.clone(), emissive: material.emissive.clone(),
           emissiveIntensity: material.emissiveIntensity
         });
       });
     });
+    return { materials, hitElapsed: 1, baseRotation: dummy.rotation.clone() };
   }
 
-  private triggerDummyHit() {
-    this.dummyHitElapsed = 0;
+  private triggerDummyHit(dummy: THREE.Group) {
+    const state = this.dummyVisualStates.get(dummy);
+    if (state) state.hitElapsed = 0;
   }
 
   private updateDummyHit(delta: number) {
-    const dummy = this.trainingDummy;
-    if (!dummy) return;
-    if (this.dummyHitElapsed >= this.dummyHitDuration) {
-      dummy.position.y = 0;
-      dummy.rotation.copy(this.dummyBaseRotation);
-      dummy.scale.setScalar(1);
-      return;
-    }
-    this.dummyHitElapsed = Math.min(this.dummyHitDuration, this.dummyHitElapsed + delta);
-    const progress = this.dummyHitElapsed / this.dummyHitDuration;
-    const pulse = Math.sin(progress * Math.PI);
-    dummy.position.y = pulse * 0.11;
-    dummy.rotation.copy(this.dummyBaseRotation);
-    dummy.rotation.z += Math.sin(progress * Math.PI * 2.2) * 0.075 * (1 - progress);
-    dummy.rotation.x += Math.sin(progress * Math.PI * 1.6) * 0.035 * (1 - progress);
-    dummy.scale.setScalar(1 + pulse * 0.035);
-    const flash = Math.max(0, 1 - progress * 4.2);
-    for (const entry of this.dummyFlashMaterials) {
-      entry.material.color.copy(entry.color).lerp(new THREE.Color('#ffffff'), flash);
-      entry.material.emissive.copy(entry.emissive).lerp(new THREE.Color('#ffffff'), flash * 0.85);
-      entry.material.emissiveIntensity = entry.emissiveIntensity + flash * 0.8;
-    }
-    if (progress >= 1) {
-      for (const entry of this.dummyFlashMaterials) {
-        entry.material.color.copy(entry.color);
-        entry.material.emissive.copy(entry.emissive);
-        entry.material.emissiveIntensity = entry.emissiveIntensity;
+    for (const dummy of this.trainingDummies) {
+      const state = this.dummyVisualStates.get(dummy);
+      if (!state) continue;
+      if (state.hitElapsed >= this.dummyHitDuration) {
+        dummy.position.y = 0;
+        dummy.rotation.copy(state.baseRotation);
+        dummy.scale.setScalar(1);
+        continue;
+      }
+      state.hitElapsed = Math.min(this.dummyHitDuration, state.hitElapsed + delta);
+      const progress = state.hitElapsed / this.dummyHitDuration;
+      const pulse = Math.sin(progress * Math.PI);
+      dummy.position.y = pulse * 0.11;
+      dummy.rotation.copy(state.baseRotation);
+      dummy.rotation.z += Math.sin(progress * Math.PI * 2.2) * 0.075 * (1 - progress);
+      dummy.rotation.x += Math.sin(progress * Math.PI * 1.6) * 0.035 * (1 - progress);
+      dummy.scale.setScalar(1 + pulse * 0.035);
+      const flash = Math.max(0, 1 - progress * 4.2);
+      for (const entry of state.materials) {
+        entry.material.color.copy(entry.color).lerp(new THREE.Color('#ffffff'), flash);
+        entry.material.emissive.copy(entry.emissive).lerp(new THREE.Color('#ffffff'), flash * 0.85);
+        entry.material.emissiveIntensity = entry.emissiveIntensity + flash * 0.8;
+      }
+      if (progress >= 1) {
+        for (const entry of state.materials) {
+          entry.material.color.copy(entry.color);
+          entry.material.emissive.copy(entry.emissive);
+          entry.material.emissiveIntensity = entry.emissiveIntensity;
+        }
       }
     }
   }
 
-  private spawnDamageNumber(damage: number, critical: boolean) {
-    const dummy = this.trainingDummy;
-    if (!dummy) return;
+  private spawnDamageNumber(dummy: THREE.Group, damage: number, critical: boolean) {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 256;
@@ -1032,7 +1066,7 @@ export class GameScene {
       item.sprite.material.dispose();
     });
     this.damageNumbers.length = 0;
-    this.dummyFlashMaterials.length = 0;
+    this.dummyVisualStates.clear();
     this.collisionWorld = null;
     this.unbindCanvasTouchControls(this.renderer.domElement);
     this.renderer.domElement.removeEventListener('wheel', this.wheel);
