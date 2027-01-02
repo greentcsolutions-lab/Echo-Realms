@@ -1,0 +1,122 @@
+import * as THREE from 'three';
+
+export type GroundSurfaceMetadata = {
+  /** Stable identity shared by connected meshes that form one navigable surface. */
+  id: string;
+  /** Descriptive surface/material family; placement does not depend on a fixed list of types. */
+  type: string;
+  /** Only walkable surfaces are considered for grounded actors and pointer aiming. */
+  walkable: boolean;
+  /** Small normal-direction bias used only to prevent coplanar visual flicker. */
+  renderOffset?: number;
+};
+
+export type GroundSurfaceSample = {
+  point: THREE.Vector3;
+  normal: THREE.Vector3;
+  surfaceId: string;
+  surfaceType: string;
+  renderOffset: number;
+  object: THREE.Object3D;
+  instanceId?: number;
+};
+
+/**
+ * Resolves ground contact from explicitly tagged world meshes.
+ *
+ * Surface height and orientation come from ray/mesh intersection, never from
+ * assumptions about a particular floor thickness or world Y coordinate.
+ * Generated collision remains a separate X/Z gameplay system for now.
+ */
+export class GroundSurfaceSystem {
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly surfaces: THREE.Object3D[] = [];
+  private readonly bounds = new THREE.Box3();
+  private readonly down = new THREE.Vector3(0, -1, 0);
+  private readonly up = new THREE.Vector3(0, 1, 0);
+  private readonly origin = new THREE.Vector3();
+  private readonly normalMatrix = new THREE.Matrix3();
+  private readonly instanceMatrix = new THREE.Matrix4();
+
+  constructor(worldRoot: THREE.Object3D) {
+    worldRoot.updateMatrixWorld(true);
+    worldRoot.traverse(object => {
+      const metadata = object.userData.groundSurface as GroundSurfaceMetadata | undefined;
+      if (!metadata || !metadata.walkable || !(object instanceof THREE.Mesh)) return;
+      this.surfaces.push(object);
+      this.bounds.union(new THREE.Box3().setFromObject(object));
+    });
+    if (this.surfaces.length === 0 || this.bounds.isEmpty()) {
+      throw new Error('GroundSurfaceSystem requires at least one tagged walkable surface mesh.');
+    }
+  }
+
+  get surfaceCount() {
+    return this.surfaces.length;
+  }
+
+  /** Sample the highest available surface, or prefer a connected active surface when supplied. */
+  sampleAt(x: number, z: number, preferredSurfaceId?: string): GroundSurfaceSample | null {
+    const size = this.bounds.getSize(new THREE.Vector3());
+    const probeMargin = Math.max(size.length() * 0.01, Number.EPSILON);
+    this.origin.set(x, this.bounds.max.y + probeMargin, z);
+    this.raycaster.set(this.origin, this.down);
+    this.raycaster.near = 0;
+    this.raycaster.far = this.bounds.max.y - this.bounds.min.y + probeMargin * 2;
+    return this.sampleIntersections(this.raycaster.intersectObjects(this.surfaces, false), preferredSurfaceId);
+  }
+
+  /** Project a camera/pointer ray onto the same registered walkable surfaces. */
+  sampleRay(ray: THREE.Ray, preferredSurfaceId?: string): GroundSurfaceSample | null {
+    this.raycaster.ray.copy(ray);
+    this.raycaster.near = 0;
+    this.raycaster.far = Infinity;
+    return this.sampleIntersections(this.raycaster.intersectObjects(this.surfaces, false), preferredSurfaceId);
+  }
+
+  private sampleIntersections(
+    intersections: THREE.Intersection[],
+    preferredSurfaceId?: string
+  ): GroundSurfaceSample | null {
+    if (!intersections.length) return null;
+    const selected = preferredSurfaceId
+      ? intersections.find(hit => {
+          const metadata = hit.object.userData.groundSurface as GroundSurfaceMetadata | undefined;
+          return metadata?.id === preferredSurfaceId;
+        }) ?? intersections[0]
+      : intersections[0];
+    const metadata = selected.object.userData.groundSurface as GroundSurfaceMetadata | undefined;
+    if (!metadata) return null;
+
+    const worldMatrix = selected.object.matrixWorld.clone();
+    if (selected.object instanceof THREE.InstancedMesh && selected.instanceId !== undefined) {
+      selected.object.getMatrixAt(selected.instanceId, this.instanceMatrix);
+      worldMatrix.multiply(this.instanceMatrix);
+    }
+    this.normalMatrix.getNormalMatrix(worldMatrix);
+    const normal = selected.face
+      ? selected.face.normal.clone().applyMatrix3(this.normalMatrix).normalize()
+      : this.up.clone();
+
+    return {
+      point: selected.point.clone(),
+      normal,
+      surfaceId: metadata.id,
+      surfaceType: metadata.type,
+      renderOffset: metadata.renderOffset ?? 0,
+      object: selected.object,
+      instanceId: selected.instanceId
+    };
+  }
+
+  /** Position and orient a grounded object to the sampled surface and its local heading. */
+  static placeObject(object: THREE.Object3D, sample: GroundSurfaceSample, heading = 0) {
+    object.position.copy(sample.point);
+    const alignToSurface = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      sample.normal
+    );
+    const localHeading = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading);
+    object.quaternion.copy(alignToSurface).multiply(localHeading);
+  }
+}
