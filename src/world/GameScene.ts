@@ -505,7 +505,7 @@ export class GameScene {
       const distance = offset.length();
       const targetRadius = typeof target.userData.combatRadius === 'number'
         ? Math.max(0, target.userData.combatRadius)
-        : GameScene.TRAINING_DUMMY_RADIUS;
+        : 0;
       if (distance < 0.001) continue;
       // Measure the shortest ground-plane distance from the target's circular
       // footprint to the exact sector (two radial edges plus the outer arc).
