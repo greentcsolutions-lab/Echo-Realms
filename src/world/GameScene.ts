@@ -739,6 +739,7 @@ export class GameScene {
     const definition = getSkillDefinition(slot?.skillId);
     if (!slot?.skillId || !definition || !player.canActivateSkill(slot.skillId)) return false;
     const input = source === 'touch' ? definition.aim.touch
+      : source === 'keyboard' ? definition.aim.keyboardOnly
       : this.controlSettings.desktopProfile === 'keyboard-only' ? definition.aim.keyboardOnly
       : definition.aim.mouseKeyboard;
     if (input === 'auto-target') return this.activateSkillWithAutoTarget(slot.skillId);
