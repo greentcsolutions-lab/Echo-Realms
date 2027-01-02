@@ -18,7 +18,7 @@ Start here when joining the project or picking up an existing task.
 | Skill action priority | [PLAYER_AND_COMBAT.md](PLAYER_AND_COMBAT.md), [ARCHITECTURAL_DECISIONS.md](ARCHITECTURAL_DECISIONS.md) | `src/world/combat/SkillActionLock.ts`, `src/world/player/PlayerCharacter.ts` |
 | Settings and input profiles | [SETTINGS_AND_INPUT.md](SETTINGS_AND_INPUT.md), [CAMERA_AND_MOBILE_CONTROLS.md](CAMERA_AND_MOBILE_CONTROLS.md) | `src/world/input/ControlSettings.ts`, `src/world/combat/SkillSlots.ts`, `src/ui/App.tsx`, `src/world/GameScene.ts` |
 | Active skill HUD and slot bindings | [PLAYER_AND_COMBAT.md](PLAYER_AND_COMBAT.md), [SETTINGS_AND_INPUT.md](SETTINGS_AND_INPUT.md) | `src/world/combat/SkillSlots.ts`, `src/ui/App.tsx`, `src/ui/styles.css`, `src/world/GameScene.ts` |
-| Collision | [COLLISION_SYSTEM.md](COLLISION_SYSTEM.md) | `src/world/CollisionWorld.ts` |
+| Collision and ground surfaces | [COLLISION_SYSTEM.md](COLLISION_SYSTEM.md) | `src/world/CollisionWorld.ts`, `src/world/GroundSurfaceSystem.ts` |
 | Camera and mobile controls | [CAMERA_AND_MOBILE_CONTROLS.md](CAMERA_AND_MOBILE_CONTROLS.md) | `src/world/GameScene.ts`, `src/ui/App.tsx` |
 | Developer stat controls | [DEVELOPER-STAT-CONTROLS.md](DEVELOPER-STAT-CONTROLS.md) | `src/ui/App.tsx`, `src/world/GameScene.ts` |
 | Environment scale | [ENVIRONMENT_SCALE.md](ENVIRONMENT_SCALE.md) | shared world-unit and clearance standard |
