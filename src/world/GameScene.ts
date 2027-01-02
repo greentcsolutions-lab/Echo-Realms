@@ -75,7 +75,6 @@ export class GameScene {
   private readonly cleaveAimIndicator = new THREE.Group();
   private cleaveAimActive = false;
   private cleaveAimMode: 'mouse' | 'touch' | null = null;
-  private cleaveAimPointerId: number | null = null;
   private cleaveAimDirection = 0;
   private controlSettings: ControlSettings;
   private readonly virtualStick = new THREE.Vector2();
@@ -211,7 +210,6 @@ export class GameScene {
     this.clearCleaveMovementIntents();
     this.cleaveAimActive = true;
     this.cleaveAimMode = mode;
-    this.cleaveAimPointerId = null;
     this.cleaveAimDirection = player.getFacing();
     this.cleaveAimIndicator.visible = true;
     this.updateCleaveAimIndicator();
@@ -800,15 +798,6 @@ export class GameScene {
 
   private canvasPointerDown = (event: PointerEvent) => {
     const canvas = this.renderer.domElement;
-    if (event.pointerType === 'touch' && this.cleaveAimActive && this.cleaveAimMode === 'touch') {
-      const bounds = canvas.getBoundingClientRect();
-      if (event.clientX < bounds.left + bounds.width * 0.5) return;
-      event.preventDefault();
-      canvas.setPointerCapture(event.pointerId);
-      this.cleaveAimPointerId = event.pointerId;
-      this.updateCleaveAim(event.clientX, event.clientY);
-      return;
-    }
     if (this.cleaveAimActive) {
       if (event.pointerType === 'mouse' && this.cleaveAimMode === 'mouse') this.updateCleaveAim(event.clientX, event.clientY);
       return;
@@ -861,10 +850,6 @@ export class GameScene {
   };
 
   private canvasPointerMove = (event: PointerEvent) => {
-    if (this.cleaveAimActive && this.cleaveAimMode === 'touch' && this.cleaveAimPointerId === event.pointerId) {
-      this.updateCleaveAim(event.clientX, event.clientY);
-      return;
-    }
     if (this.cleaveAimActive && this.cleaveAimMode === 'mouse' && event.pointerType === 'mouse') {
       this.updateCleaveAim(event.clientX, event.clientY);
       return;
@@ -875,10 +860,6 @@ export class GameScene {
   };
 
   private canvasPointerUp = (event: PointerEvent) => {
-    if (event.pointerType === 'touch' && this.cleaveAimPointerId === event.pointerId) {
-      this.cleaveAimPointerId = null;
-      return;
-    }
     if (event.pointerType !== 'mouse' || this.mousePointerId !== event.pointerId) return;
     this.mouseMoveHeld = false;
     this.mousePointerId = null;
