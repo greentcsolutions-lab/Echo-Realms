@@ -67,11 +67,11 @@ Whirlwind does not query, acquire, face or retain a soft-lock target. It leaves 
 
 ### Action priority and interruption
 
-Exclusive skills take priority over basic attacks and ordinary movement:
-1. Activating a ready exclusive skill interrupts a basic attack immediately, including its recovery, and cancels active movement intents: keyboard movement, virtual joystick input, held mouse steering, click-to-move waypoints, target approach and held basic attack.
-2. The interrupted basic-attack cooldown is not refunded.
-3. While an exclusive skill is active, basic attacks and other exclusive skills are rejected. The lock releases when the skill animation finishes; the completed clamped animation is faded out before locomotion resumes.
-4. Movement input held before skill activation is cleared. A joystick already held must return to neutral before it can provide movement again. New movement input is ignored during the skill; the player must issue movement again after completion.
+Exclusive skills take priority over basic attacks, but each skill defines whether it interrupts movement:
+1. Activating a ready exclusive skill interrupts a basic attack immediately, including its recovery. The interrupted basic-attack cooldown is not refunded.
+2. Cleave is a committed action: it clears keyboard, joystick, held-mouse, click-to-move, target-approach and held-basic-attack intents, and movement remains locked until its animation finishes.
+3. Whirlwind is an exclusive action that permits normal-speed movement. It preserves ordinary movement input and ground-click steering, but clears target-approach/attack intents and never acquires or retains a soft-lock target. Target clicks do not start click-to-attack approach while Whirlwind is active.
+4. Basic attacks and other exclusive skills are rejected while either exclusive skill is active. The action lock releases when the skill animation finishes; the completed clamped animation is faded out before normal locomotion resumes. Dash Strike therefore cannot start during Whirlwind even though movement remains available.
 5. Background skills (buffs and persistent AoE/DoT effects) are intended not to occupy the exclusive action lock, allowing them to coexist with an exclusive action. Their actual gameplay execution is future work.
 
 `src/world/combat/SkillActionLock.ts` expresses the distinction between **exclusive** and **background** skill actions. Cleave uses exclusive mode. Whirlwind uses exclusive mode while explicitly allowing movement; therefore Dash Strike cannot start while Whirlwind is executing. Future buffs and persistent AoE/DoT skills may use background mode. The lock policy is implemented, but those additional abilities are not playable yet.

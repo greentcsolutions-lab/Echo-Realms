@@ -136,6 +136,13 @@ This is the concise decision record for choices that future implementation work 
 
 ## ADR-017 — Keep training targets out of the main-route corridor
 
+**Decision:** Arrange the solo, row and half-circle training formations in two side bays of the fixed entrance chamber. Keep every dummy's full 0.72 m collision footprint outside the 12 m main-route corridor, with an additional 0.75 m clearance buffer. Training dummies remain movement-blocking within their side bays.
+
+**Reason:** The previous centered half-circle and row formations occupied the same narrow corridor the player needs to traverse to reach the next room. Disabling dummy collision entirely would make the test props feel non-solid; moving the formations off the route preserves local collision while keeping progression unobstructed.
+
+**Implication:** Keep the side-bay offsets in `GameScene` tied to the entrance forward/lateral basis. Validate both the corridor clearance and `CollisionWorld.canOccupy` before registering a dummy. If the main route width or room footprint changes, update these constraints and test all supported room orientations.
+
+
 ## ADR-018 — Whirlwind is a mobile, non-targeted circular strike
 
 **Decision:** Implement Whirlwind as a quick single spin that resolves one 360° area hit, deals 1.0× basic-attack base damage to each target within its 3.0 m radius, and allows the knight to keep moving at normal speed. Do not acquire, face or retain a soft-lock target for this skill. Keep it in the exclusive skill-action category so basic attacks and other exclusive skills cannot overlap it.
@@ -143,9 +150,3 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** Whirlwind is intended as a movement-compatible close-quarters option rather than a second committed directional attack. A full-circle hit and no target assistance make positioning and movement input the player's responsibility.
 
 **Implication:** `PlayerCharacter` must distinguish movement lock from exclusive-action lock. `GameScene` must preserve movement input and collision resolution while Whirlwind runs, while bypassing soft-lock/target-approach logic for its activation and hit resolution. Keep one animation-timed damage pass per activation; do not convert it into repeated ticks. Prefer an authored spin clip when available and retain the procedural one-turn fallback. Dash Strike must still wait for the exclusive action lock to release.
-
-**Decision:** Arrange the solo, row and half-circle training formations in two side bays of the fixed entrance chamber. Keep every dummy's full 0.72 m collision footprint outside the 12 m main-route corridor, with an additional 0.75 m clearance buffer. Training dummies remain movement-blocking within their side bays.
-
-**Reason:** The previous centered half-circle and row formations occupied the same narrow corridor the player needs to traverse to reach the next room. Disabling dummy collision entirely would make the test props feel non-solid; moving the formations off the route preserves local collision while keeping progression unobstructed.
-
-**Implication:** Keep the side-bay offsets in `GameScene` tied to the entrance forward/lateral basis. Validate both the corridor clearance and `CollisionWorld.canOccupy` before registering a dummy. If the main route width or room footprint changes, update these constraints and test all supported room orientations.
