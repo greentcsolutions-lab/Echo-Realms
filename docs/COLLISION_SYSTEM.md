@@ -4,7 +4,7 @@
 
 Collision is a gameplay representation of the world, separate from rendered Three.js meshes. This separation allows collision footprints and environmental behavior to be adjusted without changing visual geometry, and prevents every decorative mesh from becoming a movement blocker.
 
-The current implementation is a 2D X/Z collision world. It is not a general 3D physics engine.
+Movement collision remains a 2D X/Z system, but rendered ground contact is now resolved separately by `GroundSurfaceSystem`. This is not a general 3D physics engine: the surface sampler can read mesh height and normal, while the collision/navigation layer still lacks vertical layers, slope traversal rules and 3D obstacle resolution.
 
 ## Data model
 
@@ -28,6 +28,16 @@ Supported behaviors:
 - `interactive`: blocks movement by default unless `blocksMovement: false`.
 
 Profiles can be disabled without deleting them. Slow effects combine by taking the minimum speed multiplier; damage effects sum. `getEffectsAt` reports overlapping profiles/effects; the caller is responsible for applying damage to health.
+
+## Mesh-derived ground surfaces
+
+`src/world/GroundSurfaceSystem.ts` resolves ground contact independently from movement collision. World meshes opt in through `userData.groundSurface` metadata containing a stable connected-surface ID, a descriptive surface type, a walkable flag and an optional small render-only offset. The sampler collects only tagged walkable meshes, computes world bounds (including instance transforms), and raycasts against their actual geometry.
+
+A sample returns the world-space contact point, transformed surface normal, surface ID/type, render offset and source mesh/instance. Queries can prefer the actor's current surface ID; if that connected surface is absent at the destination, the query fails instead of silently snapping the actor to a different floor layer. Pointer rays use the same registered surfaces, so Cleave aiming and mouse ground projection share the world geometry's actual elevation.
+
+The generated stone floor chunks are tagged as one connected walkable surface. The biome ground underlay is explicitly non-walkable and is not used for actor placement. Future floors, ramps, bridges or other surface families should register their meshes with appropriate metadata; the sampler does not need a hard-coded list of floor names or elevations. Surface normals are used to orient grounded actors and align floor-space indicators. The optional render offset is only a tiny anti-z-fighting bias along the detected normal, not a substitute for surface height.
+
+`PlayerCharacter` is spawned from a sampled surface and resampled after each collision-resolved X/Z move. Training dummies are also placed from samples; their health-bar and damage-number anchors derive from their model bounds. Cleave's arrow/sector use the active player's surface sample. The player camera's vertical focus derives from the normalized character model height.
 
 ## Movement resolution
 
@@ -54,7 +64,8 @@ The current navigation graph is appropriate for the generated world, whose walka
 - Generated wall runs and selected placed props register legacy solid rectangles.
 - GameScene registers circular `solid` profiles for generated nature asset placements.
 - Each training dummy registers an `interactive` circular profile with `blocksMovement: true`. Before registration, GameScene verifies that its full 0.72 m footprint is outside the 12 m main-route corridor with a 0.75 m buffer, then checks `canOccupy`. Dummies remain solid within their side bays, while the main route to the next room stays unobstructed.
-- The player movement controller calls `CollisionWorld.move` before applying the new root position.
+- The player movement controller calls `CollisionWorld.move` for X/Z resolution, then samples the destination on the player's active ground surface before updating its full world transform.
+- `GroundSurfaceSystem` supplies mesh-derived placement for the player, training dummies, Cleave telegraph and pointer-to-ground projection; entity UI anchors derive from rendered model bounds.
 
 The first room is a fixed 9 × 9 tile (36 × 36 m) entrance chamber. Its floor and perimeter walls are generated from the same walkable-cell set used by collision, and training-dummy placement is validated against that set rather than trusting manually chosen world coordinates. The remaining exploration map continues to use procedural topology.
 
@@ -67,7 +78,7 @@ The first room is a fixed 9 × 9 tile (36 × 36 m) entrance chamber. Its floor a
 
 ## Known limitations / next steps
 
-- No vertical collision, floor layers, slopes, ramps, stair traversal or capsule-vs-mesh collision.
+- Ground sampling and normal alignment are implemented, but the collision/navigation model remains X/Z-only. Vertical floor transitions, stacked-level routing, slope-aware movement speed/step limits, capsule-vs-mesh collision and stair traversal are not implemented.
 - No dynamic rigid-body simulation or physics response.
 - Collision profile data is not fully serialized in the current version-1 level format; only walkable/solid rectangle arrays are serialized.
 - Environmental damage/slow profiles are data-supported but not yet wired into player health/movement in the inspected gameplay loop.
