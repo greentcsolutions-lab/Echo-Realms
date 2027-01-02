@@ -194,3 +194,12 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** ARPG combat depends on continuous repositioning, flanking and kiting. Requiring the player to stop while aiming, discard movement during an animation lock, or wait for an idle transition creates avoidable input latency. The hit itself remains committed, but unused recovery should not be a hidden movement/attack lock.
 
 **Implication:** GameScene preserves movement input through aim and pre-impact lock phases, while PlayerCharacter owns hit timing, recovery cancelability and exclusive action release. Movement cancellation selects locomotion from the current input in the same frame; a buffered basic attack transitions directly from the skill action without an intermediate idle state. The exclusive lock still prevents overlapping skills until the hit has occurred and recovery is canceled or the animation completes. Verify touch and desktop input, movement collision, hit timing, buffered attacks and both dedicated/fallback animation clips.
+
+
+## ADR-024 — Make runtime diagnostics independently available in both game modes
+
+**Decision:** Expose rendering and live input/movement diagnostics through an optional setting in Settings > Controls rather than tying visibility to Developer Mode. The preference is persisted with the other control settings and defaults on during this debugging phase. The monitor distinguishes raw pointer/keyboard event activity from movement intent and measured player displacement, including an explanation when Cleave aim clears held mouse steering.
+
+**Reason:** Gameplay debugging must remain observable under the same Playing Mode and control profile where the issue occurs. Switching to Developer Mode changes input behavior, so a monitor that disappears in Playing Mode cannot diagnose mode-specific input transitions.
+
+**Implication:** `App.tsx` owns the preference and overlay; `ControlSettings.ts` persists it; `GameScene.ts` exposes a read-only diagnostic snapshot. Keep the monitor observational and lightweight. It reports the latest events/state at a 100 ms UI polling interval; it is not a persistent event recorder, and it must not change input routing. Revisit whether held mouse movement should continue during mouse-directed Cleave aim separately from this instrumentation decision.
