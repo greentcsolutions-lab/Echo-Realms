@@ -5,7 +5,7 @@ import { createAssetLibraryWorld } from './environment/AssetLibrary';
 import { PlayerCharacter } from './player/PlayerCharacter';
 import { CharacterStats, type AttributeName, type ItemStatBonuses } from './combat/CharacterStats';
 import type { CollisionWorld } from './CollisionWorld';
-import { GroundSurfaceSystem, type GroundSurfaceSample } from './GroundSurfaceSystem';
+import { GroundSurfaceSystem } from './GroundSurfaceSystem';
 import { SKILL_SLOT_BINDINGS, type SkillSlotIndex } from './combat/SkillSlots';
 import { DEFAULT_CONTROL_SETTINGS, type ControlSettings } from './input/ControlSettings';
 
@@ -63,7 +63,7 @@ export class GameScene {
   private frame = 0;
   private resizeObserver: ResizeObserver;
   private developerMode = true;
-  private readonly cameraTarget = new THREE.Vector3(0, 1.2, 0);
+  private readonly cameraTarget = new THREE.Vector3();
   private readonly cameraOffset = new THREE.Vector3(22, 23.8, 22);
   private zoomLevel = 1;
   private pinchStartDistance = 0;
@@ -418,6 +418,7 @@ export class GameScene {
       const dummyGround = this.groundSurfaceSystem?.sampleAt(dummyX, dummyZ);
       if (!dummyGround) throw new Error(`Training dummy ${index} does not overlap a registered walkable ground surface.`);
       GroundSurfaceSystem.placeObject(dummy, dummyGround);
+      dummy.userData.groundNormal = dummyGround.normal.clone();
       const healthBar = this.createTrainingDummyHealthBar(dummy);
       this.dummyVisualStates.set(dummy, this.prepareTrainingDummy(dummy, healthBar));
       // Keep the full dummy footprint on walkable floor and outside the main
@@ -763,7 +764,6 @@ export class GameScene {
     );
     this.camera.updateMatrixWorld(true);
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-    const destination = new THREE.Vector3();
     const surface = this.groundSurfaceSystem?.sampleRay(
       this.raycaster.ray, this.playerCharacter?.groundSurfaceId
     );
@@ -963,7 +963,11 @@ export class GameScene {
 
   private updateCameraFollow() {
     if (this.developerMode || !this.playerCharacter || this.realmIndex === 2) return;
-    this.cameraTarget.set(this.playerCharacter.position.x, 1.2, this.playerCharacter.position.z);
+    this.cameraTarget.set(
+      this.playerCharacter.position.x,
+      this.playerCharacter.position.y + this.playerCharacter.getVisualHeight() * 0.6,
+      this.playerCharacter.position.z
+    );
     this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
     this.camera.lookAt(this.cameraTarget);
   }
