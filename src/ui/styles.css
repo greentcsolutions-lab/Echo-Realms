@@ -171,7 +171,7 @@
 .hud-skill-slot.empty{position:relative;overflow:hidden;opacity:.76;cursor:not-allowed}
 .hud-skill-slot.empty:disabled{color:#8a9698}
 .hud-skill-cooldown{position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;background:#080d13c9;color:#f4e6d0;font:600 13px 'DM Mono',monospace;font-variant-numeric:tabular-nums;text-shadow:0 1px 5px #000}
-.hud-skill-slot.basic{width:53px;height:53px;border:1px solid #c5a87a;border-radius:50%;background:radial-gradient(circle at 35% 28%,#e8c48a 0%,#a07848 55%,#3d2a18 100%);color:#1a120c;cursor:pointer;touch-action:manipulation;box-shadow:0 6px 22px #000a,inset 0 1px #ffffff33}
+.hud-skill-slot.basic{width:53px;height:53px;border:1px solid #c5a87a;border-radius:50%;background:radial-gradient(circle at 35% 28%,#e8c48a 0%,#a07848 55%,#3d2a18 100%);color:#1a120c;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-shadow:0 6px 22px #000a,inset 0 1px #ffffff33}
 .hud-skill-slot.basic:active{transform:scale(.94);background:radial-gradient(circle at 35% 28%,#f0d4a0 0%,#c09050 55%,#4a321c 100%)}
 .hud-basic-skill{display:flex;flex-direction:column;align-items:center;gap:4px}
 .hud-basic-skill strong{font:600 9px 'DM Mono',monospace;letter-spacing:1px;color:#e8d4b0}
