@@ -57,8 +57,6 @@ export class PlayerCharacter {
 
   constructor(
     private readonly scene: THREE.Scene,
-    x: number,
-    z: number,
     initialGroundSurface: GroundSurfaceSample,
     private readonly onStatus: (message: string) => void = () => undefined
   ) {
@@ -601,7 +599,7 @@ export class PlayerCharacter {
     return this.root.position;
   }
 
-  setPosition(x: number, z: number, groundSurface: GroundSurfaceSample) {
+  setPosition(groundSurface: GroundSurfaceSample) {
     this.groundSurface = groundSurface;
     GroundSurfaceSystem.placeObject(this.root, groundSurface, this.facingRadians);
     if (this.contactShadow) this.contactShadow.position.y = groundSurface.renderOffset;
