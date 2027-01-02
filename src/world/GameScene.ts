@@ -395,7 +395,7 @@ export class GameScene {
     const world = generateWorld({ seed, biome: index === 0 ? 'shattered-reach' : 'hollow-march' });
     this.worldGroup = world.group;
     this.collisionWorld = world.collision;
-    this.groundSurfaceSystem = new GroundSurfaceSystem(world.group);
+    this.groundSurfaceSystem = world.groundSurfaces;
     // Collision profiles are registered independently of streamed visual meshes.
     const assetRadii: Record<string, number> = {
       treeOak: 0.72, treePine: 0.65, rockLarge: 0.9, rockSmall: 0.45,
