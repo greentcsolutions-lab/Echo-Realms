@@ -366,7 +366,7 @@ export class GameScene {
       }
       if (critical) this.triggerCameraShake(0.5, 0.24);
     }
-    if (hitAnyTarget) this.triggerCameraShake(0.14, 0.1);
+    if (hitAnyTarget) this.triggerCameraShake(0.3, 0.17);
   }
 
   /** Whirlwind hits every nearby target once in a full 360-degree radius. */
@@ -395,7 +395,7 @@ export class GameScene {
       }
       if (critical) this.triggerCameraShake(0.5, 0.24);
     }
-    if (hitAnyTarget) this.triggerCameraShake(0.14, 0.1);
+    if (hitAnyTarget) this.triggerCameraShake(0.3, 0.17);
   }
 
   private getCombatTargets(): THREE.Object3D[] {
