@@ -51,9 +51,14 @@ This is a combat-sandbox proof of attack timing and feedback. It is not a comple
 
 ### Cleave behavior
 
-Cleave is a forward-facing sword sweep intended to hit multiple targets in a short arc:
+Cleave is a directional sword sweep intended to hit multiple targets in a short arc:
 - Damage is 1.5× the normal basic-attack base (30 before physical-damage modifiers), with the existing 10% critical chance and 2× critical damage.
 - Hit range is 3.0 world units, with a widened 78-degree half-angle from the character's facing direction (156 degrees total).
+- On touch, hold the Cleave HUD button and drag a second pointer beginning on the right half of the game view to aim. The left-thumb movement joystick remains independent. Release the HUD button to commit the direction and start the animation.
+- In Mouse & Keyboard, hold Q and move the mouse to aim; releasing Q commits the direction. The HUD button supports the same hold/drag/release interaction.
+- Keyboard Only does not enter an aiming phase: pressing I immediately faces the nearest valid combat target and activates Cleave. If no target exists, the knight keeps its current facing.
+- The floor arrow and translucent range sector are built by GameScene. Their 3.0-unit range and 78-degree half-angle use the same constants as damage resolution. Releasing commits the facing to PlayerCharacter; the knight is not re-targeted or rotated during the attack.
+- Movement and basic attacks are suppressed while the directional aiming phase is active. Pointer cancellation or focus loss cancels the aim without spending cooldown.
 - Base cooldown is 5 seconds. Cooldown Reduction modifies the timer only, not animation playback speed.
 - Damage is resolved during the animation: at 20% of either the dedicated Cleave clip or the fallback clip, aligning the hit/VFX event earlier with the knight's sword-contact pose.
 - The character loader prefers an authored clip whose name matches Cleave/heavy-swing patterns. If none exists, it uses the basic sword clip at 0.84× playback speed and a warm-gold sword trail with twice the basic-attack ribbon half-width. This fallback distinguishes the skill without assuming the current GLB contains a dedicated Cleave animation.
@@ -69,7 +74,7 @@ Whirlwind does not query, acquire, face or retain a soft-lock target. It leaves 
 
 Exclusive skills take priority over basic attacks, but each skill defines whether it interrupts movement:
 1. Activating a ready exclusive skill interrupts a basic attack immediately, including its recovery. The interrupted basic-attack cooldown is not refunded.
-2. Cleave is a committed action: it clears keyboard, joystick, held-mouse, click-to-move, target-approach and held-basic-attack intents, and movement remains locked until its animation finishes.
+2. Cleave begins with a stationary aiming phase for pointer input, clearing keyboard, joystick, held-mouse, click-to-move, target-approach and held-basic-attack intents. On release it commits the selected facing and remains movement-locked until its animation finishes. Keyboard Only skips aiming and immediately faces the nearest valid target.
 3. Whirlwind is an exclusive action that permits normal-speed movement. It preserves ordinary movement input and ground-click steering, but clears target-approach/attack intents and never acquires or retains a soft-lock target. Target clicks do not start click-to-attack approach while Whirlwind is active.
 4. Basic attacks and other exclusive skills are rejected while either exclusive skill is active. The action lock releases when the skill animation finishes; the completed clamped animation is faded out before normal locomotion resumes. Dash Strike therefore cannot start during Whirlwind even though movement remains available.
 5. Background skills (buffs and persistent AoE/DoT effects) are intended not to occupy the exclusive action lock, allowing them to coexist with an exclusive action. Their actual gameplay execution is future work.
