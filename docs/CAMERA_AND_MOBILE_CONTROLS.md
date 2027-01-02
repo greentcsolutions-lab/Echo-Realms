@@ -49,7 +49,7 @@ Mobile browser chrome cannot be forcibly hidden by ordinary page code. Fullscree
 - [ ] Test pinch zoom on iOS Safari and Android Chrome.
 - [ ] Test joystick pointer capture, cancel and finger-lift reset.
 - [ ] Test Space and basic-attack HUD pointer hold/release on desktop and touch, including pointer cancellation; confirm a long mobile hold does not open text-selection or touch-callout UI.
-- [ ] Test Cleave hold/aim/release with the right thumb on mobile and Q + mouse on Mouse & Keyboard; verify the preview sector matches the damage arc and release locks facing throughout the animation.
+- [ ] Test Cleave hold/aim/release with the right thumb on mobile and Q + mouse on Mouse & Keyboard; verify the semi-transparent white arrow and preview sector render visibly above the floor, match the damage arc and release locks facing throughout the animation.
 - [ ] Verify Keyboard Only I immediately faces the nearest valid target, falls back to current facing with no target, and never shows the directional indicator.
 - [ ] Test mouse ground click-to-move on direct routes and around multiple corridor corners; confirm walls and solid props remain blocking.
 - [ ] Test both states of the click-to-attack setting, including hold/release.
