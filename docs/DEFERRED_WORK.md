@@ -21,6 +21,7 @@ This file records work that is intentionally not part of the current implementat
 - Full semantic landmark dressing; some landmark types exist in topology enums but are not all assembled as finished visual landmarks.
 - Complete serialization of runtime CollisionProfile shapes and behaviors in LevelDefinition.
 - Automated topology and collision tests across large seed sets.
+- Extend ground-surface sampling into full elevation-aware movement: connected surface transitions, slopes/ramps/stairs, step-height rules, vertical collision and navigation across stacked floors. Keep the surface metadata/query system as the shared source for actor grounding, pointer projection and floor-space telegraphs.
 
 ## Combat and character
 
@@ -45,7 +46,7 @@ This file records work that is intentionally not part of the current implementat
 - Measure representative frame time, draw calls, triangle count and texture memory on target desktop/mobile devices.
 - Expand automated asset checks beyond manifest/file/GLB-header validation.
 - Add runtime screenshot/contact-sheet workflow and GLB structural inspection.
-- Test many world seeds for route quality, collision integrity, wall gaps and spawn/exit accessibility. Verify the fixed 9 × 9 entrance chamber remains enclosed, all ten training-dummy footprints remain inside its walkable floor for every cardinal room orientation, and the 12 m main-route corridor stays clear between the entrance and forward exit opening.
+- Test many world seeds for route quality, collision integrity, wall gaps and spawn/exit accessibility, and add surface-sampling tests for instanced floor chunks, non-walkable terrain underlays, transformed/sloped meshes, active-surface continuity and overlapping floor layers. Verify the fixed 9 × 9 entrance chamber remains enclosed, all ten training-dummy footprints remain inside its walkable floor for every cardinal room orientation, and the 12 m main-route corridor stays clear between the entrance and forward exit opening.
 
 ## How to maintain this list
 
