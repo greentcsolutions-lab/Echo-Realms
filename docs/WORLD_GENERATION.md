@@ -39,7 +39,8 @@ The key invariant is connectivity: every primary path step must be adjacent (Man
 - Entry doorway geometry and a portal at the exit/sanctum.
 - A fixed 9 × 9 tile (36 × 36 m) entrance training chamber. Its floor cells are authored in the tile topology, rotated with the generated map, and enclosed by the same exposed-edge wall assembly as every other room.
 - Occasional braziers on qualifying straight corridor wall edges.
-- A non-walkable surrounding ground plane with a biome-specific appearance.
+- A non-walkable surrounding ground plane with a biome-specific appearance. Its elevation is derived from the generated floor mesh bounds, and it is registered as a placement-support surface without becoming walkable.
+- A shared `GroundSurfaceSystem` that samples tagged floor/terrain meshes and supplies world contact points/normals for wall runs, braziers, the entrance doorway and exit portal. The player, training dummies and Cleave telegraph reuse the same surface registry in GameScene.
 - Environment asset placement records outside walkable tiles; GameScene registers their collision profiles independently of when their visuals are visible.
 
 Static wall/doorway meshes are merged by material in spatial chunks. The current code intentionally keeps several possible landmark architecture families disabled; do not assume every semantic landmark enum currently renders a fully dressed landmark.
@@ -94,5 +95,6 @@ The biome option currently selects the ground appearance; it is not yet a full w
 
 - `src/world/TileMapGenerator.ts`
 - `src/world/WorldGenerator.ts`
+- `src/world/GroundSurfaceSystem.ts`
 - `src/world/level/LevelDefinition.ts`
 - `src/world/GameScene.ts`
