@@ -27,7 +27,7 @@ Desktop input is selected in the unified Settings panel. The preference is store
 - WASD: screen-relative player movement.
 - I/O/J/K/L: active skill slots 1–5. I activates Cleave immediately toward the nearest valid target; no directional aiming phase is shown.
 - Space: basic attack.
-- Mouse clicks do not move or attack.
+- Mouse clicks on the game world do not move or attack.
 
 **Shared / developer input**
 - Mobile movement: pointer-captured virtual joystick; normalized stick values feed the same movement vector as keyboard input.
