@@ -100,7 +100,7 @@ export class GameScene {
   private targetApproachTarget: THREE.Object3D | null = null;
   private attackOnArrival = false;
   private attackHeld = false;
-  /** Soft-lock: engage / attack range, keep-facing range, and distance at which lock is broken. */
+  /** Soft-lock retention thresholds; basic-attack damage uses ATTACK_RANGE independently. */
   private static readonly ATTACK_RANGE = 2.4;
   private static readonly TARGET_APPROACH_DISTANCE = 2.15;
   private static readonly SOFT_LOCK_RANGE = 6.5;

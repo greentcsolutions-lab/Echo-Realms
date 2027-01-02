@@ -35,7 +35,7 @@ The current combat targets are training dummies, not autonomous enemies. The pla
 
 Current prototype behavior visible in source:
 - Basic-attack hit range: 2.4 world units (center-to-center); click-to-attack approaches to 2.15 units.
-- Soft-lock engagement range: 6.5; lock break range: 7.5. Soft-lock may guide target awareness, but it does not extend the damage range.
+- Soft-lock movement-release threshold: 6.5; hard lock-break range: 7.5. Neither threshold extends the basic-attack damage range.
 - Base hit damage: 20 multiplied by the physical-damage multiplier.
 - Critical chance: 10%; critical damage is 2× base damage.
 - Dummy health is restored when depleted so repeated testing can continue.
