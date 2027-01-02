@@ -5,6 +5,7 @@ import { createAssetLibraryWorld } from './environment/AssetLibrary';
 import { PlayerCharacter } from './player/PlayerCharacter';
 import { CharacterStats, type AttributeName, type ItemStatBonuses } from './combat/CharacterStats';
 import type { CollisionWorld } from './CollisionWorld';
+import { GroundSurfaceSystem, type GroundSurfaceSample } from './GroundSurfaceSystem';
 import { SKILL_SLOT_BINDINGS, type SkillSlotIndex } from './combat/SkillSlots';
 import { DEFAULT_CONTROL_SETTINGS, type ControlSettings } from './input/ControlSettings';
 
@@ -36,6 +37,9 @@ type TrainingDummyVisualState = {
   materials: DummyMaterialSnapshot[];
   hitElapsed: number;
   baseRotation: THREE.Euler;
+  baseGroundPosition: THREE.Vector3;
+  groundNormal: THREE.Vector3;
+  hitLift: number;
   healthBar: TrainingDummyHealthBar;
 };
 
@@ -91,6 +95,7 @@ export class GameScene {
   private readonly trainingDummies: THREE.Group[] = [];
   private readonly dummyVisualStates = new Map<THREE.Group, TrainingDummyVisualState>();
   private collisionWorld: CollisionWorld | null = null;
+  private groundSurfaceSystem: GroundSurfaceSystem | null = null;
   private readonly damageNumbers: Array<{
     sprite: THREE.Sprite; elapsed: number; duration: number;
     origin: THREE.Vector3; right: THREE.Vector3; up: THREE.Vector3;
@@ -133,7 +138,11 @@ export class GameScene {
     this.buildWorld(initialRealmIndex);
     this.createCleaveAimIndicator();
     if (this.playerCharacter) {
-      this.cameraTarget.set(this.playerCharacter.position.x, 1.2, this.playerCharacter.position.z);
+      this.cameraTarget.set(
+      this.playerCharacter.position.x,
+      this.playerCharacter.position.y + this.playerCharacter.getVisualHeight() * 0.6,
+      this.playerCharacter.position.z
+    );
       this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
       this.camera.lookAt(this.cameraTarget);
     }
@@ -148,30 +157,32 @@ export class GameScene {
     const segments = 48;
     // Floor tiles are 0.25 m thick and centered at Y=0.125, so their top is Y=0.25.
     // Keep the telegraph just above that surface instead of embedding it inside the tile mesh.
-    const positions = [0, 0.005, 0];
+    const positions = [0, 0, 0];
     const indices: number[] = [];
     for (let i = 0; i <= segments; i++) {
       const angle = THREE.MathUtils.degToRad(-GameScene.CLEAVE_HALF_ANGLE_DEGREES
         + (GameScene.CLEAVE_HALF_ANGLE_DEGREES * 2 * i) / segments);
-      positions.push(Math.sin(angle) * GameScene.CLEAVE_RANGE, 0.005, Math.cos(angle) * GameScene.CLEAVE_RANGE);
+      positions.push(Math.sin(angle) * GameScene.CLEAVE_RANGE, 0, Math.cos(angle) * GameScene.CLEAVE_RANGE);
       if (i > 0) indices.push(0, i, i + 1);
     }
     const sectorGeometry = new THREE.BufferGeometry();
     sectorGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     sectorGeometry.setIndex(indices);
     const sector = new THREE.Mesh(sectorGeometry, new THREE.MeshBasicMaterial({
-      color: '#e8b76f', transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide
+      color: '#e8b76f', transparent: true, opacity: 0.2, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide
     }));
     sector.name = 'Cleave_Aim_Range_Sector';
     sector.renderOrder = 2;
     const arrowGeometry = new THREE.BufferGeometry();
     arrowGeometry.setAttribute('position', new THREE.Float32BufferAttribute([
-      -0.085, 0.01, 0.42, 0.085, 0.01, 0.42, 0.085, 0.01, 1.72,
-      -0.085, 0.01, 0.42, 0.085, 0.01, 1.72, -0.085, 0.01, 1.72,
-      -0.34, 0.01, 1.58, 0.34, 0.01, 1.58, 0, 0.01, 2.18
+      -0.085, 0, 0.42, 0.085, 0, 0.42, 0.085, 0, 1.72,
+      -0.085, 0, 0.42, 0.085, 0, 1.72, -0.085, 0, 1.72,
+      -0.34, 0, 1.58, 0.34, 0, 1.58, 0, 0, 2.18
     ], 3));
     const arrow = new THREE.Mesh(arrowGeometry, new THREE.MeshBasicMaterial({
-      color: '#ffffff', transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide
+      color: '#ffffff', transparent: true, opacity: 0.72, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide
     }));
     arrow.name = 'Cleave_Aim_Direction_Arrow';
     arrow.renderOrder = 3;
@@ -183,10 +194,16 @@ export class GameScene {
 
   private updateCleaveAimIndicator() {
     const player = this.playerCharacter;
-    if (!this.cleaveAimActive || !player) return;
-    // The floor tiles span Y=0..0.25; lift the telegraph above their top face.
-    this.cleaveAimIndicator.position.set(player.position.x, 0.265, player.position.z);
-    this.cleaveAimIndicator.rotation.y = this.cleaveAimDirection;
+    const surfaces = this.groundSurfaceSystem;
+    if (!this.cleaveAimActive || !player || !surfaces) return;
+    const sample = surfaces.sampleAt(player.position.x, player.position.z, player.groundSurfaceId);
+    if (!sample) {
+      this.cleaveAimIndicator.visible = false;
+      return;
+    }
+    GroundSurfaceSystem.placeObject(this.cleaveAimIndicator, sample, this.cleaveAimDirection);
+    this.cleaveAimIndicator.position.addScaledVector(sample.normal, sample.renderOffset);
+    this.cleaveAimIndicator.visible = true;
   }
 
   private clearCleaveMovementIntents() {
@@ -351,6 +368,7 @@ export class GameScene {
     this.playerCharacter = null;
     this.clearTrainingDummies();
     this.collisionWorld = null;
+    this.groundSurfaceSystem = null;
     this.selectedAttackTarget = null;
     this.targetApproachTarget = null;
     this.attackOnArrival = false;
@@ -364,6 +382,7 @@ export class GameScene {
     const world = generateWorld({ seed, biome: index === 0 ? 'shattered-reach' : 'hollow-march' });
     this.worldGroup = world.group;
     this.collisionWorld = world.collision;
+    this.groundSurfaceSystem = new GroundSurfaceSystem(world.group);
     // Collision profiles are registered independently of streamed visual meshes.
     const assetRadii: Record<string, number> = {
       treeOak: 0.72, treePine: 0.65, rockLarge: 0.9, rockSmall: 0.45,
@@ -377,7 +396,12 @@ export class GameScene {
       });
     });
     this.scene.add(world.group);
-    this.playerCharacter = new PlayerCharacter(this.scene, world.entrance.x, world.entrance.z, message => this.onAssetStatus(message));
+    const playerGround = this.groundSurfaceSystem.sampleAt(world.entrance.x, world.entrance.z);
+    if (!playerGround) throw new Error('The generated entrance does not overlap a registered walkable ground surface.');
+    this.playerCharacter = new PlayerCharacter(
+      this.scene, world.entrance.x, world.entrance.z, playerGround,
+      message => this.onAssetStatus(message)
+    );
     // Keep all three fixed test formations in side bays. The 12 m main-route
     // corridor stays clear from the entrance through the forward room opening.
     const forward = world.entryForward.clone();
@@ -389,13 +413,13 @@ export class GameScene {
       const index = this.trainingDummies.length;
       dummy.userData.characterStats = new CharacterStats({ power: 0, toughness: 90, agility: 0 });
       dummy.userData.combatTarget = true;
+      const dummyX = world.entrance.x + forward.x * distance + lateral.x * sideOffset;
+      const dummyZ = world.entrance.z + forward.z * distance + lateral.z * sideOffset;
+      const dummyGround = this.groundSurfaceSystem?.sampleAt(dummyX, dummyZ);
+      if (!dummyGround) throw new Error(`Training dummy ${index} does not overlap a registered walkable ground surface.`);
+      GroundSurfaceSystem.placeObject(dummy, dummyGround);
       const healthBar = this.createTrainingDummyHealthBar(dummy);
       this.dummyVisualStates.set(dummy, this.prepareTrainingDummy(dummy, healthBar));
-      dummy.position.set(
-        world.entrance.x + forward.x * distance + lateral.x * sideOffset,
-        0,
-        world.entrance.z + forward.z * distance + lateral.z * sideOffset
-      );
       // Keep the full dummy footprint on walkable floor and outside the main
       // route corridor. Side-bay targets may block local movement, never the exit lane.
       const pathEdgeClearance = Math.abs(sideOffset) - GameScene.TRAINING_DUMMY_RADIUS;
@@ -740,8 +764,10 @@ export class GameScene {
     this.camera.updateMatrixWorld(true);
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
     const destination = new THREE.Vector3();
-    return this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), destination)
-      ? destination : null;
+    const surface = this.groundSurfaceSystem?.sampleRay(
+      this.raycaster.ray, this.playerCharacter?.groundSurfaceId
+    );
+    return surface?.point ?? null;
   }
 
   /** Sample the held cursor every frame and steer in its current ground-plane direction. */
@@ -1002,7 +1028,14 @@ export class GameScene {
     const sprite = new THREE.Sprite(material);
     sprite.name = 'training-dummy-health-bar';
     sprite.scale.set(1.65, 0.26, 1);
-    sprite.position.set(0, 3.05, 0);
+    const bounds = new THREE.Box3().setFromObject(dummy);
+    const size = bounds.getSize(new THREE.Vector3());
+    const anchors = {
+      healthBarY: bounds.max.y - dummy.position.y + size.y * 0.12,
+      visualHeight: size.y
+    };
+    dummy.userData.groundAnchors = anchors;
+    sprite.position.set(0, anchors.healthBarY, 0);
     sprite.renderOrder = 25;
     dummy.add(sprite);
     const healthBar = { sprite, canvas, context, texture, lastRatio: -1 };
@@ -1053,7 +1086,14 @@ export class GameScene {
         });
       });
     });
-    return { materials, hitElapsed: 1, baseRotation: dummy.rotation.clone(), healthBar };
+    const anchors = dummy.userData.groundAnchors as { visualHeight?: number } | undefined;
+    return {
+      materials, hitElapsed: 1, baseRotation: dummy.rotation.clone(),
+      baseGroundPosition: dummy.position.clone(),
+      groundNormal: (dummy.userData.groundNormal as THREE.Vector3 | undefined)?.clone() ?? new THREE.Vector3(0, 1, 0),
+      hitLift: (anchors?.visualHeight ?? 0) * 0.055,
+      healthBar
+    };
   }
 
   private triggerDummyHit(dummy: THREE.Group) {
@@ -1066,7 +1106,7 @@ export class GameScene {
       const state = this.dummyVisualStates.get(dummy);
       if (!state) continue;
       if (state.hitElapsed >= this.dummyHitDuration) {
-        dummy.position.y = 0;
+        dummy.position.copy(state.baseGroundPosition);
         dummy.rotation.copy(state.baseRotation);
         dummy.scale.setScalar(1);
         continue;
@@ -1074,7 +1114,7 @@ export class GameScene {
       state.hitElapsed = Math.min(this.dummyHitDuration, state.hitElapsed + delta);
       const progress = state.hitElapsed / this.dummyHitDuration;
       const pulse = Math.sin(progress * Math.PI);
-      dummy.position.y = pulse * 0.11;
+      dummy.position.copy(state.baseGroundPosition).addScaledVector(state.groundNormal, pulse * state.hitLift);
       dummy.rotation.copy(state.baseRotation);
       dummy.rotation.z += Math.sin(progress * Math.PI * 2.2) * 0.075 * (1 - progress);
       dummy.rotation.x += Math.sin(progress * Math.PI * 1.6) * 0.035 * (1 - progress);
@@ -1122,7 +1162,10 @@ export class GameScene {
     const baseHeight = critical ? 1.18 : 0.94;
     sprite.scale.set(baseWidth, baseHeight, 1);
     sprite.renderOrder = 30;
-    const origin = dummy.localToWorld(new THREE.Vector3(0, 2.58, 0.12));
+    const bounds = new THREE.Box3().setFromObject(dummy);
+    const center = bounds.getCenter(new THREE.Vector3());
+    const size = bounds.getSize(new THREE.Vector3());
+    const origin = new THREE.Vector3(center.x, bounds.max.y + size.y * 0.08, center.z);
     this.camera.updateMatrixWorld(true);
     const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
     const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
@@ -1275,7 +1318,12 @@ export class GameScene {
     const resolved = this.collisionWorld
       ? this.collisionWorld.move(from.x, from.z, destinationX, destinationZ, 0.35)
       : { x: destinationX, z: destinationZ };
-    player.setPosition(resolved.x, resolved.z);
+    const ground = this.groundSurfaceSystem?.sampleAt(resolved.x, resolved.z, player.groundSurfaceId);
+    if (!ground) {
+      player.setMoving(false);
+      return;
+    }
+    player.setPosition(resolved.x, resolved.z, ground);
     player.setFacing(Math.atan2(direction.x, direction.z));
     if (this.moveTarget && Math.hypot(resolved.x - from.x, resolved.z - from.z) < 0.0005) {
       this.moveTarget = null;
@@ -1299,7 +1347,11 @@ export class GameScene {
     this.mousePointerId = null;
     this.mouseSteerDirection.set(0, 0, 0);
     if (enabled && this.playerCharacter) {
-      this.cameraTarget.set(this.playerCharacter.position.x, 1.2, this.playerCharacter.position.z);
+      this.cameraTarget.set(
+        this.playerCharacter.position.x,
+        this.playerCharacter.position.y + this.playerCharacter.getVisualHeight() * 0.6,
+        this.playerCharacter.position.z
+      );
       this.camera.position.copy(this.cameraTarget).add(this.cameraOffset);
       this.camera.lookAt(this.cameraTarget);
     }
@@ -1352,6 +1404,7 @@ export class GameScene {
     this.damageNumbers.length = 0;
     this.clearTrainingDummies();
     this.collisionWorld = null;
+    this.groundSurfaceSystem = null;
     this.cleaveAimIndicator.traverse(object => {
       const renderable = object as THREE.Mesh;
       if (!('geometry' in renderable) || !('material' in renderable)) return;
