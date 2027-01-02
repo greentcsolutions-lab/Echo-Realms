@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CharacterStats } from '../combat/CharacterStats';
 import { SkillCooldowns } from '../combat/SkillCooldowns';
 import { SkillActionLock } from '../combat/SkillActionLock';
+import { GroundSurfaceSystem, type GroundSurfaceSample } from '../GroundSurfaceSystem';
 
 /**
  * Owns the player model and its animation mixer. Movement is intentionally
@@ -16,6 +17,10 @@ export class PlayerCharacter {
   private basicAttackCooldownRemainingSeconds = 0;
   private basicAttackCooldownDurationSeconds = 0;
   private readonly root = new THREE.Group();
+  private groundSurface: GroundSurfaceSample;
+  private facingRadians = 0;
+  private contactShadow: THREE.Mesh | null = null;
+  private visualHeight = 0;
   private mixer: THREE.AnimationMixer | null = null;
   private disposed = false;
   private loaded = false;
@@ -54,10 +59,12 @@ export class PlayerCharacter {
     private readonly scene: THREE.Scene,
     x: number,
     z: number,
+    initialGroundSurface: GroundSurfaceSample,
     private readonly onStatus: (message: string) => void = () => undefined
   ) {
+    this.groundSurface = initialGroundSurface;
     this.root.name = 'EchoRealms_Player';
-    this.root.position.set(x, 0.25, z);
+    GroundSurfaceSystem.placeObject(this.root, initialGroundSurface);
     this.scene.add(this.root);
     // A dynamic ribbon is updated from the sword tip's world-space motion each frame.
     const trailPositions = new Float32Array(this.maxTrailSamples * 2 * 3);
@@ -97,8 +104,9 @@ export class PlayerCharacter {
       );
       shadow.name='Knight_Contact_Shadow';
       shadow.rotation.x=-Math.PI/2;
-      shadow.position.y=0.008;
+      shadow.position.y = initialGroundSurface.renderOffset;
       shadow.renderOrder=1;
+      this.contactShadow = shadow;
       this.root.add(shadow);
     }
     this.onStatus('Player: loading Knight model…');
@@ -126,6 +134,7 @@ export class PlayerCharacter {
         model.scale.setScalar(2.0 / initialSize.y);
         model.updateMatrixWorld(true);
         const bounds = new THREE.Box3().setFromObject(model);
+        this.visualHeight = bounds.max.y - bounds.min.y;
         model.position.y -= bounds.min.y;
 
         model.traverse(object => {
@@ -592,17 +601,33 @@ export class PlayerCharacter {
     return this.root.position;
   }
 
-  setPosition(x: number, z: number) {
-    this.root.position.x = x;
-    this.root.position.z = z;
+  setPosition(x: number, z: number, groundSurface: GroundSurfaceSample) {
+    this.groundSurface = groundSurface;
+    GroundSurfaceSystem.placeObject(this.root, groundSurface, this.facingRadians);
+    if (this.contactShadow) this.contactShadow.position.y = groundSurface.renderOffset;
+  }
+
+  setGroundSurface(groundSurface: GroundSurfaceSample) {
+    this.groundSurface = groundSurface;
+    GroundSurfaceSystem.placeObject(this.root, groundSurface, this.facingRadians);
+    if (this.contactShadow) this.contactShadow.position.y = groundSurface.renderOffset;
+  }
+
+  get groundSurfaceId() {
+    return this.groundSurface.surfaceId;
+  }
+
+  getVisualHeight() {
+    return this.visualHeight;
   }
 
   setFacing(radians: number) {
-    this.root.rotation.y = radians;
+    this.facingRadians = radians;
+    GroundSurfaceSystem.placeObject(this.root, this.groundSurface, radians);
   }
 
   getFacing() {
-    return this.root.rotation.y;
+    return this.facingRadians;
   }
 
   private disposeObject(object: THREE.Object3D) {
