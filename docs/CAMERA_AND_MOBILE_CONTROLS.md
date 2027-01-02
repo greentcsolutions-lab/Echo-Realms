@@ -36,7 +36,7 @@ Desktop input is selected in the unified Settings panel. The preference is store
 - Developer/Playing Mode: backtick on desktop and a mobile mode toggle. Developer Mode keeps WASD camera inspection controls.
 - Fullscreen and reset camera zoom: available from Settings > Display.
 
-`src/world/combat/SkillSlots.ts` is the single source of truth for the five skill-slot indices and both desktop key maps. `src/world/input/ControlSettings.ts` owns the saved desktop profile and click-to-attack preference. `GameScene` routes runtime input and performs mouse raycasts.
+`src/world/combat/SkillSlots.ts` is the single source of truth for the five skill-slot indices and both desktop key maps. `src/world/input/ControlSettings.ts` owns the saved desktop profile and click-to-attack preference. `GameScene` routes runtime input and performs pointer raycasts against the registered walkable surfaces via `GroundSurfaceSystem`; pointer ground projection no longer intersects a hard-coded horizontal plane.
 
 ## Mobile layout
 
