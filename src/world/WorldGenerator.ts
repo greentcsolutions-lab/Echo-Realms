@@ -171,8 +171,7 @@ function addExitPortal(root:THREE.Group,x:number,z:number,groundSurfaces:GroundS
   const light=new THREE.PointLight('#e5a95b',3,12);light.position.set(0,portalCenterHeight,1);portal.add(light);
   const surface=groundSurfaces.sampleAt(x,z,undefined,false);
   if(!surface)throw new Error('Exit portal does not overlap a registered ground surface.');
-  GroundSurfaceSystem.placeObject(portal,surface);
-  portal.position.addScaledVector(surface.normal,surface.renderOffset);
+  GroundSurfaceSystem.placeObject(portal,surface,0,surface.renderOffset);
   root.add(portal);
 }
 
@@ -391,8 +390,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
     const brazier=createBrazier();
     const surface=groundSurfaces.sampleAt(bx,bz,undefined,false);
     if(!surface)throw new Error('Corridor brazier does not overlap a registered ground surface.');
-    GroundSurfaceSystem.placeObject(brazier,surface);
-    brazier.position.addScaledVector(surface.normal,surface.renderOffset);
+    GroundSurfaceSystem.placeObject(brazier,surface,0,surface.renderOffset);
     root.add(brazier);
     collision.addSolidRect(bx,bz,0.85,0.85,'inside-corridor-brazier');
     brazierCells.add(k);
@@ -416,8 +414,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
       const doorwayZ=z+outwardZ*2.5*cellSize;
       const doorwaySurface=groundSurfaces.sampleAt(doorwayX,doorwayZ,undefined,false);
       if(!doorwaySurface)throw new Error('Entrance doorway does not overlap a registered ground surface.');
-      GroundSurfaceSystem.placeObject(doorway,doorwaySurface,Math.atan2(-outwardX,outwardZ));
-      doorway.position.addScaledVector(doorwaySurface.normal,doorwaySurface.renderOffset);
+      GroundSurfaceSystem.placeObject(doorway,doorwaySurface,Math.atan2(-outwardX,outwardZ),doorwaySurface.renderOffset);
       root.add(doorway);
       collision.addSolidRect(
         doorway.position.x+tangentX*1.5,doorway.position.z+tangentZ*1.5,
