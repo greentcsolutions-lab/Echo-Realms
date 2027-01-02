@@ -310,6 +310,8 @@ export class GameScene {
 
   private createRenderer() {
     const renderer = new THREE.WebGLRenderer({ antialias: this.graphicsSettings.antialias, alpha: false, powerPreference: 'low-power' });
+    renderer.domElement.tabIndex = 0;
+    renderer.domElement.setAttribute('aria-label', 'Echo Realms game viewport');
     renderer.setPixelRatio(Math.min(this.graphicsSettings.pixelRatio, Math.max(window.devicePixelRatio, 1)));
     renderer.setSize(this.host.clientWidth, this.host.clientHeight);
     renderer.shadowMap.enabled = this.graphicsSettings.shadows;
@@ -335,6 +337,7 @@ export class GameScene {
       oldCanvas.removeEventListener('pointermove', this.canvasPointerMove);
       oldCanvas.removeEventListener('pointerup', this.canvasPointerUp);
       oldCanvas.removeEventListener('pointercancel', this.canvasPointerUp);
+      this.unbindCanvasBrowserGuards(oldCanvas);
       this.unbindCanvasTouchControls(oldCanvas);
       const nextRenderer = this.createRenderer();
       this.host.replaceChild(nextRenderer.domElement, oldCanvas);
@@ -345,6 +348,7 @@ export class GameScene {
       this.renderer.domElement.addEventListener('pointermove', this.canvasPointerMove);
       this.renderer.domElement.addEventListener('pointerup', this.canvasPointerUp);
       this.renderer.domElement.addEventListener('pointercancel', this.canvasPointerUp);
+      this.bindCanvasBrowserGuards(this.renderer.domElement);
       this.bindCanvasTouchControls(this.renderer.domElement);
     } else {
       this.renderer.setPixelRatio(Math.min(settings.pixelRatio, Math.max(window.devicePixelRatio, 1)));
@@ -731,19 +735,58 @@ export class GameScene {
     }
   }
 
+  private bindCanvasBrowserGuards(canvas: HTMLCanvasElement) {
+    canvas.addEventListener('contextmenu', this.preventCanvasBrowserAction);
+    canvas.addEventListener('dragstart', this.preventCanvasBrowserAction);
+    canvas.addEventListener('selectstart', this.preventCanvasBrowserAction);
+    canvas.addEventListener('lostpointercapture', this.canvasLostPointerCapture);
+  }
+
+  private unbindCanvasBrowserGuards(canvas: HTMLCanvasElement) {
+    canvas.removeEventListener('contextmenu', this.preventCanvasBrowserAction);
+    canvas.removeEventListener('dragstart', this.preventCanvasBrowserAction);
+    canvas.removeEventListener('selectstart', this.preventCanvasBrowserAction);
+    canvas.removeEventListener('lostpointercapture', this.canvasLostPointerCapture);
+  }
+
+  /** Suppress page/browser defaults only while the gameplay canvas owns keyboard focus. */
+  private suppressBrowserDefaults = (event: KeyboardEvent) => {
+    if (this.developerMode || document.activeElement !== this.renderer.domElement || event.isComposing) return;
+    if (event.key === 'Escape' || event.key === 'Tab' || this.isApplicationExitShortcut(event)) return;
+    if (event.cancelable) event.preventDefault();
+  };
+
+  /** Leave common tab/window/application close and OS quit commands to the browser/OS. */
+  private isApplicationExitShortcut(event: KeyboardEvent) {
+    const key = event.key.toLowerCase();
+    if (event.altKey && key === 'f4') return true;
+    if (event.ctrlKey && event.shiftKey && key === 'q') return true;
+    if ((event.ctrlKey || event.metaKey) && (key === 'w' || key === 'q' || event.code === 'F4')) return true;
+    if (event.metaKey && event.altKey && key === 'escape') return true;
+    if (event.ctrlKey && event.altKey && key === 'delete') return true;
+    return false;
+  }
+
+  private preventCanvasBrowserAction = (event: Event) => {
+    if (event.cancelable) event.preventDefault();
+  };
+
   private bindControls() {
     this.renderer.domElement.addEventListener('wheel', this.wheel, { passive: false });
     this.renderer.domElement.addEventListener('pointerdown', this.canvasPointerDown);
     this.renderer.domElement.addEventListener('pointermove', this.canvasPointerMove);
     this.renderer.domElement.addEventListener('pointerup', this.canvasPointerUp);
     this.renderer.domElement.addEventListener('pointercancel', this.canvasPointerUp);
+    this.bindCanvasBrowserGuards(this.renderer.domElement);
     this.bindCanvasTouchControls(this.renderer.domElement);
+    window.addEventListener('keydown', this.suppressBrowserDefaults, true);
     window.addEventListener('keydown', this.keyDown);
     window.addEventListener('keyup', this.keyUp);
     window.addEventListener('pointerdown', this.trackPointerInput, { passive: true });
     window.addEventListener('pointermove', this.trackPointerInput, { passive: true });
     window.addEventListener('pointerup', this.trackPointerInput, { passive: true });
     window.addEventListener('pointercancel', this.trackPointerInput, { passive: true });
+    window.addEventListener('lostpointercapture', this.trackPointerInput, { passive: true });
     window.addEventListener('blur', this.clearKeys);
   }
 
@@ -960,6 +1003,10 @@ export class GameScene {
 
   private canvasPointerDown = (event: PointerEvent) => {
     const canvas = this.renderer.domElement;
+    if (event.pointerType === 'mouse') {
+      canvas.focus({ preventScroll: true });
+      if (event.cancelable) event.preventDefault();
+    }
     if (this.cleaveAimActive) {
       if (event.pointerType === 'mouse' && this.cleaveAimMode === 'mouse') this.updateCleaveAim(event.clientX, event.clientY);
       return;
@@ -1031,6 +1078,18 @@ export class GameScene {
     this.mouseMoveHeld = false;
     this.mousePointerId = null;
     this.mouseSteerDirection.set(0, 0, 0);
+    this.lastMovementResetReason = event.type === 'pointercancel'
+      ? 'Browser canceled the held mouse pointer'
+      : 'Mouse button released';
+    this.setAttackHeld(false);
+  };
+
+  private canvasLostPointerCapture = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse' || this.mousePointerId !== event.pointerId) return;
+    this.mouseMoveHeld = false;
+    this.mousePointerId = null;
+    this.mouseSteerDirection.set(0, 0, 0);
+    this.lastMovementResetReason = 'Mouse pointer capture was lost before pointer-up';
     this.setAttackHeld(false);
   };
 
@@ -1500,6 +1559,7 @@ export class GameScene {
     this.mouseMoveHeld = false;
     this.mousePointerId = null;
     this.mouseSteerDirection.set(0, 0, 0);
+    if (!enabled) this.renderer.domElement.focus({ preventScroll: true });
     if (enabled && this.playerCharacter) {
       this.cameraTarget.set(
         this.playerCharacter.position.x,
@@ -1573,12 +1633,14 @@ export class GameScene {
   dispose() {
     cancelAnimationFrame(this.frame);
     this.finishCleaveAim(false);
+    window.removeEventListener('keydown', this.suppressBrowserDefaults, true);
     window.removeEventListener('keydown', this.keyDown);
     window.removeEventListener('keyup', this.keyUp);
     window.removeEventListener('pointerdown', this.trackPointerInput);
     window.removeEventListener('pointermove', this.trackPointerInput);
     window.removeEventListener('pointerup', this.trackPointerInput);
     window.removeEventListener('pointercancel', this.trackPointerInput);
+    window.removeEventListener('lostpointercapture', this.trackPointerInput);
     window.removeEventListener('blur', this.clearKeys);
     this.resizeObserver.disconnect();
     this.playerCharacter?.dispose();
@@ -1599,6 +1661,7 @@ export class GameScene {
       materials.forEach(material => material.dispose());
     });
     this.cleaveAimIndicator.removeFromParent();
+    this.unbindCanvasBrowserGuards(this.renderer.domElement);
     this.unbindCanvasTouchControls(this.renderer.domElement);
     this.renderer.domElement.removeEventListener('wheel', this.wheel);
     this.renderer.domElement.removeEventListener('pointerdown', this.canvasPointerDown);

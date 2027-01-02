@@ -212,3 +212,11 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** Skill selection is an action-layer transition, not a physical mouse-button release. Clearing the held pointer state makes the character stop unexpectedly and forces an unnecessary release/re-press cycle, which feels unresponsive in an ARPG.
 
 **Implication:** `clearCleaveMovementIntents` can clear target/attack navigation while independently preserving mouse steering. `canvasPointerMove` must continue updating the retained steering coordinates during mouse-directed aim. `updateHeldMouseMovement` may pause steering during an aim or movement lock, but must not clear the held-button/pointer identity. Regression-test Cleave, Whirlwind, auto-target activation, pointer cancellation and focus loss.
+
+## ADR-026 — Scope browser-default suppression to focused gameplay
+
+**Decision:** Make the Three.js canvas keyboard-focusable and focus it when Playing Mode begins or the player clicks the world. While that canvas owns focus in Playing Mode, a capture-phase keyboard handler prevents cancelable browser/page defaults without stopping the game's own keyboard listeners. Preserve Escape, Tab navigation and common browser/OS close or quit shortcuts. Suppress native canvas context-menu, drag-start and text-selection actions. When a settings or character control receives focus, normal UI keyboard behavior takes precedence.
+
+**Reason:** Gameplay input should not accidentally trigger page/browser actions such as reload, history navigation, printing, saving or browser UI commands while the player is controlling the character. Scoping suppression to the focused canvas avoids disabling normal keyboard operation in settings and other UI.
+
+**Implication:** Keep focus and keyboard-default policy in `GameScene`, with the canvas as the explicit gameplay focus target. Do not call `stopPropagation` from the suppression handler: game input and the App's existing mode shortcuts must still receive their events. Browser chrome and operating-system shortcuts handled before page events (including some reserved close/quit commands) cannot be reliably intercepted by a web application; preserve the user's ability to close the tab/window or quit the browser. Verify shortcut behavior in supported browsers rather than claiming a web page can lock the browser.
