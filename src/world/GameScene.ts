@@ -144,7 +144,6 @@ export class GameScene {
     this.animate(performance.now());
   }
 
-  private createRenderer() {
   /** Build a floor-space Cleave telegraph whose sector exactly matches hit resolution. */
   private createCleaveAimIndicator() {
     const segments = 48;
@@ -253,6 +252,7 @@ export class GameScene {
   }
 
 
+  private createRenderer() {
     const renderer = new THREE.WebGLRenderer({ antialias: this.graphicsSettings.antialias, alpha: false, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(this.graphicsSettings.pixelRatio, Math.max(window.devicePixelRatio, 1)));
     renderer.setSize(this.host.clientWidth, this.host.clientHeight);
