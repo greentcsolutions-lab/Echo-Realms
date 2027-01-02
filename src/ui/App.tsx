@@ -8,7 +8,7 @@ type RealmId = 'shattered-reach' | 'hollow-march';
 type GameMode = 'developer' | 'playing';
 const DEVELOPER_MODE_ENABLED = true;
 type DebugStats = { fps:number; renderedTiles:number; renderedFloors:number; terrainPlanes:number; visibleDecorations:number; totalDecorations:number; drawCalls:number; triangles:number };
-type InputDebugState = { lastInputEvent:string; inputAgeMs:number|null; lastPointerEvent:string; pointerAgeMs:number|null; pointerX:number; pointerY:number; mouseMoveHeld:boolean; mousePointerCaptured:boolean; mouseSteerMagnitude:number; heldKeys:string; virtualStickMagnitude:number; moveTargetActive:boolean; cleaveAimActive:boolean; cleaveAimMode:string; movementLocked:boolean; playerAttacking:boolean; movementSpeed:number; movementResetReason:string };
+type InputDebugState = { lastInputEvent:string; inputAgeMs:number|null; lastPointerEvent:string; pointerAgeMs:number|null; pointerX:number; pointerY:number; mouseMoveHeld:boolean; mouseSteerPointerTracked:boolean; mouseSteerMagnitude:number; heldKeys:string; virtualStickMagnitude:number; moveTargetActive:boolean; cleaveAimActive:boolean; cleaveAimMode:string; movementLocked:boolean; playerAttacking:boolean; movementSpeed:number; movementResetReason:string };
 type DeveloperStatValues = { power:number; toughness:number; agility:number; maxHealth:number; armor:number; hpRegen:number; attackSpeed:number; cooldownReduction:number; moveSpeed:number };
 type SkillCooldownView = { index:number; remaining:number; duration:number };
 const DEFAULT_DEVELOPER_STATS:DeveloperStatValues = { power:10, toughness:10, agility:10, maxHealth:0, armor:0, hpRegen:0, attackSpeed:0, cooldownReduction:0, moveSpeed:0 };
@@ -77,7 +77,7 @@ export default function App(){
   const [gameMode,setGameMode]=useState<GameMode>('developer');
   const [assetStatus,setAssetStatus]=useState('Preparing environment…');
   const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,terrainPlanes:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
-  const [inputDebugState,setInputDebugState]=useState<InputDebugState>({lastInputEvent:'—',inputAgeMs:null,lastPointerEvent:'—',pointerAgeMs:null,pointerX:0,pointerY:0,mouseMoveHeld:false,mousePointerCaptured:false,mouseSteerMagnitude:0,heldKeys:'—',virtualStickMagnitude:0,moveTargetActive:false,cleaveAimActive:false,cleaveAimMode:'—',movementLocked:false,playerAttacking:false,movementSpeed:0,movementResetReason:'—'});
+  const [inputDebugState,setInputDebugState]=useState<InputDebugState>({lastInputEvent:'—',inputAgeMs:null,lastPointerEvent:'—',pointerAgeMs:null,pointerX:0,pointerY:0,mouseMoveHeld:false,mouseSteerPointerTracked:false,mouseSteerMagnitude:0,heldKeys:'—',virtualStickMagnitude:0,moveTargetActive:false,cleaveAimActive:false,cleaveAimMode:'—',movementLocked:false,playerAttacking:false,movementSpeed:0,movementResetReason:'—'});
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [settingsTab,setSettingsTab]=useState<'controls'|'graphics'|'display'|'developer'>('controls');
   const [controlSettings,setControlSettings]=useState<ControlSettings>(()=>loadControlSettings());
@@ -264,7 +264,7 @@ export default function App(){
         <div className="debug-input-grid">
           <span>LAST INPUT</span><strong>{inputDebugState.lastInputEvent}</strong><span>INPUT AGE</span><strong>{inputDebugState.inputAgeMs===null?'—':`${inputDebugState.inputAgeMs.toFixed(0)} ms`}</strong>
           <span>LAST POINTER</span><strong>{inputDebugState.lastPointerEvent} · {inputDebugState.pointerX},{inputDebugState.pointerY}</strong><span>POINTER AGE</span><strong>{inputDebugState.pointerAgeMs===null?'—':`${inputDebugState.pointerAgeMs.toFixed(0)} ms`}</strong>
-          <span>MOUSE STEER</span><strong>{inputDebugState.mouseMoveHeld?'HELD':'RELEASED'} · {inputDebugState.mouseSteerMagnitude.toFixed(2)} · {inputDebugState.mousePointerCaptured?'CAPTURED':'NO CAPTURE'}</strong>
+          <span>MOUSE STEER</span><strong>{inputDebugState.mouseMoveHeld?'HELD':'RELEASED'} · {inputDebugState.mouseSteerMagnitude.toFixed(2)} · {inputDebugState.mouseSteerPointerTracked?'TRACKED':'NOT TRACKED'}</strong>
           <span>KEYS / STICK</span><strong>{inputDebugState.heldKeys} / {inputDebugState.virtualStickMagnitude.toFixed(2)}</strong>
           <span>MOVE TARGET</span><strong>{inputDebugState.moveTargetActive?'ACTIVE':'NONE'}</strong>
           <span>CLEAVE / LOCK</span><strong>{inputDebugState.cleaveAimActive?`AIMING (${inputDebugState.cleaveAimMode})`:'INACTIVE'} / {inputDebugState.movementLocked?'LOCKED':'FREE'}</strong>
