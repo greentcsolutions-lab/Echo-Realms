@@ -19,18 +19,19 @@ Desktop input is selected in the unified Settings panel. The preference is store
 **Mouse & Keyboard**
 - Left-click walkable ground: move toward the clicked ground position. If a wall blocks the straight route, GameScene searches the generated walkable tile graph and follows collision-checked waypoints around the corner.
 - Hold left-click on a combat target: repeat basic attacks when the independent **Left-click to attack** setting is enabled.
-- Q/W/E/R/T: active skill slots 1–5.
+- Q/W/E/R/T: active skill slots 1–5. In Mouse & Keyboard, hold Q to aim Cleave with the mouse and release Q to commit.
 - Space: basic-attack fallback.
 - When click-to-attack is disabled, clicking a target requests movement instead of attacking.
 
 **Keyboard Only**
 - WASD: screen-relative player movement.
-- I/O/J/K/L: active skill slots 1–5.
+- I/O/J/K/L: active skill slots 1–5. I activates Cleave immediately toward the nearest valid target; no directional aiming phase is shown.
 - Space: basic attack.
 - Mouse clicks do not move or attack.
 
 **Shared / developer input**
 - Mobile movement: pointer-captured virtual joystick; normalized stick values feed the same movement vector as keyboard input.
+- Cleave: hold its HUD button, then drag a second pointer starting on the right half of the game view to rotate the floor arrow and range sector. Release the button to commit; the left-thumb joystick remains independent.
 - Character panel: C key or UI button.
 - Developer/Playing Mode: backtick on desktop and a mobile mode toggle. Developer Mode keeps WASD camera inspection controls.
 - Fullscreen and reset camera zoom: available from Settings > Display.
@@ -48,6 +49,8 @@ Mobile browser chrome cannot be forcibly hidden by ordinary page code. Fullscree
 - [ ] Test pinch zoom on iOS Safari and Android Chrome.
 - [ ] Test joystick pointer capture, cancel and finger-lift reset.
 - [ ] Test Space and basic-attack HUD pointer hold/release on desktop and touch, including pointer cancellation; confirm a long mobile hold does not open text-selection or touch-callout UI.
+- [ ] Test Cleave hold/aim/release with the right thumb on mobile and Q + mouse on Mouse & Keyboard; verify the preview sector matches the damage arc and release locks facing throughout the animation.
+- [ ] Verify Keyboard Only I immediately faces the nearest valid target, falls back to current facing with no target, and never shows the directional indicator.
 - [ ] Test mouse ground click-to-move on direct routes and around multiple corridor corners; confirm walls and solid props remain blocking.
 - [ ] Test both states of the click-to-attack setting, including hold/release.
 - [ ] Verify Q/W/E/R/T in Mouse & Keyboard and I/O/J/K/L in Keyboard Only route to the matching empty slots.
