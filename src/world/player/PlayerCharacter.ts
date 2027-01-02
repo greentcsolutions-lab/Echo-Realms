@@ -45,8 +45,16 @@ export class PlayerCharacter {
   private trailMesh: THREE.Mesh | null = null;
   private trailGeometry: THREE.BufferGeometry | null = null;
   private readonly trailSamples: Array<{ position: THREE.Vector3; bladeDirection: THREE.Vector3; age: number }> = [];
-  private readonly trailLifetime = 0.19;
+  private readonly trailLifetime = 0.22;
   private readonly maxTrailSamples = 32;
+  private skillImpactEffect: {
+    group: THREE.Group;
+    elapsed: number;
+    duration: number;
+    ringMaterial: THREE.MeshBasicMaterial;
+    dustMaterial: THREE.MeshBasicMaterial;
+    sparkMaterial: THREE.PointsMaterial;
+  } | null = null;
   /** After the impact frame, movement input can cancel the remaining attack recovery. */
   private attackCancelable = false;
 
@@ -494,7 +502,9 @@ export class PlayerCharacter {
       const sample = samples[i];
       const progress = i / Math.max(count - 1, 1);
       const ageFade = THREE.MathUtils.clamp(1 - sample.age / this.trailLifetime, 0, 1);
-      const taper = 0.012 + (this.activeSkillId ? 0.115 : 0.075) * progress;
+      const skillRibbonWidth = this.activeSkillId === 'cleave' ? 0.255
+        : this.activeSkillId === 'whirlwind' ? 0.205 : 0;
+      const taper = 0.018 + (this.activeSkillId ? skillRibbonWidth : 0.075) * progress;
       const tangent = i < count - 1
         ? samples[i + 1].position.clone().sub(sample.position)
         : (count > 1 ? sample.position.clone().sub(samples[i - 1].position) : new THREE.Vector3(0, 0, 1));
@@ -509,8 +519,11 @@ export class PlayerCharacter {
       positions.setXYZ(i * 2 + 1, right.x, right.y, right.z);
       const brightness = ageFade * (0.35 + 0.65 * progress);
       if (this.activeSkillId) {
-        colors.setXYZ(i * 2, brightness, brightness * 0.76, brightness * 0.38);
-        colors.setXYZ(i * 2 + 1, brightness, brightness * 0.76, brightness * 0.38);
+        const color = this.activeSkillId === 'cleave'
+          ? { r: 1, g: 0.91, b: 0.62 }
+          : { r: 1, g: 0.68, b: 0.34 };
+        colors.setXYZ(i * 2, brightness * color.r, brightness * color.g, brightness * color.b);
+        colors.setXYZ(i * 2 + 1, brightness * color.r, brightness * color.g, brightness * color.b);
       } else {
         colors.setXYZ(i * 2, brightness, brightness, brightness);
         colors.setXYZ(i * 2 + 1, brightness, brightness, brightness);
@@ -520,6 +533,116 @@ export class PlayerCharacter {
     colors.needsUpdate = true;
     geometry.setDrawRange(0, Math.max(0, (count - 1) * 6));
     mesh.visible = count > 1;
+  }
+
+  /** Spawn a short physical-impact accent at the animation-timed skill hit frame. */
+  private spawnSkillImpactEffect(skillId: string) {
+    if (skillId !== 'cleave' && skillId !== 'whirlwind') return;
+    if (this.skillImpactEffect) {
+      this.scene.remove(this.skillImpactEffect.group);
+      this.disposeObject(this.skillImpactEffect.group);
+      this.skillImpactEffect = null;
+    }
+
+    const isCleave = skillId === 'cleave';
+    const group = new THREE.Group();
+    group.name = isCleave ? 'Cleave_Impact_Effect' : 'Whirlwind_Impact_Effect';
+    group.position.set(this.root.position.x, 0.035, this.root.position.z);
+    if (isCleave) group.rotation.y = this.root.rotation.y;
+
+    const arcStart = isCleave ? -Math.PI * 0.43 : 0;
+    const arcLength = isCleave ? Math.PI * 0.86 : Math.PI * 2;
+    const ringGeometry = new THREE.RingGeometry(
+      isCleave ? 0.72 : 1.22,
+      isCleave ? 1.18 : 1.62,
+      isCleave ? 40 : 56,
+      1,
+      arcStart,
+      arcLength
+    );
+    const ringMaterial = new THREE.MeshBasicMaterial({
+      color: isCleave ? '#ffe7a0' : '#ffc477',
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+    const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+    ring.rotation.x = -Math.PI / 2;
+    ring.renderOrder = 6;
+    group.add(ring);
+
+    const dustGeometry = new THREE.RingGeometry(
+      isCleave ? 0.46 : 1.02,
+      isCleave ? 0.59 : 1.16,
+      isCleave ? 36 : 48,
+      1,
+      arcStart,
+      arcLength
+    );
+    const dustMaterial = new THREE.MeshBasicMaterial({
+      color: '#b9a18a',
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const dust = new THREE.Mesh(dustGeometry, dustMaterial);
+    dust.rotation.x = -Math.PI / 2;
+    dust.position.y = 0.012;
+    dust.renderOrder = 5;
+    group.add(dust);
+
+    const sparkPositions: number[] = [];
+    const sparkCount = isCleave ? 13 : 22;
+    for (let i = 0; i < sparkCount; i++) {
+      const t = sparkCount === 1 ? 0.5 : i / (sparkCount - 1);
+      const angle = isCleave ? -Math.PI * 0.43 + t * Math.PI * 0.86 : t * Math.PI * 2;
+      const radius = isCleave ? 1.28 + (i % 3) * 0.075 : 1.42 + (i % 4) * 0.08;
+      sparkPositions.push(Math.sin(angle) * radius, 0.09 + (i % 3) * 0.035, Math.cos(angle) * radius);
+    }
+    const sparkGeometry = new THREE.BufferGeometry();
+    sparkGeometry.setAttribute('position', new THREE.Float32BufferAttribute(sparkPositions, 3));
+    const sparkMaterial = new THREE.PointsMaterial({
+      color: '#fff0bd',
+      size: isCleave ? 0.15 : 0.12,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true
+    });
+    const sparks = new THREE.Points(sparkGeometry, sparkMaterial);
+    sparks.renderOrder = 7;
+    group.add(sparks);
+
+    this.scene.add(group);
+    this.skillImpactEffect = {
+      group,
+      elapsed: 0,
+      duration: isCleave ? 0.34 : 0.42,
+      ringMaterial,
+      dustMaterial,
+      sparkMaterial
+    };
+  }
+
+  private updateSkillImpactEffect(deltaSeconds: number) {
+    const effect = this.skillImpactEffect;
+    if (!effect) return;
+    effect.elapsed += deltaSeconds;
+    const progress = THREE.MathUtils.clamp(effect.elapsed / effect.duration, 0, 1);
+    const expansion = 0.82 + progress * 0.72;
+    effect.group.scale.setScalar(expansion);
+    effect.ringMaterial.opacity = (1 - progress) * 0.92;
+    effect.dustMaterial.opacity = (1 - progress) * 0.36;
+    effect.sparkMaterial.opacity = (1 - progress) * 0.95;
+    if (progress >= 1) {
+      this.scene.remove(effect.group);
+      this.disposeObject(effect.group);
+      this.skillImpactEffect = null;
+    }
   }
 
   private sampleSwordTip(deltaSeconds: number) {
@@ -542,6 +665,7 @@ export class PlayerCharacter {
     if (!this.loaded || deltaSeconds <= 0) return;
     this.basicAttackCooldownRemainingSeconds = Math.max(0, this.basicAttackCooldownRemainingSeconds - deltaSeconds);
     this.skillCooldowns.update(deltaSeconds);
+    this.updateSkillImpactEffect(deltaSeconds);
     // Stats can change while the player is already moving, so refresh playback
     // speed continuously rather than only when switching idle/walk/run clips.
     this.syncLocomotionTimeScale();
@@ -563,6 +687,7 @@ export class PlayerCharacter {
     if (this.activeSkillId && !this.attackImpactTriggered && this.activeSkillAction &&
         this.activeSkillAction.time >= this.activeSkillAction.getClip().duration * this.activeSkillImpactFraction) {
       this.attackImpactTriggered = true;
+      this.spawnSkillImpactEffect(this.activeSkillId);
       this.activeSkillImpactHandler?.();
     } else if (this.attackLocked && !this.activeSkillId && !this.attackImpactTriggered && this.attackAction &&
         this.attackAction.time >= this.attackAction.getClip().duration * 0.24) {
@@ -591,9 +716,10 @@ export class PlayerCharacter {
 
   private disposeObject(object: THREE.Object3D) {
     object.traverse(child => {
-      if (!(child instanceof THREE.Mesh)) return;
-      child.geometry.dispose();
-      const materials = Array.isArray(child.material) ? child.material : [child.material];
+      const renderable = child as THREE.Mesh | THREE.Points | THREE.Line;
+      if (!('geometry' in renderable) || !('material' in renderable)) return;
+      renderable.geometry.dispose();
+      const materials = Array.isArray(renderable.material) ? renderable.material : [renderable.material];
       materials.forEach(material => material.dispose());
     });
   }
@@ -621,6 +747,11 @@ export class PlayerCharacter {
     this.attackCancelable = false;
     this.attackImpactHandler = null;
     this.sword = null;
+    if (this.skillImpactEffect) {
+      this.scene.remove(this.skillImpactEffect.group);
+      this.disposeObject(this.skillImpactEffect.group);
+      this.skillImpactEffect = null;
+    }
     if (this.trailMesh) {
       this.trailMesh.removeFromParent();
       this.trailGeometry?.dispose();
