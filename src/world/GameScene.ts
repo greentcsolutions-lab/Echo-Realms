@@ -249,8 +249,6 @@ export class GameScene {
     this.lastMovementResetReason = this.mouseMoveHeld || this.mouseSteerDirection.lengthSq() > 0.0001
       ? 'Mouse steering cleared when Cleave aim started'
       : 'No held mouse-steering intent when Cleave aim started';
-    this.lastInputEvent = `Cleave aim started (${mode})`;
-    this.lastInputEventAt = performance.now();
     this.clearCleaveMovementIntents(true);
     this.cleaveAimActive = true;
     this.cleaveAimMode = mode;
