@@ -28,7 +28,7 @@ This file records work that is intentionally not part of the current implementat
 - Shared damage/mitigation contract, status effects, crowd control and damage types.
 - Expand ability execution beyond the Cleave prototype: per-skill authored animation coverage, damage windows, multi-target enemy hit detection against real enemy actors (the current multi-target query is exercised by grouped training dummies), interruption/cancellation rules, and background buff/AoE/DoT execution. Preserve animation-independent cooldown timing.
 - Robust handling for missing/alternate character rigs and animation naming conventions.
-- Combat animation timing, Cleave and Whirlwind hit windows, exclusive-skill lock release, Whirlwind movement continuity and no-auto-target behavior, background-skill coexistence, both desktop profiles, mouse/joystick interruption and basic-attack interruption tests across device frame rates.
+- Combat animation timing, Cleave and Whirlwind hit windows, skill-ribbon/impact-effect visibility and effect cleanup, exclusive-skill lock release, Whirlwind movement continuity and no-auto-target behavior, background-skill coexistence, both desktop profiles, mouse/joystick interruption and basic-attack interruption tests across device frame rates.
 
 ## Mobile and presentation
 
