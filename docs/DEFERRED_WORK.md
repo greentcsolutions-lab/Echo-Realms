@@ -8,7 +8,7 @@ This file records work that is intentionally not part of the current implementat
 - Data-driven realm/condition/echo modifiers that materially change environment, enemies, encounters and rewards.
 - Real enemy framework, enemy archetypes, AI, navigation, telegraphs, attacks, hit/death states and drops.
 - Combat encounter and boss progression; current targets are grouped training dummies only, not autonomous enemies. The sandbox half-circle formation and overhead health bars are test presentation, not production encounter or enemy UI.
-- Implement Dash Strike and populate the three still-empty slots. Dash Strike remains an exclusive action and must remain unavailable until Whirlwind finishes. Add background buff/AoE/DoT execution, skill definitions, unlock/equip flow, resource costs and slot reassignment.
+- Implement Dash Strike and populate the three still-empty slots. Dash Strike remains an exclusive action and must not overlap another skill's committed hit phase; movement/basic attack may cancel only the post-impact recovery. Add background buff/AoE/DoT execution, skill definitions, unlock/equip flow, resource costs and slot reassignment.
 - Inventory, equipment slots, item affixes, loot tables, pickups and reward flow.
 - Enemy/loot rewards and return-to-hub loop.
 - Local character/world persistence, save versioning, import/export.

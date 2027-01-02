@@ -1344,8 +1344,8 @@ export class GameScene {
   private updatePlayerMovement(deltaSeconds: number) {
     const player = this.playerCharacter;
     if (this.developerMode || !player || deltaSeconds <= 0) return;
-    // Mouse & Keyboard normally uses cursor steering, but WASD is available
-    // alongside mouse aiming while Cleave is held.
+    // Mouse & Keyboard normally uses cursor steering, but WASD remains active
+    // alongside Cleave aim and its committed hit/recovery phase.
     const keyboardMovement = this.controlSettings.desktopProfile === 'keyboard-only'
       || this.cleaveAimActive || this.cleaveKeyboardMovementActive || player.isCleaveActive;
     const hasKeyboardMove = keyboardMovement && ['w', 'a', 's', 'd'].some(key => this.heldKeys.has(key));

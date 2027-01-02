@@ -145,7 +145,7 @@ This is the concise decision record for choices that future implementation work 
 
 ## ADR-018 — Whirlwind is a mobile, non-targeted circular strike
 
-**Decision:** Implement Whirlwind as a quick single spin that resolves one 360° area hit, deals 1.0× basic-attack base damage to each target within its 3.2 m radius, matching the radius of the entrance-room half-circle dummy formation, and allows the knight to keep moving at normal speed. Do not acquire, face or retain a soft-lock target for this skill. Keep it in the exclusive skill-action category so basic attacks and other exclusive skills cannot overlap it.
+**Decision:** Implement Whirlwind as a quick single spin that resolves one 360° area hit, deals 1.0× basic-attack base damage to each target within its 3.2 m radius, matching the radius of the entrance-room half-circle dummy formation, and allows the knight to keep moving at normal speed. Do not acquire, face or retain a soft-lock target for this skill. Keep it in the exclusive skill-action category so other exclusive skills cannot overlap its committed hit; movement or basic attack may cancel its post-impact recovery.
 
 **Reason:** Whirlwind is intended as a movement-compatible close-quarters option rather than a second committed directional attack. A full-circle hit and no target assistance make positioning and movement input the player's responsibility.
 

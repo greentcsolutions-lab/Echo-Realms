@@ -277,7 +277,7 @@ export class PlayerCharacter {
     return this.activeSkillId === 'cleave';
   }
 
-  /** Exclusive actions normally lock movement; Whirlwind is deliberately mobile. */
+  /** Cleave unlocks movement after impact; Whirlwind allows movement throughout. */
   get isMovementLocked() {
     return this.attackLocked && !this.activeSkillAllowsMovement;
   }
@@ -292,7 +292,7 @@ export class PlayerCharacter {
       && this.skillCooldowns.isReady(skillId);
   }
 
-  /** Stop a basic attack and return to idle while the player holds a skill-aim input. */
+  /** Interrupt a basic swing and hand locomotion back to live input for skill aiming. */
   prepareForSkillAim() {
     if (!this.loaded || this.skillActionLock.isExclusiveActive) return false;
     this.interruptBasicAttack();
@@ -379,7 +379,7 @@ export class PlayerCharacter {
   private interruptBasicAttack() {
     // A skill replaces the interrupted basic swing; do not carry its unused
     // attack cadence into the skill's recovery and create a second dead pause.
-    if (this.attackLocked && !this.activeSkillId) this.basicAttackCooldownRemainingSeconds = 0;
+    this.basicAttackCooldownRemainingSeconds = 0;
     this.attackAction?.stop();
     if (this.activeAction === this.attackAction) this.activeAction = null;
     this.attackLocked = false;
