@@ -201,7 +201,7 @@ export class GameScene {
     this.attackOnArrival = false;
   }
 
-  /** Begin held directional aiming. Touch uses a second pointer on the right half of the game view. */
+  /** Begin held directional aiming. Touch uses the captured pointer held on the Cleave HUD button. */
   beginCleaveAim(mode: 'mouse' | 'touch') {
     const player = this.playerCharacter;
     if (this.developerMode || !player || this.cleaveAimActive || !player.canActivateExclusiveSkill('cleave')) return false;
