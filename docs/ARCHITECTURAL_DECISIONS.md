@@ -114,3 +114,12 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** Committed attacks and dashes should not overlap or be cancelled by another skill, while long-lived effects should not unnecessarily prevent the player from using an active ability. Skills also take priority over basic attacks and cancel the movement/attack intents already in progress when they begin.
 
 **Implication:** Keep action ownership in `src/world/combat/SkillActionLock.ts`; let PlayerCharacter own animation completion and lock release, and let GameScene clear input/navigation intents. Keep cooldowns keyed by skill ID rather than HUD slot ID, and keep cooldown time independent of animation playback speed. The policy is implemented; only Cleave currently exercises it. Whirlwind, Dash Strike and background-effect execution remain deferred.
+
+
+## ADR-015 — Prefer the nearest in-range target for ordinary basic attacks
+
+**Decision:** Re-evaluate the basic-attack target on each swing. Unless the player is actively using click-to-attack approach on a specific target, choose the nearest combat target already inside basic-attack range before considering a previous soft-lock or a more distant engagement target.
+
+**Reason:** A sticky soft-lock must not make the character turn away from a nearby target and attack a farther one. Explicit target clicks are intentional player selection and should remain authoritative while their approach/attack intent is active.
+
+**Implication:** Keep target choice in GameScene, apply the same priority rule both when starting the attack and when resolving its animation-timed impact, and regression-test switching from a previously selected dummy to a closer in-range dummy. The current training-dummy positions are also spread farther apart to make the solo, row and open half-circle formations easier to read and enter.
