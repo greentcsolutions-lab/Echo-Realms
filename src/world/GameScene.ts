@@ -366,6 +366,31 @@ export class GameScene {
     }
   }
 
+  /** Whirlwind hits every nearby target once in a full 360-degree radius. */
+  private resolvePlayerWhirlwind() {
+    const player = this.playerCharacter;
+    if (!player || this.realmIndex === 2) return;
+    const range = 3.0;
+    const baseDamage = Math.max(1, Math.round(20 * player.stats.getSnapshot().physicalDamageMultiplier));
+
+    for (const target of this.getCombatTargets()) {
+      const distance = Math.hypot(target.position.x - player.position.x, target.position.z - player.position.z);
+      if (distance > range || distance < 0.001) continue;
+
+      const targetStats = target.userData.characterStats as CharacterStats | undefined;
+      if (!targetStats) continue;
+      const critical = Math.random() < 0.10;
+      const damage = critical ? Math.round(baseDamage * 2) : baseDamage;
+      const dealt = targetStats.takeDamage(damage);
+      if (targetStats.getSnapshot().currentHealth <= 0) targetStats.restoreFullHealth();
+      if (target instanceof THREE.Group) {
+        this.triggerDummyHit(target);
+        this.spawnDamageNumber(target, dealt || damage, critical);
+      }
+      if (critical) this.triggerCameraShake(0.5, 0.24);
+    }
+  }
+
   private getCombatTargets(): THREE.Object3D[] {
     if (this.realmIndex === 2) return [];
     return this.trainingDummies.filter(target => target.userData.combatTarget === true);
@@ -415,7 +440,7 @@ export class GameScene {
   setVirtualJoystick(x: number, y: number) {
     const nextX = THREE.MathUtils.clamp(x, -1, 1);
     const nextY = THREE.MathUtils.clamp(y, -1, 1);
-    if (this.playerCharacter?.isUsingExclusiveSkill) {
+    if (this.playerCharacter?.isMovementLocked) {
       this.virtualStickSuppressedUntilNeutral = nextX * nextX + nextY * nextY > 0.0001;
       this.virtualStick.set(0, 0);
       return;
@@ -441,33 +466,51 @@ export class GameScene {
     }));
   }
 
-  /** Activate an equipped skill. Exclusive skills interrupt movement and attacks. */
+  /** Route an equipped skill through its action policy and skill-specific movement rules. */
   requestSkillSlot(slotIndex: SkillSlotIndex) {
     const player = this.playerCharacter;
     if (this.developerMode || !player) return false;
     const slot = SKILL_SLOT_BINDINGS.find(entry => entry.index === slotIndex);
-    if (!slot?.skillId || slot.skillId !== 'cleave' || !player.canActivateExclusiveSkill(slot.skillId)) return false;
+    if (!slot?.skillId || !player.canActivateExclusiveSkill(slot.skillId)) return false;
 
-    // Consume existing movement, target-approach and attack intents only once
-    // the skill has passed its action-lock and cooldown checks.
-    this.attackHeld = false;
-    this.heldKeys.clear();
-    this.virtualStickSuppressedUntilNeutral = this.virtualStick.lengthSq() > 0.0001;
-    this.virtualStick.set(0, 0);
-    this.mouseMoveHeld = false;
-    this.mouseSteerDirection.set(0, 0, 0);
-    this.moveTarget = null;
-    this.moveWaypoints.length = 0;
-    this.targetApproachTarget = null;
-    this.attackOnArrival = false;
-
-    const target = this.getNearestCombatTarget(GameScene.SOFT_LOCK_RANGE);
-    if (target) {
-      const dx = target.position.x - player.position.x;
-      const dz = target.position.z - player.position.z;
-      player.setFacing(Math.atan2(dx, dz));
+    if (slot.skillId === 'whirlwind') {
+      // Whirlwind never acquires or faces a soft-locked target. Keep ordinary
+      // movement input/pathing intact, but cancel any target-approach intent.
+      this.attackHeld = false;
+      this.selectedAttackTarget = null;
+      if (this.targetApproachTarget) {
+        this.moveTarget = null;
+        this.moveWaypoints.length = 0;
+      }
+      this.targetApproachTarget = null;
+      this.attackOnArrival = false;
+      return player.activateWhirlwind(slot.skillId, () => this.resolvePlayerWhirlwind());
     }
-    return player.activateCleave(slot.skillId, () => this.resolvePlayerCleave());
+
+    if (slot.skillId === 'cleave') {
+      // Cleave is a committed forward attack: consume movement and face its
+      // nearby soft-lock target as before.
+      this.attackHeld = false;
+      this.heldKeys.clear();
+      this.virtualStickSuppressedUntilNeutral = this.virtualStick.lengthSq() > 0.0001;
+      this.virtualStick.set(0, 0);
+      this.mouseMoveHeld = false;
+      this.mouseSteerDirection.set(0, 0, 0);
+      this.moveTarget = null;
+      this.moveWaypoints.length = 0;
+      this.targetApproachTarget = null;
+      this.attackOnArrival = false;
+
+      const target = this.getNearestCombatTarget(GameScene.SOFT_LOCK_RANGE);
+      if (target) {
+        const dx = target.position.x - player.position.x;
+        const dz = target.position.z - player.position.z;
+        player.setFacing(Math.atan2(dx, dz));
+      }
+      return player.activateCleave(slot.skillId, () => this.resolvePlayerCleave());
+    }
+
+    return false;
   }
 
   requestAttack() {
@@ -522,7 +565,7 @@ export class GameScene {
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
     const key = event.key.toLowerCase();
-    if (this.playerCharacter?.isUsingExclusiveSkill && ['w', 'a', 's', 'd'].includes(key)) {
+    if (this.playerCharacter?.isMovementLocked && ['w', 'a', 's', 'd'].includes(key)) {
       event.preventDefault();
       return;
     }
@@ -590,7 +633,7 @@ export class GameScene {
 
   /** Sample the held cursor every frame and steer in its current ground-plane direction. */
   private updateHeldMouseMovement() {
-    if (!this.mouseMoveHeld || this.mousePointerId === null || this.developerMode || !this.playerCharacter || this.playerCharacter.isUsingExclusiveSkill) {
+    if (!this.mouseMoveHeld || this.mousePointerId === null || this.developerMode || !this.playerCharacter || this.playerCharacter.isMovementLocked) {
       this.mouseSteerDirection.set(0, 0, 0);
       return;
     }
@@ -645,7 +688,7 @@ export class GameScene {
 
   private canvasPointerDown = (event: PointerEvent) => {
     if (event.button !== 0 || event.pointerType !== 'mouse' || this.developerMode
-      || this.controlSettings.desktopProfile !== 'mouse-keyboard' || this.playerCharacter?.isUsingExclusiveSkill) return;
+      || this.controlSettings.desktopProfile !== 'mouse-keyboard' || this.playerCharacter?.isMovementLocked) return;
     const canvas = this.renderer.domElement;
     canvas.setPointerCapture(event.pointerId);
     this.mousePointerId = event.pointerId;
@@ -1041,8 +1084,8 @@ export class GameScene {
       this.moveTarget = null;
       this.moveWaypoints.length = 0;
     }
-    if (player.isAttacking && !player.canCancelAttack) return;
-    if (player.isAttacking && player.canCancelAttack) {
+    if (player.isMovementLocked && player.isAttacking && !player.canCancelAttack) return;
+    if (player.isMovementLocked && player.isAttacking && player.canCancelAttack) {
       const hasMoveIntent = hasDirectMove || this.moveTarget !== null || this.moveWaypoints.length > 0
         || Boolean(targetIsValid && target && this.targetDistance(target) > GameScene.ATTACK_RANGE);
       if (hasMoveIntent) player.cancelAttack();

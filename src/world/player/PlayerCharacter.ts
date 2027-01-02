@@ -24,6 +24,13 @@ export class PlayerCharacter {
   private runAction: THREE.AnimationAction | null = null;
   private attackAction: THREE.AnimationAction | null = null;
   private cleaveAction: THREE.AnimationAction | null = null;
+  private whirlwindAction: THREE.AnimationAction | null = null;
+  private model: THREE.Object3D | null = null;
+  private activeSkillAllowsMovement = false;
+  private whirlwindSpinModel: THREE.Object3D | null = null;
+  private whirlwindSpinStartY = 0;
+  private whirlwindSpinElapsedSeconds = 0;
+  private readonly whirlwindSpinDurationSeconds = 0.72;
   private activeSkillAction: THREE.AnimationAction | null = null;
   private activeSkillId: string | null = null;
   private activeSkillImpactHandler: (() => void) | null = null;
@@ -106,6 +113,7 @@ export class PlayerCharacter {
         }
 
         const model = gltf.scene;
+        this.model = model;
         model.name = 'Knight_Model';
         model.updateMatrixWorld(true);
         const initialBounds = new THREE.Box3().setFromObject(model);
@@ -137,15 +145,17 @@ export class PlayerCharacter {
         const runClip = gltf.animations.find(clip => /run/i.test(clip.name));
         const attackClip = gltf.animations.find(clip => /melee.*attack|attack.*slice/i.test(clip.name));
         const cleaveClip = gltf.animations.find(clip => /cleave|heavy.*attack|great.*swing|overhead.*attack|power.*slash/i.test(clip.name));
+        const whirlwindClip = gltf.animations.find(clip => /whirlwind|spin|360|twirl/i.test(clip.name));
         this.idleAction = idleClip ? this.mixer.clipAction(idleClip) : null;
         this.walkAction = walkClip ? this.mixer.clipAction(walkClip) : null;
         this.runAction = runClip ? this.mixer.clipAction(runClip) : null;
         this.attackAction = attackClip ? this.mixer.clipAction(attackClip) : null;
         this.cleaveAction = cleaveClip ? this.mixer.clipAction(cleaveClip) : null;
+        this.whirlwindAction = whirlwindClip ? this.mixer.clipAction(whirlwindClip) : null;
         this.activeAction = this.idleAction ?? this.walkAction ?? this.runAction;
         this.activeAction?.reset().fadeIn(0.18).play();
         this.loaded = true;
-        this.onStatus(`Player: Knight ready · ${idleClip ? 'idle' : 'no idle'} / ${walkClip ? 'walk' : 'no walk'} / ${runClip ? 'run' : 'no run'} / ${attackClip ? 'attack ready' : 'no attack clip'} / ${cleaveClip ? 'cleave clip ready' : 'cleave uses heavy fallback'} · ${gltf.animations.length} clips`);
+        this.onStatus(`Player: Knight ready · ${idleClip ? 'idle' : 'no idle'} / ${walkClip ? 'walk' : 'no walk'} / ${runClip ? 'run' : 'no run'} / ${attackClip ? 'attack ready' : 'no attack clip'} / ${cleaveClip ? 'cleave clip ready' : 'cleave uses heavy fallback'} / ${whirlwindClip ? 'whirlwind clip ready' : 'whirlwind uses procedural spin'} · ${gltf.animations.length} clips`);
       },
       undefined,
       error => {
@@ -245,9 +255,14 @@ export class PlayerCharacter {
     return this.skillActionLock.isExclusiveActive;
   }
 
+  /** Exclusive actions normally lock movement; Whirlwind is deliberately mobile. */
+  get isMovementLocked() {
+    return this.attackLocked && !this.activeSkillAllowsMovement;
+  }
+
   /** Check readiness before GameScene interrupts current movement or inputs. */
   canActivateExclusiveSkill(skillId: string) {
-    return this.loaded && Boolean(this.cleaveAction || this.attackAction)
+    return this.loaded && Boolean(this.whirlwindAction || this.cleaveAction || this.attackAction)
       && this.skillActionLock.canStart('exclusive')
       && this.skillCooldowns.isReady(skillId);
   }
@@ -284,6 +299,43 @@ export class PlayerCharacter {
     return true;
   }
 
+  /**
+   * Execute one quick 360-degree Whirlwind hit. Movement remains available at
+   * normal player speed; target selection and facing are intentionally untouched.
+   * Prefer an authored spin clip, otherwise rotate the model once over 0.72 s
+   * while playing the available sword-attack clip.
+   */
+  activateWhirlwind(skillId: string, onImpact: () => void) {
+    if (!this.canActivateExclusiveSkill(skillId)) return false;
+    const action = this.whirlwindAction ?? this.attackAction ?? this.cleaveAction;
+    if (!action || !this.skillActionLock.acquire(skillId, 'exclusive')) return false;
+
+    this.interruptBasicAttack();
+    this.activeSkillId = skillId;
+    this.activeSkillAction = action;
+    this.activeSkillImpactHandler = onImpact;
+    this.activeSkillImpactFraction = 0.48;
+    this.activeSkillAllowsMovement = true;
+    this.startSkillCooldown(skillId, 4.0);
+    this.attackLocked = true;
+    this.attackCancelable = false;
+    this.attackImpactTriggered = false;
+    this.trailSamples.length = 0;
+    this.updateTrailGeometry();
+
+    this.whirlwindSpinElapsedSeconds = 0;
+    this.whirlwindSpinModel = this.whirlwindAction ? null : this.model;
+    this.whirlwindSpinStartY = this.model?.rotation.y ?? 0;
+    action.reset();
+    action.setEffectiveTimeScale(action.getClip().duration / this.whirlwindSpinDurationSeconds);
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.fadeIn(0.045).play();
+    this.activeAction?.fadeOut(0.045);
+    this.activeAction = action;
+    return true;
+  }
+
   /** An exclusive skill interrupts an ordinary attack, including its recovery. */
   private interruptBasicAttack() {
     this.attackAction?.stop();
@@ -301,6 +353,10 @@ export class PlayerCharacter {
     // LoopOnce + clampWhenFinished holds the final pose; fade it out before
     // returning to locomotion so the completed skill cannot remain blended in.
     this.activeSkillAction?.fadeOut(0.08);
+    if (this.whirlwindSpinModel) this.whirlwindSpinModel.rotation.y = this.whirlwindSpinStartY;
+    this.whirlwindSpinModel = null;
+    this.whirlwindSpinElapsedSeconds = 0;
+    this.activeSkillAllowsMovement = false;
     this.activeSkillId = null;
     this.activeSkillAction = null;
     this.activeSkillImpactHandler = null;
@@ -487,6 +543,11 @@ export class PlayerCharacter {
     // speed continuously rather than only when switching idle/walk/run clips.
     this.syncLocomotionTimeScale();
     this.mixer?.update(deltaSeconds);
+    if (this.whirlwindSpinModel) {
+      this.whirlwindSpinElapsedSeconds = Math.min(this.whirlwindSpinDurationSeconds, this.whirlwindSpinElapsedSeconds + deltaSeconds);
+      const progress = this.whirlwindSpinElapsedSeconds / this.whirlwindSpinDurationSeconds;
+      this.whirlwindSpinModel.rotation.y = this.whirlwindSpinStartY + Math.PI * 2 * progress;
+    }
     // Sample continuously during the actual swing, not at the impact event.
     const currentSwingAction = this.activeSkillId ? this.activeSkillAction : this.attackAction;
     if (this.attackLocked && currentSwingAction?.isRunning()) {
@@ -544,6 +605,10 @@ export class PlayerCharacter {
     this.runAction = null;
     this.attackAction = null;
     this.cleaveAction = null;
+    this.whirlwindAction = null;
+    this.model = null;
+    this.whirlwindSpinModel = null;
+    this.activeSkillAllowsMovement = false;
     this.activeSkillAction = null;
     this.activeSkillId = null;
     this.activeSkillImpactHandler = null;

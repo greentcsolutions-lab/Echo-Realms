@@ -31,15 +31,15 @@ npm run preview
 - Modular environment geometry, floor chunks, exposed-edge wall runs, portal and biome ground.
 - X/Z collision world with walkable regions, solid boundaries, configurable collision profiles, continuous held-cursor movement and collision-aware target approach around generated-map corners.
 - Knight GLB player with idle/walk/run/attack animation selection, procedural sword, swing trail and collision-aware movement.
-- Basic-attack and Cleave test loop in a fixed entrance-room layout: one solo dummy, a row of three and an entrance-open half-circle of six, all positioned in side bays outside the clear main-route lane. Basic attacks only damage targets within 2.4 m; Cleave has a 3.0 m forward-arc range. Each dummy has independent health and hit feedback.
+- Basic-attack, Cleave and Whirlwind test loop in a fixed entrance-room layout: one solo dummy, a row of three and an entrance-open half-circle of six, all positioned in side bays outside the clear main-route lane. Basic attacks only damage targets within 2.4 m; Cleave has a 3.0 m forward-arc range. Each dummy has independent health and hit feedback.
 - Character attributes, derived stats, XP/level progression and attribute allocation.
 - Developer-only free stat overrides, grouped under Settings > Developer.
 - Unified Settings menu with selectable desktop Mouse & Keyboard / Keyboard Only profiles, optional click-to-attack, nested graphics options, fullscreen and camera zoom actions.
-- Five active-skill HUD slots with profile-specific Q/W/E/R/T or I/O/J/K/L desktop bindings; Cleave is the first playable skill in slot 1 and can hit multiple training targets in its forward arc. Space basic attack and mobile joystick/touch controls remain available.
+- Five active-skill HUD slots with profile-specific Q/W/E/R/T or I/O/J/K/L desktop bindings; Cleave occupies slot 1 and Whirlwind slot 2. Cleave hits a forward arc; Whirlwind makes one 360° hit while allowing normal-speed movement and never auto-targeting. Space basic attack and mobile joystick/touch controls remain available.
 - Versioned, serializable level definition with structural and entry-to-exit route validation.
 - A non-gameplay asset inspection gallery accessible as the third GameScene world index.
 
-This is a working prototype foundation, not yet a complete action RPG. In particular, the training dummy is not enemy AI; Cleave is an initial skill prototype, while Whirlwind, Dash Strike, background buffs/AoE/DoT skills, skill unlock/equip flow, inventory/equipment, loot, saves, Echo Gate word combinations, encounters and bosses are not implemented in the inspected runtime.
+This is a working prototype foundation, not yet a complete action RPG. In particular, the training dummy is not enemy AI; Cleave and Whirlwind are initial skill prototypes, while Dash Strike, background buffs/AoE/DoT skills, skill unlock/equip flow, inventory/equipment, loot, saves, Echo Gate word combinations, encounters and bosses are not implemented in the inspected runtime.
 
 ## Visual direction
 

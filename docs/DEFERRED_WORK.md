@@ -8,7 +8,7 @@ This file records work that is intentionally not part of the current implementat
 - Data-driven realm/condition/echo modifiers that materially change environment, enemies, encounters and rewards.
 - Real enemy framework, enemy archetypes, AI, navigation, telegraphs, attacks, hit/death states and drops.
 - Combat encounter and boss progression; current targets are grouped training dummies only, not autonomous enemies. The sandbox half-circle formation and overhead health bars are test presentation, not production encounter or enemy UI.
-- Implement the remaining active skills, especially Whirlwind and Dash Strike, and populate the four still-empty slots. Both are exclusive actions; Dash must remain unavailable until Whirlwind finishes. Add background buff/AoE/DoT execution, skill definitions, unlock/equip flow, resource costs and slot reassignment.
+- Implement Dash Strike and populate the three still-empty slots. Dash Strike remains an exclusive action and must remain unavailable until Whirlwind finishes. Add background buff/AoE/DoT execution, skill definitions, unlock/equip flow, resource costs and slot reassignment.
 - Inventory, equipment slots, item affixes, loot tables, pickups and reward flow.
 - Enemy/loot rewards and return-to-hub loop.
 - Local character/world persistence, save versioning, import/export.
@@ -28,7 +28,7 @@ This file records work that is intentionally not part of the current implementat
 - Shared damage/mitigation contract, status effects, crowd control and damage types.
 - Expand ability execution beyond the Cleave prototype: per-skill authored animation coverage, damage windows, multi-target enemy hit detection against real enemy actors (the current multi-target query is exercised by grouped training dummies), interruption/cancellation rules, and background buff/AoE/DoT execution. Preserve animation-independent cooldown timing.
 - Robust handling for missing/alternate character rigs and animation naming conventions.
-- Combat animation timing, Cleave hit windows, exclusive-skill lock release, background-skill coexistence, both desktop profiles, mouse/joystick interruption and basic-attack interruption tests across device frame rates.
+- Combat animation timing, Cleave and Whirlwind hit windows, exclusive-skill lock release, Whirlwind movement continuity and no-auto-target behavior, background-skill coexistence, both desktop profiles, mouse/joystick interruption and basic-attack interruption tests across device frame rates.
 
 ## Mobile and presentation
 

@@ -45,7 +45,7 @@ This is a combat-sandbox proof of attack timing and feedback. It is not a comple
 
 ## Active-skill HUD, Cleave and action priority
 
-**Implemented in source: Cleave is the first playable active-skill prototype.** The Playing Mode HUD retains five slots and the two existing desktop control profiles. Slot 1 is equipped with Cleave; slots 2–5 remain empty and disabled. Mouse & Keyboard activates slot 1 with Q; Keyboard Only activates it with I. The remaining slots retain their existing Q/W/E/R/T and I/O/J/K/L profile maps. Space remains the keyboard basic-attack binding in both profiles, and mobile continues to use the touch HUD and virtual joystick.
+**Implemented in source: Cleave and Whirlwind are the first two playable active-skill prototypes.** The Playing Mode HUD retains five slots and the two existing desktop control profiles. Slot 1 is equipped with Cleave and slot 2 with Whirlwind; slots 3–5 remain empty and disabled. Mouse & Keyboard activates slot 1 with Q and slot 2 with W; Keyboard Only activates them with I and O. The remaining slots retain their existing Q/W/E/R/T and I/O/J/K/L profile maps. Space remains the keyboard basic-attack binding in both profiles, and mobile continues to use the touch HUD and virtual joystick.
 
 `src/world/combat/SkillSlots.ts` is the single source of truth for slot indices, profile-specific keys and equipped skill metadata. Cooldown timers are keyed by the actual skill ID (for example, `cleave`), not by the HUD slot ID. Moving an ability between slots therefore preserves its cooldown identity. React renders the slot and numeric cooldown overlay; GameScene routes profile-specific keyboard and HUD activation; PlayerCharacter owns skill animation, cooldown and action-lock state.
 
@@ -59,6 +59,12 @@ Cleave is a forward-facing sword sweep intended to hit multiple targets in a sho
 - The character loader prefers an authored clip whose name matches Cleave/heavy-swing patterns. If none exists, it uses the basic sword clip at 0.84× playback speed and a wider warm-gold sword trail. This fallback distinguishes the skill without assuming the current GLB contains a dedicated Cleave animation.
 - The combat sandbox begins in a fixed 36 × 36 m (9 × 9 tile) entrance chamber. Its ten training dummies use a fixed pattern in two side bays: the solo target and entrance-open half-circle of six sit on one side, and the wider-spaced row of three sits on the other. All dummy footprints are kept outside the 12 m main-route corridor with a 0.75 m buffer, leaving the route to the next room clear. The chamber is authored in the tile topology and rotates with the generated map; the remaining realm stays procedural. The half-circle's curved line faces away from the entrance, leaving a clear approach opening for the player from its side bay. Every dummy is registered as an independent combat target with its own health bar, health, hit flash/reaction and damage-number origin. Health bars billboard above each dummy and update as its health changes. Cleave evaluates each target independently, so one swing can damage several targets inside its range and widened forward arc. These remain test dummies, not an enemy roster or enemy AI.
 
+### Whirlwind behavior
+
+Whirlwind is a quick, single 360° spin with one damage-resolution event per activation. It checks every combat target within a 3.0-world-unit radius around the knight at the impact frame; each qualifying target can be damaged only once by that activation. Damage uses the normal 20-point basic-attack base (1.0×), the physical-damage multiplier, and the existing 10% critical chance / 2× critical multiplier. It has a 4-second base cooldown, modified by Cooldown Reduction.
+
+Whirlwind does not query, acquire, face or retain a soft-lock target. It leaves the knight's facing and movement intent alone. Keyboard, joystick and held-mouse movement continue through the skill at the normal move-speed calculation, with collision resolution unchanged. A dedicated Whirlwind/spin animation is used when the GLB provides one; otherwise the available sword attack clip is paired with one procedural 360° model rotation over 0.72 seconds. The sword trail continues to sample during the animation. Dash Strike and other exclusive skills remain blocked until the Whirlwind action finishes, and basic attacks remain blocked during the spin.
+
 ### Action priority and interruption
 
 Exclusive skills take priority over basic attacks and ordinary movement:
@@ -68,7 +74,7 @@ Exclusive skills take priority over basic attacks and ordinary movement:
 4. Movement input held before skill activation is cleared. A joystick already held must return to neutral before it can provide movement again. New movement input is ignored during the skill; the player must issue movement again after completion.
 5. Background skills (buffs and persistent AoE/DoT effects) are intended not to occupy the exclusive action lock, allowing them to coexist with an exclusive action. Their actual gameplay execution is future work.
 
-`src/world/combat/SkillActionLock.ts` expresses the distinction between **exclusive** and **background** skill actions. Cleave uses exclusive mode. Whirlwind and Dash Strike should also use exclusive mode; therefore Dash cannot start while Whirlwind is executing. Future buffs and persistent AoE/DoT skills may use background mode. The lock policy is implemented, but those additional abilities are not playable yet.
+`src/world/combat/SkillActionLock.ts` expresses the distinction between **exclusive** and **background** skill actions. Cleave uses exclusive mode. Whirlwind uses exclusive mode while explicitly allowing movement; therefore Dash Strike cannot start while Whirlwind is executing. Future buffs and persistent AoE/DoT skills may use background mode. The lock policy is implemented, but those additional abilities are not playable yet.
 
 `PlayerCharacter` owns animation playback, cooldown timers and the exclusive action lock. `GameScene` owns input interruption, target-facing and hit resolution while preserving both current desktop control profiles and mouse-navigation behavior. Cooldown duration remains independent of animation playback speed.
 
@@ -101,6 +107,6 @@ Free stat overrides are gated by Developer Mode both in the UI and in `GameScene
 1. Replace or complement the grouped training dummies with the first actual enemy archetype and a data-driven enemy interface.
 2. Define damage application and mitigation as a shared combat contract before adding more targets.
 3. Add enemy detection, approach, telegraph, attack, hit, stagger and death states.
-4. Implement Whirlwind and Dash Strike as exclusive skills using `SkillActionLock`; preserve the rule that Dash cannot start until Whirlwind finishes. Add buffs and persistent AoE/DoT as background skills.
+4. Implement Dash Strike as an exclusive skill using `SkillActionLock`; preserve the rule that Dash cannot start until Whirlwind finishes. Add buffs and persistent AoE/DoT as background skills.
 5. Add automated tests for stat formulas, XP thresholds, attack timing and cooldown calculations.
 6. Add hit/miss/crit feedback and movement/attack interruption tests across keyboard and touch.
