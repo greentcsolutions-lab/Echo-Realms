@@ -283,10 +283,10 @@ export class GameScene {
       this.scene.add(dummy);
     };
 
-    addTrainingDummy(2.8, 0); // Original solo dummy.
-    for (const offset of [-1.65, 0, 1.65]) addTrainingDummy(7.4, offset); // Three in a row.
-    const halfCircleCenter = 13.2;
-    const halfCircleRadius = 2.65;
+    addTrainingDummy(3.2, 0); // Original solo dummy.
+    for (const offset of [-2.8, 0, 2.8]) addTrainingDummy(8.8, offset); // Three with wider lateral spacing.
+    const halfCircleCenter = 16.2;
+    const halfCircleRadius = 3.2;
     for (let i = 0; i < 6; i++) {
       const angle = THREE.MathUtils.degToRad(-90 + i * 36);
       const forwardOffset = Math.cos(angle) * halfCircleRadius;
@@ -299,11 +299,9 @@ export class GameScene {
   private resolvePlayerAttack() {
     const player = this.playerCharacter;
     if (!player || this.realmIndex === 2) return;
-    const selected = this.selectedAttackTarget && this.getCombatTargets().includes(this.selectedAttackTarget)
-      && this.targetDistance(this.selectedAttackTarget) <= GameScene.ATTACK_RANGE
-      ? this.selectedAttackTarget : null;
-    const target = selected ?? this.getNearestCombatTarget(GameScene.ATTACK_RANGE);
+    const target = this.getBasicAttackTarget();
     if (!target) return;
+    this.selectedAttackTarget = target;
     const baseDamage = Math.max(1, Math.round(20 * player.stats.getSnapshot().physicalDamageMultiplier));
     const critical = Math.random() < 0.10;
     const damage = critical ? Math.round(baseDamage * 2) : baseDamage;
@@ -368,6 +366,28 @@ export class GameScene {
       if (distance < nearestDistance) { nearest = target; nearestDistance = distance; }
     }
     return nearest;
+  }
+
+  /**
+   * Resolve the basic-attack target at each swing, not by preserving a stale
+   * soft-lock. Explicit click-to-attack approach remains authoritative; normal
+   * attacks prefer the closest target already in hit range.
+   */
+  private getBasicAttackTarget() {
+    const targets = this.getCombatTargets();
+    const approachTarget = this.targetApproachTarget;
+    if (approachTarget && targets.includes(approachTarget)
+      && this.targetDistance(approachTarget) <= GameScene.ATTACK_RANGE) {
+      return approachTarget;
+    }
+
+    const nearestInRange = this.getNearestCombatTarget(GameScene.ATTACK_RANGE);
+    if (nearestInRange) return nearestInRange;
+
+    const selected = this.selectedAttackTarget && targets.includes(this.selectedAttackTarget)
+      && this.targetDistance(this.selectedAttackTarget) <= GameScene.SOFT_LOCK_RANGE
+      ? this.selectedAttackTarget : null;
+    return selected ?? this.getNearestCombatTarget(GameScene.SOFT_LOCK_RANGE);
   }
 
   private targetDistance(target: THREE.Object3D) {
@@ -447,10 +467,9 @@ export class GameScene {
       this.moveTarget = null;
       this.moveWaypoints.length = 0;
     }
-    if (!this.selectedAttackTarget || !this.getCombatTargets().includes(this.selectedAttackTarget)) {
-      this.selectedAttackTarget = this.getNearestCombatTarget(GameScene.SOFT_LOCK_RANGE);
-    }
-    // Soft-lock is an aiming aid only. It never gates the attack animation.
+    // Re-evaluate every swing so a stale soft-lock cannot pull the knight
+    // away from a closer dummy already inside basic-attack range.
+    this.selectedAttackTarget = this.getBasicAttackTarget();
     if (this.selectedAttackTarget) {
       const dx = this.selectedAttackTarget.position.x - this.playerCharacter.position.x;
       const dz = this.selectedAttackTarget.position.z - this.playerCharacter.position.z;
