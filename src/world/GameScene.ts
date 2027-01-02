@@ -226,7 +226,10 @@ export class GameScene {
   private updateSkillAimIndicator() {
     const player = this.playerCharacter;
     const surfaces = this.groundSurfaceSystem;
-    if (!this.skillAimActive || !player || !surfaces) return;
+    if (!this.skillAimActive || !player || !surfaces || this.skillAimIndicator.children.length === 0) {
+      this.skillAimIndicator.visible = false;
+      return;
+    }
     const sample = surfaces.sampleAt(player.position.x, player.position.z, player.groundSurfaceId);
     if (!sample) {
       this.skillAimIndicator.visible = false;
@@ -736,7 +739,7 @@ export class GameScene {
     const definition = getSkillDefinition(slot?.skillId);
     if (!slot?.skillId || !definition || !player.canActivateSkill(slot.skillId)) return false;
     const input = source === 'touch' ? definition.aim.touch
-      : source === 'keyboard' && this.controlSettings.desktopProfile === 'keyboard-only' ? definition.aim.keyboardOnly
+      : this.controlSettings.desktopProfile === 'keyboard-only' ? definition.aim.keyboardOnly
       : definition.aim.mouseKeyboard;
     if (input === 'auto-target') return this.activateSkillWithAutoTarget(slot.skillId);
     if (input === 'world-pointer' || input === 'relative-drag') return false;
