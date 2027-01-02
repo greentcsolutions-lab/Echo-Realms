@@ -151,6 +151,14 @@ This is the concise decision record for choices that future implementation work 
 
 **Implication:** `PlayerCharacter` must distinguish movement lock from exclusive-action lock. `GameScene` must preserve movement input and collision resolution while Whirlwind runs, while bypassing soft-lock/target-approach logic for its activation and hit resolution. Keep one animation-timed damage pass per activation; do not convert it into repeated ticks. Prefer an authored spin clip when available and retain the procedural one-turn fallback. Dash Strike must still wait for the exclusive action lock to release.
 
+## ADR-019 — Keep active-skill presentation focused on the sword ribbon
+
+**Decision:** Keep basic-attack feedback restrained and make Cleave/Whirlwind readable through the weapon trail alone. Both active skills use the existing sword-tip ribbon renderer with exactly twice the basic-attack ribbon half-width and a brighter warm-gold color. Do not render skill-specific crescent meshes, ground sweeps, rings, blade bands, particles or confirmed-hit camera impulses for now. Preserve critical-hit feedback.
+
+**Reason:** The additional skill shapes have not been visually reliable in the current isometric presentation and have made it harder to tune the sword animation. A single trail tied directly to the weapon motion is easier to read and remains spatially consistent with the knight's actual swing.
+
+**Implication:** Keep trail sampling and geometry in `PlayerCharacter`; do not add separate skill VFX meshes unless a future visual pass is explicitly requested. Keep skill damage callbacks, animation timing, range, damage, cooldown, movement and action-lock behavior independent from presentation. The doubled ribbon width is a presentation multiplier, not a gameplay change. Verify the trail at normal desktop and mobile zoom before treating its visual quality as accepted.
+
 ## ADR-020 — Make Cleave directional for pointer input and automatic for Keyboard Only
 
 **Decision:** Cleave enters a held aiming phase for touch and Mouse & Keyboard. Touch users hold the HUD skill button and aim with a second pointer beginning on the right half of the game view; Mouse & Keyboard users hold Q and aim with the mouse. Releasing commits the preview direction and starts the skill. Keyboard Only remains immediate: I selects the nearest valid combat target and faces it, or preserves current facing when no target exists.
@@ -159,10 +167,3 @@ This is the concise decision record for choices that future implementation work 
 
 **Implication:** GameScene owns the aiming lifecycle, ground-plane pointer projection, telegraph and facing lock; PlayerCharacter continues to own animation timing, cooldown and attack execution. The ground sector and damage query must share the same range and half-angle constants. Do not re-target or rotate the knight after release. Movement and basic attacks are suppressed during aim; pointer cancellation and focus loss cancel without spending cooldown. Browser/device verification remains required before treating the controls as accepted.
 
-## ADR-019 — Keep active-skill presentation focused on the sword ribbon
-
-**Decision:** Keep basic-attack feedback restrained and make Cleave/Whirlwind readable through the weapon trail alone. Both active skills use the existing sword-tip ribbon renderer with exactly twice the basic-attack ribbon half-width and a brighter warm-gold color. Do not render skill-specific crescent meshes, ground sweeps, rings, blade bands, particles or confirmed-hit camera impulses for now. Preserve critical-hit feedback.
-
-**Reason:** The additional skill shapes have not been visually reliable in the current isometric presentation and have made it harder to tune the sword animation. A single trail tied directly to the weapon motion is easier to read and remains spatially consistent with the knight's actual swing.
-
-**Implication:** Keep trail sampling and geometry in `PlayerCharacter`; do not add separate skill VFX meshes unless a future visual pass is explicitly requested. Keep skill damage callbacks, animation timing, range, damage, cooldown, movement and action-lock behavior independent from presentation. The doubled ribbon width is a presentation multiplier, not a gameplay change. Verify the trail at normal desktop and mobile zoom before treating its visual quality as accepted.
