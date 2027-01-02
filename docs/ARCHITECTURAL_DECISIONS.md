@@ -203,3 +203,12 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** Gameplay debugging must remain observable under the same Playing Mode and control profile where the issue occurs. Switching to Developer Mode changes input behavior, so a monitor that disappears in Playing Mode cannot diagnose mode-specific input transitions.
 
 **Implication:** `App.tsx` owns the preference and overlay; `ControlSettings.ts` persists it; `GameScene.ts` exposes a read-only diagnostic snapshot. Keep the monitor observational and lightweight. It reports the latest events/state at a 100 ms UI polling interval; it is not a persistent event recorder, and it must not change input routing. Changing monitor visibility alone must not clear held input, cancel an aim or otherwise call the input-reset path. Revisit whether held mouse movement should continue during mouse-directed Cleave aim separately from this instrumentation decision.
+
+
+## ADR-025 — Preserve held mouse movement across skill activation
+
+**Decision:** Selecting or aiming a skill must not synthesize a left-mouse release. If ground steering is held when Cleave begins, `GameScene` retains `mouseMoveHeld` and the captured pointer ID. Mouse Cleave aim temporarily shares the pointer coordinates with the aiming telegraph; steering updates pause while aim/committed action locks apply, then resume from the latest pointer position when movement is permitted. Only a real pointer-up/cancel or explicit input reset ends the hold. Auto-target Cleave activation also preserves the held mouse input.
+
+**Reason:** Skill selection is an action-layer transition, not a physical mouse-button release. Clearing the held pointer state makes the character stop unexpectedly and forces an unnecessary release/re-press cycle, which feels unresponsive in an ARPG.
+
+**Implication:** `clearCleaveMovementIntents` can clear target/attack navigation while independently preserving mouse steering. `canvasPointerMove` must continue updating the retained steering coordinates during mouse-directed aim. `updateHeldMouseMovement` may pause steering during an aim or movement lock, but must not clear the held-button/pointer identity. Regression-test Cleave, Whirlwind, auto-target activation, pointer cancellation and focus loss.
