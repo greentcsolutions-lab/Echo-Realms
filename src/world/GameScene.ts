@@ -506,17 +506,24 @@ export class GameScene {
       const targetRadius = typeof target.userData.combatRadius === 'number'
         ? Math.max(0, target.userData.combatRadius)
         : GameScene.TRAINING_DUMMY_RADIUS;
-      if (distance - targetRadius > range || distance < 0.001) continue;
-      // Test the target's ground-plane footprint against the same sector shown
-      // by the telegraph. The angular allowance is the circle's tangent angle,
-      // so a dummy whose body overlaps the sector edge is not falsely missed.
-      const angularAllowance = distance > targetRadius
-        ? Math.asin(Math.min(1, targetRadius / distance))
-        : Math.PI;
-      offset.divideScalar(distance);
-      if (forward.dot(offset) < Math.cos(
-        THREE.MathUtils.degToRad(GameScene.CLEAVE_HALF_ANGLE_DEGREES) + angularAllowance
-      )) continue;
+      if (distance < 0.001) continue;
+      // Measure the shortest ground-plane distance from the target's circular
+      // footprint to the exact sector (two radial edges plus the outer arc).
+      const halfAngle = THREE.MathUtils.degToRad(GameScene.CLEAVE_HALF_ANGLE_DEGREES);
+      const targetDirection = offset.divideScalar(distance);
+      const targetAngle = Math.acos(THREE.MathUtils.clamp(forward.dot(targetDirection), -1, 1));
+      let closestDistanceSquared: number;
+      if (targetAngle <= halfAngle) {
+        closestDistanceSquared = Math.pow(Math.max(0, distance - range), 2);
+      } else {
+        const edgeAngle = targetAngle - halfAngle;
+        const edgeProjection = THREE.MathUtils.clamp(distance * Math.cos(edgeAngle), 0, range);
+        closestDistanceSquared = Math.max(0,
+          distance * distance + edgeProjection * edgeProjection
+          - 2 * distance * edgeProjection * Math.cos(edgeAngle)
+        );
+      }
+      if (closestDistanceSquared > targetRadius * targetRadius) continue;
 
       const targetStats = target.userData.characterStats as CharacterStats | undefined;
       if (!targetStats) continue;
