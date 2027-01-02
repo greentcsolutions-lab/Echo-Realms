@@ -2,13 +2,14 @@ import {useEffect,useRef,useState} from 'react';
 import {GameScene, DEFAULT_GRAPHICS_SETTINGS, type GraphicsSettings} from '../world/GameScene';
 import type { AttributeName, CharacterStatsSnapshot } from '../world/combat/CharacterStats';
 import { SKILL_SLOT_BINDINGS } from '../world/combat/SkillSlots';
+import { getSkillDefinition } from '../world/combat/SkillDefinitions';
 import { loadControlSettings, type ControlSettings } from '../world/input/ControlSettings';
 
 type RealmId = 'shattered-reach' | 'hollow-march';
 type GameMode = 'developer' | 'playing';
 const DEVELOPER_MODE_ENABLED = true;
 type DebugStats = { fps:number; renderedTiles:number; renderedFloors:number; terrainPlanes:number; visibleDecorations:number; totalDecorations:number; drawCalls:number; triangles:number };
-type InputDebugState = { lastInputEvent:string; inputAgeMs:number|null; lastPointerEvent:string; pointerAgeMs:number|null; pointerX:number; pointerY:number; mouseMoveHeld:boolean; mouseSteerPointerTracked:boolean; mouseSteerMagnitude:number; heldKeys:string; virtualStickMagnitude:number; moveTargetActive:boolean; cleaveAimActive:boolean; cleaveAimMode:string; movementLocked:boolean; playerAttacking:boolean; movementSpeed:number; movementResetReason:string };
+type InputDebugState = { lastInputEvent:string; inputAgeMs:number|null; lastPointerEvent:string; pointerAgeMs:number|null; pointerX:number; pointerY:number; mouseMoveHeld:boolean; mouseSteerPointerTracked:boolean; mouseSteerMagnitude:number; heldKeys:string; virtualStickMagnitude:number; moveTargetActive:boolean; skillAimActive:boolean; skillAimMode:string; movementLocked:boolean; playerAttacking:boolean; movementSpeed:number; movementResetReason:string };
 type DeveloperStatValues = { power:number; toughness:number; agility:number; maxHealth:number; armor:number; hpRegen:number; attackSpeed:number; cooldownReduction:number; moveSpeed:number };
 type SkillCooldownView = { index:number; remaining:number; duration:number };
 const DEFAULT_DEVELOPER_STATS:DeveloperStatValues = { power:10, toughness:10, agility:10, maxHealth:0, armor:0, hpRegen:0, attackSpeed:0, cooldownReduction:0, moveSpeed:0 };
@@ -77,7 +78,7 @@ export default function App(){
   const [gameMode,setGameMode]=useState<GameMode>('developer');
   const [assetStatus,setAssetStatus]=useState('Preparing environment…');
   const [debugStats,setDebugStats]=useState<DebugStats>({fps:0,renderedTiles:0,renderedFloors:0,terrainPlanes:0,visibleDecorations:0,totalDecorations:0,drawCalls:0,triangles:0});
-  const [inputDebugState,setInputDebugState]=useState<InputDebugState>({lastInputEvent:'—',inputAgeMs:null,lastPointerEvent:'—',pointerAgeMs:null,pointerX:0,pointerY:0,mouseMoveHeld:false,mouseSteerPointerTracked:false,mouseSteerMagnitude:0,heldKeys:'—',virtualStickMagnitude:0,moveTargetActive:false,cleaveAimActive:false,cleaveAimMode:'—',movementLocked:false,playerAttacking:false,movementSpeed:0,movementResetReason:'—'});
+  const [inputDebugState,setInputDebugState]=useState<InputDebugState>({lastInputEvent:'—',inputAgeMs:null,lastPointerEvent:'—',pointerAgeMs:null,pointerX:0,pointerY:0,mouseMoveHeld:false,mouseSteerPointerTracked:false,mouseSteerMagnitude:0,heldKeys:'—',virtualStickMagnitude:0,moveTargetActive:false,skillAimActive:false,skillAimMode:'—',movementLocked:false,playerAttacking:false,movementSpeed:0,movementResetReason:'—'});
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [settingsTab,setSettingsTab]=useState<'controls'|'graphics'|'display'|'developer'>('controls');
   const [controlSettings,setControlSettings]=useState<ControlSettings>(()=>loadControlSettings());
@@ -268,7 +269,7 @@ export default function App(){
           <span>MOUSE STEER</span><strong>{inputDebugState.mouseMoveHeld?'HELD':'RELEASED'} · {inputDebugState.mouseSteerMagnitude.toFixed(2)} · {inputDebugState.mouseSteerPointerTracked?'TRACKED':'NOT TRACKED'}</strong>
           <span>KEYS / STICK</span><strong>{inputDebugState.heldKeys} / {inputDebugState.virtualStickMagnitude.toFixed(2)}</strong>
           <span>MOVE TARGET</span><strong>{inputDebugState.moveTargetActive?'ACTIVE':'NONE'}</strong>
-          <span>CLEAVE / LOCK</span><strong>{inputDebugState.cleaveAimActive?`AIMING (${inputDebugState.cleaveAimMode})`:'INACTIVE'} / {inputDebugState.movementLocked?'LOCKED':'FREE'}</strong>
+          <span>CLEAVE / LOCK</span><strong>{inputDebugState.skillAimActive?`AIMING (${inputDebugState.skillAimMode})`:'INACTIVE'} / {inputDebugState.movementLocked?'LOCKED':'FREE'}</strong>
           <span>PLAYER SPEED</span><strong>{inputDebugState.movementSpeed.toFixed(2)} m/s · {inputDebugState.playerAttacking?'ATTACKING':'NOT ATTACKING'}</strong>
           <span>MOVE RESET</span><strong>{inputDebugState.movementResetReason}</strong>
         </div>
@@ -299,21 +300,23 @@ export default function App(){
               return <div className="hud-skill-entry" key={slot.index}>
                 <button className={`hud-skill-slot ${equipped?'equipped':'empty'}`} type="button" disabled={!equipped}
                   onPointerDown={event=>{
-                    if(!equipped)return;
-                    if(slot.skillId==='cleave'){
+                    if(!equipped||!slot.skillId)return;
+                    const definition=getSkillDefinition(slot.skillId);
+                    const aimInput=event.pointerType==='touch'?definition?.aim.touch:definition?.aim.mouseKeyboard;
+                    if(aimInput&&aimInput!=='none'){
                       event.preventDefault();
                       event.currentTarget.setPointerCapture(event.pointerId);
-                      if(event.pointerType==='touch') sceneRef.current?.beginCleaveAim('touch');
-                      else if(controlSettings.desktopProfile==='mouse-keyboard') sceneRef.current?.beginCleaveAim('mouse');
+                      if(event.pointerType==='touch') sceneRef.current?.beginSkillAim(slot.skillId,'touch',event.clientX,event.clientY);
+                      else if(controlSettings.desktopProfile==='mouse-keyboard') sceneRef.current?.beginSkillAim(slot.skillId,'mouse');
                       else sceneRef.current?.requestSkillSlot(slot.index);
                     } else {
                       sceneRef.current?.requestSkillSlot(slot.index);
                     }
                   }}
-                  onPointerMove={event=>{if(slot.skillId==='cleave')sceneRef.current?.updateCleaveAim(event.clientX,event.clientY)}}
-                  onPointerUp={()=>{if(slot.skillId==='cleave')sceneRef.current?.finishCleaveAim(true)}}
-                  onPointerCancel={()=>{if(slot.skillId==='cleave')sceneRef.current?.finishCleaveAim(false)}}
-                  onLostPointerCapture={()=>{if(slot.skillId==='cleave')sceneRef.current?.finishCleaveAim(false)}}
+                  onPointerMove={event=>sceneRef.current?.updateSkillAim(event.clientX,event.clientY)}
+                  onPointerUp={()=>sceneRef.current?.finishSkillAim(true)}
+                  onPointerCancel={()=>sceneRef.current?.finishSkillAim(false)}
+                  onLostPointerCapture={()=>sceneRef.current?.finishSkillAim(false)}
                   onClick={event=>{if(event.detail===0)sceneRef.current?.requestSkillSlot(slot.index)}}
                   aria-label={equipped?`${slot.name}, hold and aim, release to activate, hotkey ${hotkey}`:`Skill slot ${slot.index+1}, empty, hotkey ${hotkey}`}
                   title={equipped?`${slot.name} · hold to aim · [${hotkey}]`:`Skill slot ${slot.index+1} · [${hotkey}]`}>
