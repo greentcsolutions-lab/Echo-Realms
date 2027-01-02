@@ -1508,7 +1508,7 @@ export class GameScene {
       pointerX: Math.round(this.lastPointerX),
       pointerY: Math.round(this.lastPointerY),
       mouseMoveHeld: this.mouseMoveHeld,
-      mousePointerCaptured: this.mousePointerId !== null,
+      mouseSteerPointerTracked: this.mousePointerId !== null,
       mouseSteerMagnitude: Number(this.mouseSteerDirection.length().toFixed(2)),
       heldKeys: [...this.heldKeys].sort().join(' ') || '—',
       virtualStickMagnitude: Number(this.virtualStick.length().toFixed(2)),
