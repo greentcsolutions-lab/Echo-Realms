@@ -43,6 +43,7 @@ export class GroundSurfaceSystem {
     worldRoot.traverse(object => {
       const metadata = object.userData.groundSurface as GroundSurfaceMetadata | undefined;
       if (!metadata || !metadata.walkable || !(object instanceof THREE.Mesh)) return;
+      if (object instanceof THREE.InstancedMesh) object.computeBoundingBox();
       this.surfaces.push(object);
       this.bounds.union(new THREE.Box3().setFromObject(object));
     });
