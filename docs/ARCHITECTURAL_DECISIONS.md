@@ -165,7 +165,7 @@ This is the concise decision record for choices that future implementation work 
 
 **Reason:** Pointer input provides precise directional control without slowing down the keyboard-only combat loop. Keeping mobile aiming on a second, right-side pointer preserves independent left-thumb movement.
 
-**Implication:** GameScene owns the aiming lifecycle, ground-plane pointer projection, telegraph and facing lock; PlayerCharacter continues to own animation timing, cooldown and attack execution. The semi-transparent white direction arrow and translucent ground sector must follow the active walkable surface point/normal; their only separation from the surface is its render-only bias. The sector and damage query must share the same range and half-angle constants. Do not re-target or rotate the knight after release. Movement and basic attacks are suppressed during aim; pointer cancellation and focus loss cancel without spending cooldown. Browser/device verification remains required before treating the controls as accepted.
+**Implication:** GameScene owns the aiming lifecycle, ground-plane pointer projection, telegraph and facing lock; PlayerCharacter continues to own animation timing, cooldown and attack execution. The bright white direction arrow and translucent white ground sector must follow the active walkable surface point/normal; their only separation from the surface is its render-only bias. The sector and damage query must share the same range and half-angle constants, and the hit query must account for each target's registered ground-plane footprint so visible edge overlap is not silently missed. Do not re-target or rotate the knight after release. Movement and basic attacks are suppressed during aim; pointer cancellation and focus loss cancel without spending cooldown. Browser/device verification remains required before treating the controls as accepted.
 
 
 
@@ -176,3 +176,12 @@ This is the concise decision record for choices that future implementation work 
 **Reason:** Hard-coded Y values only work for one particular floor mesh thickness and break when floor geometry, elevation, slope or surface family changes. Collision, visual placement and pointer projection also need a common definition of which geometry is walkable.
 
 **Implication:** `GroundSurfaceSystem` owns surface registration/query and grounded transform placement. `WorldGenerator` tags walkable floor chunks, marks the biome underlay as placement-support but non-walkable, and uses samples for walls and realm fixtures. `GameScene` uses samples for player movement, training-dummy placement, pointer-to-ground projection, Cleave aiming and entity feedback anchors; `PlayerCharacter` aligns its root/contact shadow to the sampled surface and derives camera focus from model bounds. Future stairs, ramps, bridges and floors must register their connected-surface metadata. This does not yet make movement collision 3D: `CollisionWorld` and pathfinding still operate in X/Z, so vertical transitions and slope-aware navigation remain deferred.
+
+
+## ADR-022 — Promote held cursor movement to attack intent when hovering a target
+
+**Decision:** In Mouse & Keyboard mode with click-to-attack enabled, keep left-click as one continuous pointer intent. While the button is held, ground cursor positions steer the knight; when the cursor moves over a combat target, the intent switches to collision-safe target approach and repeated basic attacks once in range. Moving the cursor off the target returns to ground steering. Direct target clicks retain their existing target-approach behavior.
+
+**Reason:** An ARPG cursor should be able to move seamlessly between navigation and combat without requiring a new click. The previous implementation only checked for targets on pointer-down, so a player who began holding on the ground would continue walking through a target when the cursor moved over it.
+
+**Implication:** Keep hover picking and intent transitions in GameScene; keep CollisionWorld authoritative for approach routes and movement collision, and PlayerCharacter authoritative for attack animation/cooldown. The behavior is gated by the existing click-to-attack setting. Regression-test cursor entry/exit, target approach, attack range, release, and both desktop profiles.

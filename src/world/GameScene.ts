@@ -182,8 +182,8 @@ export class GameScene {
     sectorGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     sectorGeometry.setIndex(indices);
     const sector = new THREE.Mesh(sectorGeometry, new THREE.MeshBasicMaterial({
-      color: '#e8b76f', transparent: true, opacity: 0.2, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide
+      color: '#ffffff', transparent: true, opacity: 0.34, depthWrite: false, toneMapped: false,
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide
     }));
     sector.name = 'Cleave_Aim_Range_Sector';
     sector.renderOrder = 2;
@@ -194,8 +194,8 @@ export class GameScene {
       -0.34, 0, 1.58, 0.34, 0, 1.58, 0, 0, 2.18
     ], 3));
     const arrow = new THREE.Mesh(arrowGeometry, new THREE.MeshBasicMaterial({
-      color: '#ffffff', transparent: true, opacity: 0.72, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide
+      color: '#ffffff', transparent: true, opacity: 0.96, depthWrite: false, toneMapped: false,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide
     }));
     arrow.name = 'Cleave_Aim_Direction_Arrow';
     arrow.renderOrder = 3;
@@ -424,6 +424,7 @@ export class GameScene {
       const index = this.trainingDummies.length;
       dummy.userData.characterStats = new CharacterStats({ power: 0, toughness: 90, agility: 0 });
       dummy.userData.combatTarget = true;
+      dummy.userData.combatRadius = GameScene.TRAINING_DUMMY_RADIUS;
       const dummyX = world.entrance.x + forward.x * distance + lateral.x * sideOffset;
       const dummyZ = world.entrance.z + forward.z * distance + lateral.z * sideOffset;
       const dummyGround = this.groundSurfaceSystem?.sampleAt(dummyX, dummyZ, playerGround.surfaceId);
@@ -503,9 +504,20 @@ export class GameScene {
         target.position.z - player.position.z
       );
       const distance = offset.length();
-      if (distance > range || distance < 0.001) continue;
+      const targetRadius = typeof target.userData.combatRadius === 'number'
+        ? Math.max(0, target.userData.combatRadius)
+        : GameScene.TRAINING_DUMMY_RADIUS;
+      if (distance - targetRadius > range || distance < 0.001) continue;
+      // Test the target's ground-plane footprint against the same sector shown
+      // by the telegraph. The angular allowance is the circle's tangent angle,
+      // so a dummy whose body overlaps the sector edge is not falsely missed.
+      const angularAllowance = distance > targetRadius
+        ? Math.asin(Math.min(1, targetRadius / distance))
+        : Math.PI;
       offset.divideScalar(distance);
-      if (forward.dot(offset) < minimumDot) continue;
+      if (forward.dot(offset) < Math.cos(
+        THREE.MathUtils.degToRad(GameScene.CLEAVE_HALF_ANGLE_DEGREES) + angularAllowance
+      )) continue;
 
       const targetStats = target.userData.characterStats as CharacterStats | undefined;
       if (!targetStats) continue;
@@ -781,12 +793,67 @@ export class GameScene {
     return surface?.point ?? null;
   }
 
-  /** Sample the held cursor every frame and steer toward its current surface-projected point. */
+  /** Return the nearest combat target under a screen-space pointer. */
+  private getCombatTargetAtPointer(clientX: number, clientY: number) {
+    const canvas = this.renderer.domElement;
+    const bounds = canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return null;
+    this.pointerNdc.set(
+      ((clientX - bounds.left) / bounds.width) * 2 - 1,
+      -((clientY - bounds.top) / bounds.height) * 2 + 1
+    );
+    this.camera.updateMatrixWorld(true);
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    let targetHit: THREE.Object3D | null = null;
+    let nearestHitDistance = Number.POSITIVE_INFINITY;
+    for (const target of this.getCombatTargets()) {
+      const hit = this.raycaster.intersectObject(target, true)[0];
+      if (hit && hit.distance < nearestHitDistance) {
+        targetHit = target;
+        nearestHitDistance = hit.distance;
+      }
+    }
+    return targetHit;
+  }
+
+  /** Sample the held cursor each frame; hovering a target changes movement into attack intent. */
   private updateHeldMouseMovement() {
     if (!this.mouseMoveHeld || this.mousePointerId === null || this.developerMode || this.cleaveAimActive || !this.playerCharacter || this.playerCharacter.isMovementLocked) {
       this.mouseSteerDirection.set(0, 0, 0);
       return;
     }
+
+    const hoveredTarget = this.controlSettings.clickToAttack
+      ? this.getCombatTargetAtPointer(this.mousePointerX, this.mousePointerY)
+      : null;
+    if (hoveredTarget) {
+      const targetChanged = this.targetApproachTarget !== hoveredTarget;
+      this.mouseSteerDirection.set(0, 0, 0);
+      this.selectedAttackTarget = hoveredTarget;
+      this.targetApproachTarget = hoveredTarget;
+      this.attackOnArrival = true;
+      this.setAttackHeld(true);
+      if (targetChanged) {
+        this.moveWaypoints = this.createTargetApproachRoute(hoveredTarget);
+        this.moveTarget = this.moveWaypoints.length
+          ? this.moveWaypoints[this.moveWaypoints.length - 1].clone()
+          : null;
+      }
+      if (this.targetDistance(hoveredTarget) <= GameScene.ATTACK_RANGE) {
+        this.moveTarget = null;
+        this.moveWaypoints.length = 0;
+      }
+      return;
+    }
+
+    // Leaving a target while still holding the mouse returns to cursor steering.
+    if (this.targetApproachTarget) {
+      this.targetApproachTarget = null;
+      this.attackOnArrival = false;
+      this.selectedAttackTarget = null;
+    }
+    this.setAttackHeld(false);
+
     const destination = this.getGroundPoint(this.mousePointerX, this.mousePointerY);
     if (!destination) {
       this.mouseSteerDirection.set(0, 0, 0);
