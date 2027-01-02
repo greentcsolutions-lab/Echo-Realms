@@ -259,6 +259,7 @@ export default function App(){
           <div className="debug-metric"><strong>{debugStats.triangles.toLocaleString()}</strong><span>TRIANGLES</span></div>
           <div className="debug-metric"><strong>{debugStats.renderedTiles.toLocaleString()}</strong><span>TILES</span></div>
           <div className="debug-metric"><strong>{debugStats.renderedFloors.toLocaleString()}</strong><span>FLOORS</span></div>
+          <div className="debug-metric"><strong>{debugStats.terrainPlanes.toLocaleString()}</strong><span>TERRAIN</span></div>
           <div className="debug-metric"><strong>{debugStats.visibleDecorations}/{debugStats.totalDecorations}</strong><span>DECOR</span></div>
         </div>
         <div className="debug-input-grid">
