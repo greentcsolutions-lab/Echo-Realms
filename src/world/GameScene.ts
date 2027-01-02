@@ -752,7 +752,8 @@ export class GameScene {
   /** Suppress page/browser defaults only while the gameplay canvas owns keyboard focus. */
   private suppressBrowserDefaults = (event: KeyboardEvent) => {
     if (this.developerMode || document.activeElement !== this.renderer.domElement || event.isComposing) return;
-    if (event.key === 'Escape' || event.key === 'Tab' || this.isApplicationExitShortcut(event)) return;
+    if (event.key === 'Escape' || (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey)
+      || this.isApplicationExitShortcut(event)) return;
     if (event.cancelable) event.preventDefault();
   };
 
