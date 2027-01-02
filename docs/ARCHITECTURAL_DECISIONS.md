@@ -91,6 +91,14 @@ This is the concise decision record for choices that future implementation work 
 
 **Implication:** Keep settings persistence in `src/world/input/ControlSettings.ts` and runtime input handling in GameScene. Any future remapping must update the central slot definition, settings UI, runtime router, HUD labels and documentation together. Click-to-attack must remain an independent preference that affects target clicks but not ground movement.
 
+## ADR-013 — Register training targets as independent combat actors
+
+**Decision:** Keep the combat sandbox's solo, row and circular dummy formations in one scene-owned target collection. Give each dummy independent stats, collision footprint and hit-feedback state; both basic attacks and Cleave resolve against the shared target collection.
+
+**Reason:** Cleave's multi-target behavior needs a repeatable way to test several simultaneous hit candidates without prematurely introducing enemy AI, navigation or encounter progression. Per-target presentation state prevents one dummy's hit reaction from overwriting another's.
+
+**Implication:** Keep target enumeration centralized in `GameScene.getCombatTargets`. New real enemy actors should join a well-defined combat-target contract rather than adding more one-off target fields. The current dummy collection is a test harness, not the finished enemy framework.
+
 ## ADR-012 — Separate exclusive skill actions from background effects
 
 **Decision:** Active skills declare whether they occupy the character's exclusive action lock. Cleave, Whirlwind and Dash Strike are exclusive actions; buffs and persistent AoE/DoT effects may run as background actions. A second exclusive action cannot start until the current exclusive animation completes.
