@@ -214,8 +214,7 @@ export class GameScene {
       this.cleaveAimIndicator.visible = false;
       return;
     }
-    GroundSurfaceSystem.placeObject(this.cleaveAimIndicator, sample, this.cleaveAimDirection);
-    this.cleaveAimIndicator.position.addScaledVector(sample.normal, sample.renderOffset);
+    GroundSurfaceSystem.placeObject(this.cleaveAimIndicator, sample, this.cleaveAimDirection, sample.renderOffset);
     this.cleaveAimIndicator.visible = true;
   }
 
