@@ -5,8 +5,10 @@ export type GroundSurfaceMetadata = {
   id: string;
   /** Descriptive surface/material family; placement does not depend on a fixed list of types. */
   type: string;
-  /** Only walkable surfaces are considered for grounded actors and pointer aiming. */
+  /** Walkable surfaces may support actors and pointer aiming. */
   walkable: boolean;
+  /** Non-walkable terrain can still support decorative props and world fixtures. */
+  supportsPlacement?: boolean;
   /** Small normal-direction bias used only to prevent coplanar visual flicker. */
   renderOffset?: number;
 };
@@ -16,6 +18,7 @@ export type GroundSurfaceSample = {
   normal: THREE.Vector3;
   surfaceId: string;
   surfaceType: string;
+  walkable: boolean;
   renderOffset: number;
   object: THREE.Object3D;
   instanceId?: number;
@@ -42,7 +45,7 @@ export class GroundSurfaceSystem {
     worldRoot.updateMatrixWorld(true);
     worldRoot.traverse(object => {
       const metadata = object.userData.groundSurface as GroundSurfaceMetadata | undefined;
-      if (!metadata || !metadata.walkable || !(object instanceof THREE.Mesh)) return;
+      if (!metadata || (!metadata.walkable && !metadata.supportsPlacement) || !(object instanceof THREE.Mesh)) return;
       if (object instanceof THREE.InstancedMesh) object.computeBoundingBox();
       this.surfaces.push(object);
       this.bounds.union(new THREE.Box3().setFromObject(object));
@@ -57,35 +60,39 @@ export class GroundSurfaceSystem {
   }
 
   /** Sample the highest available surface, or prefer a connected active surface when supplied. */
-  sampleAt(x: number, z: number, preferredSurfaceId?: string): GroundSurfaceSample | null {
+  sampleAt(x: number, z: number, preferredSurfaceId?: string, walkableOnly = true): GroundSurfaceSample | null {
     const size = this.bounds.getSize(new THREE.Vector3());
     const probeMargin = Math.max(size.length() * 0.01, Number.EPSILON);
     this.origin.set(x, this.bounds.max.y + probeMargin, z);
     this.raycaster.set(this.origin, this.down);
     this.raycaster.near = 0;
     this.raycaster.far = this.bounds.max.y - this.bounds.min.y + probeMargin * 2;
-    return this.sampleIntersections(this.raycaster.intersectObjects(this.surfaces, false), preferredSurfaceId);
+    return this.sampleIntersections(this.raycaster.intersectObjects(this.surfaces, false), preferredSurfaceId, walkableOnly);
   }
 
   /** Project a camera/pointer ray onto the same registered walkable surfaces. */
-  sampleRay(ray: THREE.Ray, preferredSurfaceId?: string): GroundSurfaceSample | null {
+  sampleRay(ray: THREE.Ray, preferredSurfaceId?: string, walkableOnly = true): GroundSurfaceSample | null {
     this.raycaster.ray.copy(ray);
     this.raycaster.near = 0;
     this.raycaster.far = Infinity;
-    return this.sampleIntersections(this.raycaster.intersectObjects(this.surfaces, false), preferredSurfaceId);
+    return this.sampleIntersections(this.raycaster.intersectObjects(this.surfaces, false), preferredSurfaceId, walkableOnly);
   }
 
   private sampleIntersections(
     intersections: THREE.Intersection[],
-    preferredSurfaceId?: string
+    preferredSurfaceId?: string,
+    walkableOnly = true
   ): GroundSurfaceSample | null {
-    if (!intersections.length) return null;
+    const candidates = walkableOnly
+      ? intersections.filter(hit => (hit.object.userData.groundSurface as GroundSurfaceMetadata | undefined)?.walkable)
+      : intersections;
+    if (!candidates.length) return null;
     const selected = preferredSurfaceId
-      ? intersections.find(hit => {
+      ? candidates.find(hit => {
           const metadata = hit.object.userData.groundSurface as GroundSurfaceMetadata | undefined;
           return metadata?.id === preferredSurfaceId;
         })
-      : intersections[0];
+      : candidates[0];
     if (!selected) return null;
     const metadata = selected.object.userData.groundSurface as GroundSurfaceMetadata | undefined;
     if (!metadata) return null;
@@ -105,6 +112,7 @@ export class GroundSurfaceSystem {
       normal,
       surfaceId: metadata.id,
       surfaceType: metadata.type,
+      walkable: metadata.walkable,
       renderOffset: metadata.renderOffset ?? 0,
       object: selected.object,
       instanceId: selected.instanceId
