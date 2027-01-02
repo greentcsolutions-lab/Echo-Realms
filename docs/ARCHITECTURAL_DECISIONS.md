@@ -99,7 +99,7 @@ This is the concise decision record for choices that future implementation work 
 
 **Implication:** Keep target enumeration centralized in `GameScene.getCombatTargets`. New real enemy actors should join a well-defined combat-target contract rather than adding more one-off target fields. The current dummy collection is a test harness, not the finished enemy framework.
 
-## ADR-012 — Separate exclusive skill actions from background effects
+## ADR-014 — Keep training-target health feedback attached to each dummy\n\n**Decision:** Give every sandbox training dummy its own camera-facing health bar, driven by that dummy's `CharacterStats` snapshot and updated only when its health ratio changes.\n\n**Reason:** Overhead health bars make the grouped targets immediately legible as attackable combat actors and let players see multi-target damage without opening a separate character panel.\n\n**Implication:** Keep the bar lifecycle with the scene-owned dummy actor, refresh it from the existing stats model, and dispose its canvas texture/material when the dummy is removed. This is prototype target feedback; production enemy health UI may need a shared actor/UI contract.\n\n## ADR-012 — Separate exclusive skill actions from background effects
 
 **Decision:** Active skills declare whether they occupy the character's exclusive action lock. Cleave, Whirlwind and Dash Strike are exclusive actions; buffs and persistent AoE/DoT effects may run as background actions. A second exclusive action cannot start until the current exclusive animation completes.
 
