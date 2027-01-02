@@ -182,7 +182,8 @@ function addWallRuns(
   collision:CollisionWorld,
   edges:Array<{cell:GridCell;dx:number;dz:number}>,
   cellSize:number,
-  seed:number
+  seed:number,
+  groundSurfaces:GroundSurfaceSystem
 ) {
   const groups=new Map<string,{axis:'x'|'z';fixed:number;indices:number[]}>();
   for(const edge of edges){
@@ -236,8 +237,15 @@ function addWallRuns(
     const wall=createStoneWallRun(length,2.5,0.9,seed+runIndex*7919);
     const x=run.axis==='x'?along:run.fixed;
     const z=run.axis==='x'?run.fixed:along;
-    wall.rotation.y=run.axis==='z'?Math.PI/2:0;
-    wall.position.set(x,0,z);
+    const sampleOffset=cellSize*0.05;
+    const surfaceCandidates=run.axis==='x'
+      ? [groundSurfaces.sampleAt(x,z-sampleOffset),groundSurfaces.sampleAt(x,z+sampleOffset)]
+      : [groundSurfaces.sampleAt(x-sampleOffset,z),groundSurfaces.sampleAt(x+sampleOffset,z)];
+    const surface=surfaceCandidates.find((candidate): candidate is NonNullable<typeof candidate> => candidate !== null);
+    if(!surface)throw new Error('Generated wall run does not meet a registered walkable ground surface.');
+    GroundSurfaceSystem.placeObject(wall,surface,run.axis==='z'?Math.PI/2:0);
+    wall.position.x=x;
+    wall.position.z=z;
     wall.traverse(object=>{if(object instanceof THREE.Mesh)object.userData.mergeStaticArchitecture=true;});
     root.add(wall);
     collision.addSolidRect(x,z,run.axis==='x'?length:0.9,run.axis==='x'?0.9:length,'tile-boundary-wall');
@@ -363,7 +371,7 @@ export function generateWorld(options:WorldGenerationOptions={}):GeneratedWorld 
       wallEdges.push({cell,dx,dz});
     }
   }
-  addWallRuns(root,collision,wallEdges,cellSize,seed);
+  addWallRuns(root,collision,wallEdges,cellSize,seed,groundSurfaces);
 
   // Braziers remain attached only to straight corridor wall edges.
   const roomSet=new Set(map.roomCells.map(cell=>cellKey(cell.x,cell.z)));
