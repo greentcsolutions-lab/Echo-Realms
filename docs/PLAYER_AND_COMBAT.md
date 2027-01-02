@@ -58,7 +58,7 @@ Cleave is a directional sword sweep intended to hit multiple targets in a short 
 - In Mouse & Keyboard, hold Q and move the mouse to aim; releasing Q commits the direction. The HUD button supports the same hold/drag/release interaction.
 - Keyboard Only does not enter an aiming phase: pressing I immediately faces the nearest valid combat target and activates Cleave. If no target exists, the knight keeps its current facing.
 - The floor arrow and translucent range sector are built by GameScene. Their 3.0-unit range and 78-degree half-angle use the same constants as damage resolution. Releasing commits the facing to PlayerCharacter; the knight is not re-targeted or rotated during the attack.
-- Movement and basic attacks are suppressed while the directional aiming phase is active. Pointer cancellation or focus loss cancels the aim without spending cooldown.
+- Starting the aiming phase interrupts any in-progress basic attack and suppresses movement/basic-attack input. Pointer cancellation or focus loss cancels the aim without spending the Cleave cooldown; the interrupted basic attack is not refunded.
 - Base cooldown is 5 seconds. Cooldown Reduction modifies the timer only, not animation playback speed.
 - Damage is resolved during the animation: at 20% of either the dedicated Cleave clip or the fallback clip, aligning the hit/VFX event earlier with the knight's sword-contact pose.
 - The character loader prefers an authored clip whose name matches Cleave/heavy-swing patterns. If none exists, it uses the basic sword clip at 0.84× playback speed and a warm-gold sword trail with twice the basic-attack ribbon half-width. This fallback distinguishes the skill without assuming the current GLB contains a dedicated Cleave animation.
